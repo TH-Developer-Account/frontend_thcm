@@ -44,6 +44,8 @@ interface CppListingTableProps {
 	onViewRow: (row: CppListingRow) => void;
 	onEditRow?: (row: CppListingRow) => void;
 	currentUserId?: string;
+	/** CPP admins only. */
+	showAllTab?: boolean;
 }
 
 const SKELETON_ROW_COUNT = 8;
@@ -73,6 +75,7 @@ export default function CppListingTable({
 	onViewRow,
 	onEditRow,
 	currentUserId,
+	showAllTab = false,
 }: CppListingTableProps) {
 	const columns = useMemo(
 		() =>
@@ -85,6 +88,14 @@ export default function CppListingTable({
 		[onViewRow, onEditRow, selectedFilter, currentUserId],
 	);
 
+	const filterTabs = useMemo(
+		() =>
+			CPP_LISTING_FILTER_TABS.filter(
+				(item) => item.value !== "all" || showAllTab,
+			),
+		[showAllTab],
+	);
+
 	return (
 		<Card
 			className="cpp-listing-card"
@@ -92,7 +103,7 @@ export default function CppListingTable({
 				<FilterTabs
 					id="cpp-listing-filter-tabs"
 					ariaLabel="Filter CPP requests"
-					items={CPP_LISTING_FILTER_TABS}
+					items={filterTabs}
 					value={selectedFilter}
 					onChange={onFilterChange}
 					className="border-b-none px-0 py-0"

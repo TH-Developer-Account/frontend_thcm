@@ -1,6 +1,5 @@
-// Target: routes/AppRoutes.tsx
 // AppRoutes.tsx
-import { Suspense, lazy } from "react";
+import { Suspense, lazy, type ReactNode } from "react";
 import { Route, Routes } from "react-router-dom";
 
 import { SessionTimeoutProvider } from "../context/SessionTimeOut/SessionTimeoutProvider";
@@ -8,17 +7,21 @@ import { SessionTimeoutProvider } from "../context/SessionTimeOut/SessionTimeout
 import HomeLayout from "../layout/HomeLayout";
 import MainContentWrapper from "../layout/MainContentWrapper";
 
-import AdminRoutes from "./adminRoutes";
-import HandoutsRoutes from "./handoutsRoutes";
-import MarketingRoutes from "./marketingRoutes";
-import MedicalRoutes from "./medicalRoutes";
 import ProtectedRoute from "./ProtectedRoute";
-import VendorRoutes from "./VendorRoutes";
-import WorkflowRoutes from "./workflowRoutes";
-import { GuestRoutesWrapper } from "./guestRoutes";
 import FullScreenLoader from "./FullScreenLoader";
-import CppRoutes from "./cppRoutes";
-import DealerAuditRoutes from "./DealerAuditRoutes";
+
+/* Each module's routes load only when that module is opened. */
+const AdminRoutes = lazy(() => import("./adminRoutes"));
+const CppRoutes = lazy(() => import("./cppRoutes"));
+const DealerAuditRoutes = lazy(() => import("./DealerAuditRoutes"));
+const HandoutsRoutes = lazy(() => import("./handoutsRoutes"));
+const MarketingRoutes = lazy(() => import("./marketingRoutes"));
+const MedicalRoutes = lazy(() => import("./medicalRoutes"));
+const VendorRoutes = lazy(() => import("./VendorRoutes"));
+const WorkflowRoutes = lazy(() => import("./workflowRoutes"));
+const GuestRoutesWrapper = lazy(() =>
+	import("./guestRoutes").then((m) => ({ default: m.GuestRoutesWrapper })),
+);
 
 const ForbiddenPage = lazy(() => import("../Forbidden"));
 const HomeScreen = lazy(() => import("../containers/HomeScreen"));
@@ -46,6 +49,12 @@ const VendorOnboardingPublicPage = lazy(
 const DesignSystemPlayground = import.meta.env.DEV
 	? lazy(() => import("../dev/DesignSystemPlayground"))
 	: null;
+
+/* Own Suspense, so the layout stays on screen while a module loads. */
+const loadModule = (element: ReactNode) => (
+	<Suspense fallback={<FullScreenLoader />}>{element}</Suspense>
+);
+
 const AuthenticatedRoutes = () => {
 	return (
 		<SessionTimeoutProvider>
@@ -72,20 +81,29 @@ const AuthenticatedRoutes = () => {
 							</ProtectedRoute>
 						}
 					/>
-					<Route path="/marketing/*" element={<MarketingRoutes />} />
-					<Route path="/admin/*" element={<AdminRoutes />} />
-					<Route path="/vendor-onboarding/*" element={<VendorRoutes />} />
-					<Route path="/workflow/*" element={<WorkflowRoutes />} />
-					<Route path="/medi-claim/*" element={<MedicalRoutes />} />
-					<Route path="/cpp/*" element={<CppRoutes />} />
-					<Route path="/handouts/*" element={<HandoutsRoutes />} />
+					<Route
+						path="/marketing/*"
+						element={loadModule(<MarketingRoutes />)}
+					/>
+					<Route path="/admin/*" element={loadModule(<AdminRoutes />)} />
+					<Route
+						path="/vendor-onboarding/*"
+						element={loadModule(<VendorRoutes />)}
+					/>
+					<Route path="/workflow/*" element={loadModule(<WorkflowRoutes />)} />
+					<Route path="/medi-claim/*" element={loadModule(<MedicalRoutes />)} />
+					<Route path="/cpp/*" element={loadModule(<CppRoutes />)} />
+					<Route path="/handouts/*" element={loadModule(<HandoutsRoutes />)} />
 					{DesignSystemPlayground ? (
 						<Route
 							path="/dev/design-system"
 							element={<DesignSystemPlayground />}
 						/>
 					) : null}
-					<Route path="/audit/dealer/*" element={<DealerAuditRoutes />} />
+					<Route
+						path="/audit/dealer/*"
+						element={loadModule(<DealerAuditRoutes />)}
+					/>
 				</Route>
 			</Routes>
 		</SessionTimeoutProvider>
@@ -117,8 +135,6 @@ export default function AppRoutes() {
 					path="/medical-claim-form/:token"
 					element={<ReimbursementClaimPublicPage />}
 				/>
-
-				<Route path="/forbidden" element={<ForbiddenPage />} />
 
 				<Route path="/*" element={<AuthenticatedRoutes />} />
 			</Routes>

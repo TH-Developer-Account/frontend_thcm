@@ -13,7 +13,8 @@ export type CppListingTab =
 	| "myRequests"
 	| "drafts"
 	| "pendingOnMe"
-	| "approvedByMe";
+	| "approvedByMe"
+	| "all";
 
 export type CppStatusFilter = "all" | CppStatus;
 

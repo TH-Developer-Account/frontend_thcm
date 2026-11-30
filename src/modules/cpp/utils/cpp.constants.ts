@@ -1,4 +1,4 @@
-import { CheckCheck, FileClock, FilePen, Hourglass } from "lucide-react";
+import { CheckCheck, FileClock, FilePen, Files, Hourglass } from "lucide-react";
 
 import type {
 	CppConditionOption,
@@ -194,6 +194,13 @@ export const CPP_LISTING_FILTER_TABS = [
 		tooltipLabel: "CPP requests I have approved",
 		Icon: CheckCheck,
 	},
+	{
+		value: "all",
+		label: "All requests",
+		shortLabel: "All",
+		tooltipLabel: "All submitted CPP requests",
+		Icon: Files,
+	},
 ] as const satisfies ReadonlyArray<{
 	value: CppListingTab;
 	label: string;
@@ -209,7 +216,7 @@ export const getCppStatusOptionsForTab = (
 ): CppStatusOption[] => {
 	// Drafts have no status to filter; the approver tabs are already narrowed by
 	// the approval itself (waiting on me / approved by me).
-	if (tab !== "myRequests") return [];
+	if (tab !== "myRequests" && tab !== "all") return [];
 	// Draft has its own tab, so "My requests" filters only the submitted statuses.
 	const statuses = Object.keys(CPP_STATUS_LABELS).filter(
 		(status) => status !== CPP_STATUS.DRAFT,
@@ -226,6 +233,7 @@ export const CPP_LISTING_TABS: CppListingTab[] = [
 	"drafts",
 	"pendingOnMe",
 	"approvedByMe",
+	"all",
 ];
 
 /** Empty-table text per tab. */
@@ -234,4 +242,5 @@ export const CPP_EMPTY_DESCRIPTIONS: Record<CppListingTab, string> = {
 	drafts: "You have no saved drafts.",
 	pendingOnMe: "No CPP requests are waiting for your approval.",
 	approvedByMe: "You have not approved any CPP requests yet.",
+	all: "No CPP requests have been submitted yet.",
 };

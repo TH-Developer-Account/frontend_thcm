@@ -98,8 +98,7 @@ export const actions: HomeAction[] = [
 		title: "Contract & Price Panel Committee",
 		description:
 			"Raise and track contract price approvals (CPP) with suppliers.",
-		// No listing page yet — points at the create page until it exists.
-		path: "/cpp/requests/create",
+		path: "/cpp/listing",
 		access: { kind: "app", appKey: "CPP" },
 		isActive: false,
 	},
