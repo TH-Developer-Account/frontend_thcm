@@ -55,6 +55,12 @@ const SOUVENIR_ONLY = CRF_CATEGORIES.filter(
   (category) => category.value === "SOUVENIR",
 );
 
+// Handouts reads its catalog from its own division-gated endpoint
+// (GET /handouts/catalog), never the CRF endpoint — CRF's is hardcoded
+// server-side to Map_products only. See CrfCatalog's catalogBasePath prop
+// and handoutShop.controller.ts for the backend side of the split.
+const HANDOUTS_CATALOG_BASE_PATH = "/handouts";
+
 const STEP = { DETAILS: 1, ITEMS: 2, REVIEW: 3 } as const;
 type Step = (typeof STEP)[keyof typeof STEP];
 
@@ -223,7 +229,7 @@ function NewHandoutPageBody({
         }
       >
         {/* The Request list replaces CrfCatalog's own cart, which
-		    handouts.css hides inside .handout-catalog. */}
+	    handouts.css hides inside .handout-catalog. */}
         <div className="handout-catalog">
           <CrfCatalog
             options={[]}
@@ -235,6 +241,7 @@ function NewHandoutPageBody({
             search={search}
             onSearchChange={setSearch}
             hideToolbar
+            catalogBasePath={HANDOUTS_CATALOG_BASE_PATH}
           />
         </div>
       </Card>
