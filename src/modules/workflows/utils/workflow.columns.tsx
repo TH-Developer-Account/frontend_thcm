@@ -1,7 +1,6 @@
 import type { ColumnDef } from "@tanstack/react-table";
-import moment from "moment-timezone";
 import { Edit, Eye, Trash, UserPlus } from "lucide-react";
-
+import { formatDate } from "../../../utils/format";
 import { Badge } from "../../../components/common/Badge";
 import ActionMenu, {
 	type ActionMenuItem,
@@ -22,14 +21,6 @@ type WorkflowColumnActions = {
 	canEdit: (workflow: WorkflowRow) => boolean;
 };
 
-const formatWorkflowDate = (value: WorkflowRow["lastUpdated"]): string => {
-	if (!value) return "—";
-
-	const date = moment(value);
-
-	return date.isValid() ? date.format("L") : "—";
-};
-
 export const getWorkflowColumns = ({
 	onAssign,
 	onEdit,
@@ -44,6 +35,27 @@ export const getWorkflowColumns = ({
 			<div className="workflow-table-primary">{row.original.name || "—"}</div>
 		),
 	},
+
+	{
+		accessorKey: "description",
+		header: "Description",
+		enableSorting: false,
+		cell: ({ row }) => {
+			const description = row.original.description?.trim();
+
+			if (!description) return null;
+
+			return (
+				<div
+					className="workflow-table-primary line-clamp-2 max-w-md whitespace-normal"
+					title={description}
+				>
+					{description}
+				</div>
+			);
+		},
+	},
+
 	{
 		accessorKey: "appName",
 		header: "App Name",
@@ -76,7 +88,7 @@ export const getWorkflowColumns = ({
 		header: "Last Updated",
 		cell: ({ row }) => (
 			<div className="workflow-table-primary">
-				{formatWorkflowDate(row.original.lastUpdated)}
+				{formatDate(row.original.lastUpdated) || "—"}
 			</div>
 		),
 	},

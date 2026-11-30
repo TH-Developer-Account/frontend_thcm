@@ -2,16 +2,29 @@
    HOME SCREEN
    Header-only landing layout without sidebar.
 
+   Batch 15 — aligned with the app:
+   - Every font size, weight and colour now comes from the shared
+     tokens (typography.css / color.css / token.css), the same ones
+     PageHeader, buttons, inputs and cards use. No home-only type scale.
+   - Header uses the shared user menu, avatar, bell and logo styles,
+     so it is identical to the module header.
+   - --home-px is kept for LAYOUT GEOMETRY ONLY (hero height, icon tile,
+     card min-height, gaps). Never use it for text.
+   - Layout, hero artwork, brand washes and card structure unchanged.
+
    Token ownership:
    - color.css
    - token.css
    - theme.css
+   - typography.css
 ========================================================= */
 
 @layer base {
-	:root {
-		--font-home-sans: "Barlow", var(--font-sans);
-		--font-home-display: "Barlow Condensed", "Barlow", var(--font-sans);
+	/* Geometry unit for the home layout (not for text). */
+	.home-layout,
+	.home-screen {
+		--home-scale: 1.1;
+		--home-px: calc(1rem / 16 * var(--home-scale));
 	}
 }
 
@@ -29,13 +42,16 @@
 		flex-direction: column;
 		overflow: hidden;
 
-		background-color: var(--home-page-bg);
-		color: var(--home-title);
+		background-color: var(--app-bg);
+		color: var(--color-text-primary);
 		font-family: var(--font-sans);
 	}
 
 	/* =====================================================
 	   HOME HEADER
+	   Same height, border, logo, bell, avatar and user menu
+	   as the module header (.app-header). Only difference:
+	   no sidebar toggle.
 	===================================================== */
 
 	.home-layout-header {
@@ -44,16 +60,16 @@
 
 		display: flex;
 		width: 100%;
-		height: var(--header-height);
 		min-width: 0;
 		min-height: var(--header-height);
-		flex: 0 0 var(--header-height);
+		flex: 0 0 auto;
 		align-items: center;
 		overflow: visible;
 
-		border-bottom: var(--border-width-strong) solid var(--color-brand);
+		border-bottom: var(--app-header-border-width) solid
+			var(--app-header-border-color);
 
-		background-color: var(--home-header-bg);
+		background-color: var(--color-bg-surface);
 		box-shadow: var(--shadow-xs);
 	}
 
@@ -64,7 +80,7 @@
 		min-width: 0;
 		align-items: center;
 
-		padding-inline: var(--space-7);
+		padding-inline: var(--home-gutter, var(--space-6));
 	}
 
 	/*
@@ -81,8 +97,7 @@
 		gap: var(--space-4);
 	}
 
-	.home-layout-header,
-	.app-header-actions {
+	.home-layout-header .app-header-actions {
 		display: flex;
 		width: auto;
 		min-width: 0;
@@ -92,81 +107,24 @@
 		gap: var(--space-3);
 	}
 
-	/* =====================================================
-	   HOME BRAND / LOGO
-	===================================================== */
-
 	.home-brand {
 		display: inline-flex;
 		min-width: 0;
 		flex: 0 1 auto;
 		align-items: center;
 
-		color: var(--home-title);
+		color: var(--color-text-primary);
 		text-decoration: none;
-	}
-
-	.home-brand img,
-	.home-layout-header .logo-img {
-		display: block;
-		width: auto;
-		/* max-width: 11rem; */
-		/* height: 2rem; */
-
-		object-fit: contain;
-		object-position: left center;
 	}
 
 	.home-brand:focus-visible {
 		outline: none;
-		box-shadow: var(--shadow-focus-brand);
+		box-shadow: var(--shadow-focus-strong);
 	}
 
-	/* =====================================================
-	   HEADER USER MENU
-	===================================================== */
-
-	.home-layout-header .user-menu-trigger {
-		min-height: var(--control-height-md);
-		padding: var(--space-1);
-
-		border: var(--border-width-default) solid transparent;
-		border-radius: var(--radius-xs);
-
-		background-color: transparent;
-		color: var(--home-user-text);
-
-		font-family: var(--font-sans);
-		font-size: var(--font-size-xs);
-		font-weight: var(--font-weight-medium);
-		letter-spacing: 0.04em;
-		text-transform: uppercase;
-	}
-
-	.home-layout-header .user-menu-trigger:hover {
-		border-color: var(--color-border-default);
-		background-color: var(--color-bg-surface-hover);
-		color: var(--color-text-primary);
-	}
-
-	.home-layout-header .user-menu-trigger:focus-visible {
-		outline: none;
-	}
-
-	.home-layout-header .avatar {
-		width: var(--control-height-md) !important;
-		height: var(--control-height-md) !important;
-
-		border-radius: var(--radius-xs);
-
-		background-color: var(--color-brand);
-		color: var(--color-brand-foreground);
-
-		font-family: var(--font-home-display);
-		font-size: var(--font-size-xs);
-		font-weight: var(--font-weight-semibold);
-		letter-spacing: 0.05em;
-	}
+	/* Logo, bell, avatar and user-menu trigger: no home overrides.
+	   They inherit the shared rules (layout.css .home-brand img,
+	   components.css .avatar / .user-menu-trigger, NotificationBell). */
 
 	/* =====================================================
 	   HOME SCROLL REGION
@@ -182,7 +140,7 @@
 		overflow-x: hidden;
 		overflow-y: auto;
 
-		background-color: var(--home-page-bg);
+		background-color: var(--app-bg);
 
 		overscroll-behavior-y: contain;
 	}
@@ -192,6 +150,14 @@
 	===================================================== */
 
 	.home-screen {
+		--home-decor-size: calc(44 * var(--home-px));
+		--home-gutter: clamp(var(--space-4), 2.5vw, calc(32 * var(--home-px)));
+		--home-max: 100%;
+
+		/* Soft brand washes that work in light and dark */
+		--home-wash-1: color-mix(in srgb, var(--color-brand) 7%, transparent);
+		--home-wash-2: color-mix(in srgb, var(--color-brand) 12%, transparent);
+
 		display: flex;
 		width: 100%;
 		min-width: 0;
@@ -200,112 +166,274 @@
 		flex-direction: column;
 		overflow-x: hidden;
 
-		background-color: var(--home-page-bg);
-		color: var(--home-title);
+		background-color: var(--app-bg);
+		color: var(--color-text-primary);
 		font-family: var(--font-sans);
 	}
 
-	/* =====================================================
-	   CONTEXT SUBHEADER
-	===================================================== */
+	/* ---------- Date strip (page meta) ---------- */
 
 	.home-subheader {
-		position: sticky;
-		top: 0;
-		z-index: var(--z-sticky);
-
 		width: 100%;
 		min-width: 0;
-		min-height: 1.375rem;
-		flex: 0 0 1.375rem;
-
-		border-bottom: var(--border-width-default) solid var(--home-divider);
-
-		background-color: var(--home-subheader-bg);
+		border-bottom: var(--border-width-default) solid var(--color-border-default);
+		background-color: var(--color-bg-surface-subtle);
 	}
 
 	.home-subheader-content {
 		display: flex;
 		width: 100%;
-		height: 100%;
-		min-width: 0;
-		max-width: var(--content-max-width);
+		min-height: calc(30 * var(--home-px));
+		max-width: var(--home-max);
 		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-4);
+		justify-content: flex-end;
 
 		margin-inline: auto;
-		padding-inline: var(--space-7);
+		padding-inline: var(--home-gutter);
 	}
 
-	.home-eyebrow {
-		color: var(--color-brand);
-
-		font-family: var(--font-home-display);
-		font-size: 0.6875rem;
-		font-weight: var(--font-weight-semibold);
-		letter-spacing: 0.16em;
-		line-height: 1;
-		text-transform: uppercase;
-	}
-
+	/* = .page-header-meta */
 	.home-meta {
 		min-width: 0;
-		color: var(--home-meta);
-		font-size: 0.75rem;
+		margin: 0;
+
+		color: var(--page-header-meta-color);
+		font-size: var(--page-header-meta-size);
 		font-weight: var(--font-weight-regular);
-		letter-spacing: 0.04em;
-		line-height: 1.4;
-		white-space: normal;
-		overflow-wrap: anywhere;
+		font-variant-numeric: tabular-nums;
+		line-height: var(--line-height-normal);
 	}
 
-	/* =====================================================
-	   MAIN CONTENT
-	===================================================== */
+	/* ---------- Hero ---------- */
 
-	.home-main {
+	.home-hero {
+		position: relative;
+		isolation: isolate;
+		overflow: hidden;
+		width: 100%;
+
+		/* Artwork already includes the diagonal bands. Keep the surrounding
+		   surface theme-aware and blend its warm wash into the page. */
+		background:
+			linear-gradient(to bottom, transparent 65%, var(--app-bg) 100%),
+			radial-gradient(ellipse at 83% 12%, var(--home-wash-2), transparent 62%),
+			linear-gradient(90deg, var(--app-bg) 30%, var(--home-wash-1) 100%);
+	}
+
+	.home-hero-inner {
+		position: relative;
+		z-index: 1;
+
 		display: flex;
 		width: 100%;
-		min-width: 0;
-		max-width: var(--content-max-width);
-		flex: 1 0 auto;
+		max-width: var(--home-max);
+		min-height: clamp(
+			calc(210 * var(--home-px)),
+			14vw,
+			calc(250 * var(--home-px))
+		);
 		flex-direction: column;
-		gap: var(--layout-section-gap);
+		justify-content: center;
+		gap: var(--space-2);
 
 		margin-inline: auto;
-		padding: var(--space-6) var(--space-7) var(--space-7);
+		padding: calc(24 * var(--home-px)) var(--home-gutter);
 	}
 
-	.home-intro {
+	.home-hero-copy {
 		display: flex;
-		min-width: 0;
+		max-width: min(60%, calc(768 * var(--home-px)));
 		flex-direction: column;
 		gap: var(--space-2);
 	}
 
-	.home-title {
+	/* = .text-eyebrow, in brand text colour */
+	.home-eyebrow {
 		margin: 0;
 
-		color: var(--home-title);
+		color: var(--color-text-brand);
 
 		font-family: var(--font-sans);
-		font-size: var(--font-size-xl);
-		font-weight: var(--font-weight-regular);
+		font-size: var(--font-size-2xs);
+		font-weight: var(--font-weight-semibold);
+		letter-spacing: var(--tracking-eyebrow);
 		line-height: var(--line-height-heading);
-		letter-spacing: var(--tracking-heading);
+		text-transform: uppercase;
 	}
 
-	.home-description {
-		max-width: 42rem;
+	/* Same weight, colour and tracking as .page-header-title;
+	   one step larger because it is the landing greeting. */
+	.home-hero-title {
 		margin: 0;
 
-		color: var(--home-description);
+		color: var(--page-header-title-color);
 
 		font-family: var(--font-sans);
-		font-size: var(--font-size-sm);
+		font-size: var(--font-size-4xl);
+		font-weight: var(--page-header-title-weight);
+		letter-spacing: var(--tracking-heading);
+		line-height: var(--line-height-heading);
+	}
+
+	.home-hero-name {
+		color: var(--color-text-brand);
+	}
+
+	/* = .page-header-subtitle */
+	.home-hero-description {
+		max-width: calc(640 * var(--home-px));
+		margin: 0;
+
+		color: var(--page-header-subtitle-color);
+
+		font-size: var(--font-size-base);
+		line-height: var(--line-height-relaxed);
+	}
+
+	/* ---------- Search (= .search-input-control) ---------- */
+
+	.home-search {
+		position: relative;
+
+		width: 100%;
+		max-width: calc(640 * var(--home-px));
+		margin-top: var(--space-2);
+	}
+
+	.home-search-icon {
+		position: absolute;
+		top: 50%;
+		left: var(--space-3);
+
+		width: var(--font-size-md);
+		height: var(--font-size-md);
+
+		color: var(--color-icon-secondary);
+
+		transform: translateY(-50%);
+		pointer-events: none;
+	}
+
+	.home-search-input {
+		width: 100%;
+		height: var(--control-height-md);
+
+		padding-inline: calc(var(--space-3) + var(--font-size-md) + var(--space-2))
+			calc(var(--control-height-sm) + var(--space-2));
+
+		border: var(--border-width-default) solid var(--field-border);
+		border-radius: var(--input-radius);
+
+		background-color: var(--field-bg);
+		box-shadow: var(--shadow-xs);
+		color: var(--field-text);
+
+		font-family: var(--font-sans);
+		font-size: var(--field-font-size);
 		font-weight: var(--font-weight-regular);
-		line-height: var(--line-height-normal);
+
+		transition:
+			border-color var(--duration-fast) var(--ease-standard),
+			box-shadow var(--duration-fast) var(--ease-standard);
+	}
+
+	.home-search-input::placeholder {
+		color: var(--field-placeholder);
+	}
+
+	/* hide the native WebKit clear: we render our own */
+	.home-search-input::-webkit-search-cancel-button {
+		appearance: none;
+	}
+
+	.home-search-input:hover {
+		border-color: var(--field-border-hover);
+	}
+
+	.home-search-input:focus {
+		outline: none;
+		border-color: var(--field-border-focus);
+		box-shadow: var(--field-focus-ring);
+	}
+
+	.home-search:focus-within .home-search-icon {
+		color: var(--color-icon-primary);
+	}
+
+	.home-search-clear {
+		position: absolute;
+		top: 50%;
+		right: var(--space-2);
+
+		display: inline-flex;
+		width: var(--control-height-sm);
+		height: var(--control-height-sm);
+		align-items: center;
+		justify-content: center;
+
+		border: 0;
+		border-radius: var(--button-radius);
+		background: transparent;
+		color: var(--color-icon-secondary);
+
+		cursor: pointer;
+		transform: translateY(-50%);
+	}
+
+	.home-search-clear:hover {
+		background-color: var(--color-bg-surface-hover);
+		color: var(--color-icon-primary);
+	}
+
+	.home-search-clear:focus-visible {
+		outline: none;
+		box-shadow: var(--shadow-focus-strong);
+	}
+
+	/* Hero artwork: transparency already fades the left and bottom edges.
+	   Keep the image's intrinsic proportions; no cover, zoom or extra mask. */
+	/* The image always fills the hero's full height and is anchored
+	   bottom-right. When the slot is narrower than the artwork, the slot
+	   crops its LEFT side (overflow: hidden) instead of shrinking it.
+	   (max-width: 100% used to shrink it, which exposed the artwork's own
+	   top and left edges as a hard rectangle at tablet/laptop widths.)
+	   The left-edge fade hides the crop line. */
+	.home-hero-media {
+		position: absolute;
+		inset: 0 0 0 auto;
+		z-index: 0;
+		width: 55%;
+		pointer-events: none;
+		overflow: hidden;
+
+		--home-hero-fade: linear-gradient(
+			to right,
+			transparent 0%,
+			var(--color-machine-black) 30%
+		);
+		mask-image: var(--home-hero-fade);
+		-webkit-mask-image: var(--home-hero-fade);
+	}
+
+	.home-hero-media img {
+		position: absolute;
+		right: 0;
+		bottom: 0;
+		display: block;
+		width: auto;
+		height: 100%;
+		max-width: none;
+		max-height: none;
+	}
+
+	/* ---------- Module grid ---------- */
+
+	.home-main {
+		width: 100%;
+		max-width: var(--home-max);
+
+		margin-inline: auto;
+		padding: var(--space-3) var(--home-gutter) calc(24 * var(--home-px));
 	}
 
 	.home-module-section {
@@ -313,216 +441,237 @@
 		min-width: 0;
 	}
 
-	/* =====================================================
-	   MODULE GRID
-	===================================================== */
-
-	.action-card-grid {
+	.home-module-grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: var(--layout-card-gap);
-		align-items: stretch;
+		margin: 0;
+		padding: 0;
+		list-style: none;
 	}
 
-	/* =====================================================
-	   ACTION CARD
-	===================================================== */
+	.home-module-grid > li {
+		display: flex;
+		min-width: 0;
+	}
 
-	.action-card {
+	/* ---------- Module card (surface = .ui-card) ---------- */
+
+	.home-module-card {
 		position: relative;
-
-		display: flex;
-		min-width: 0;
-		min-height: 6.875rem;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: var(--space-3);
-
-		padding: var(--space-5);
-
-		border: var(--border-width-default) solid var(--home-card-border);
-		border-radius: var(--radius-none);
-
-		background-color: var(--home-card-bg);
-		color: var(--home-title);
-		box-shadow: none;
-
-		font-family: var(--font-sans);
-		text-align: left;
-
-		cursor: pointer;
-
-		transition:
-			background-color var(--duration-fast) var(--ease-standard),
-			border-color var(--duration-fast) var(--ease-standard),
-			box-shadow var(--duration-fast) var(--ease-standard);
-	}
-
-	.action-card::before {
-		position: absolute;
-		top: 0;
-		right: 0;
-		left: 0;
-
-		height: var(--border-width-strong);
-
-		background-color: transparent;
-
-		content: "";
-
-		transition: background-color var(--duration-fast) var(--ease-standard);
-	}
-
-	.action-card:hover:not(:disabled) {
-		border-color: var(--color-brand);
-		background-color: var(--home-card-hover-bg);
-		box-shadow: none;
-		transform: none;
-	}
-
-	.action-card:hover:not(:disabled)::before,
-	.action-card-active::before {
-		background-color: var(--color-brand);
-	}
-
-	.action-card:focus-visible {
-		z-index: 2;
-
-		outline: none;
-		box-shadow: inset 0 0 0 var(--border-width-strong) var(--color-brand);
-	}
-
-	.action-card:disabled {
-		cursor: not-allowed;
-		opacity: 0.5;
-	}
-
-	.action-card-active {
-		border-color: var(--home-card-active-border);
-		background-color: var(--home-card-active-bg);
-	}
-
-	/* =====================================================
-	   CARD ICON
-	===================================================== */
-
-	.action-card-icon {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-
-		color: var(--color-brand);
-		line-height: 1;
-	}
-
-	.action-card-icon svg {
-		width: 1.375rem;
-		height: 1.375rem;
-		flex-shrink: 0;
-	}
-
-	/* =====================================================
-	   CARD COPY
-	===================================================== */
-
-	.action-card-copy {
-		display: flex;
-		min-width: 0;
-		flex-direction: column;
-		align-items: flex-start;
-	}
-
-	.action-card-title {
-		max-width: calc(100% - 1.75rem);
-		margin: 0 0 var(--space-1);
-
-		color: var(--home-title);
-
-		font-family: var(--font-home-display);
-		font-size: var(--font-size-sm);
-		font-weight: var(--font-weight-semibold);
-		letter-spacing: 0.06em;
-		line-height: var(--line-height-heading);
-		text-transform: uppercase;
-	}
-
-	.action-card-active .action-card-title {
-		color: var(--home-title-active);
-	}
-
-	.action-card-description {
-		display: -webkit-box;
+		isolation: isolate;
 		overflow: hidden;
 
-		color: var(--home-description);
+		/* Compact tile (Batch 15b): one column, no leading icon tile.
+		   The faded corner icon is the only illustration. */
+		display: grid;
+		width: 100%;
+		min-height: calc(124 * var(--home-px));
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: auto auto 1fr;
+		row-gap: var(--space-1-5);
+		align-content: start;
 
-		font-size: 0.6875rem;
-		font-weight: var(--font-weight-regular);
-		letter-spacing: 0.02em;
-		line-height: 1.4;
+		padding: var(--space-4);
 
-		-webkit-box-orient: vertical;
-		-webkit-line-clamp: 2;
-	}
+		border: var(--border-width-default) solid var(--card-border);
+		border-radius: var(--card-radius);
 
-	/* =====================================================
-	   CARD BADGE
-	===================================================== */
-
-	.action-card-badge {
-		position: absolute;
-		top: var(--space-3);
-		right: var(--space-3-5);
-
-		padding: var(--space-0-5) var(--space-2);
-
-		border: var(--border-width-default) solid var(--home-active-badge-border);
-
-		background-color: var(--home-active-badge-bg);
-		color: var(--color-brand);
-
-		font-family: var(--font-home-display);
-		font-size: 0.5625rem;
-		font-weight: var(--font-weight-semibold);
-		letter-spacing: 0.14em;
-		line-height: 1.2;
-		text-transform: uppercase;
-	}
-
-	/* =====================================================
-	   CARD ARROW
-	===================================================== */
-
-	.action-card-arrow {
-		position: absolute;
-		right: var(--space-4);
-		bottom: var(--space-3-5);
-
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-
-		color: var(--home-arrow);
+		background-color: var(--card-bg);
+		color: var(--card-text);
+		box-shadow: var(--card-shadow);
 
 		transition:
-			color var(--duration-fast) var(--ease-standard),
+			border-color var(--duration-fast) var(--ease-standard),
+			box-shadow var(--duration-fast) var(--ease-standard),
 			transform var(--duration-fast) var(--ease-standard);
 	}
 
-	.action-card-arrow svg {
-		width: 0.875rem;
-		height: 0.875rem;
-		flex-shrink: 0;
+	/* soft brand wash in the bottom-right corner */
+	.home-module-card::before {
+		position: absolute;
+		right: -18%;
+		bottom: -45%;
+		z-index: -1;
+
+		width: 70%;
+		height: 90%;
+
+		border-radius: 50%;
+		background: radial-gradient(closest-side, var(--home-wash-2), transparent);
+
+		content: "";
+		pointer-events: none;
 	}
 
-	.action-card:hover:not(:disabled) .action-card-arrow {
+	.home-module-card:hover {
+		border-color: var(--color-border-brand);
+		box-shadow: var(--shadow-md);
+		transform: translateY(-2px);
+	}
+
+	/* Keyboard focus is on the CTA, but show it on the whole card too */
+	.home-module-card:has(.home-module-cta:focus-visible) {
+		border-color: var(--color-border-brand);
+		box-shadow: var(--shadow-md);
+	}
+
+	/* Leading icon tile removed from the design. Hidden here so Card.tsx
+	   keeps working unchanged; delete the element there when convenient. */
+	.home-module-icon {
+		display: none;
+	}
+
+	.home-module-heading {
+		grid-column: 1;
+		display: flex;
+		min-width: 0;
+		align-items: flex-start;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: var(--space-1-5);
+	}
+
+	/* Subsection heading: sentence/title case, not uppercase */
+	.home-module-title {
+		margin: 0;
+		min-width: 0;
+		padding-top: 0;
+
+		color: var(--color-text-primary);
+
+		font-family: var(--font-sans);
+		font-size: var(--font-size-md);
+		font-weight: var(--font-weight-semibold);
+		letter-spacing: var(--tracking-title);
+		line-height: var(--line-height-tight);
+		text-transform: none;
+	}
+
+	/* = .badge, brand tone */
+	.home-module-badge {
+		display: inline-flex;
+		flex: 0 0 auto;
+		align-items: center;
+		gap: var(--space-1);
+
+		padding: var(--space-0-5) var(--space-2);
+
+		border: var(--border-width-default) solid var(--color-brand-soft);
+		border-radius: var(--badge-radius);
+		background-color: var(--color-brand-subtle);
+		color: var(--color-text-brand);
+
+		font-size: var(--font-size-2xs);
+		font-weight: var(--font-weight-medium);
+		line-height: 1.3;
+		white-space: nowrap;
+	}
+
+	.home-module-badge svg {
+		width: var(--font-size-2xs);
+		height: var(--font-size-2xs);
+		flex: 0 0 auto;
+		fill: currentColor;
+	}
+
+	/* = .card-description, in secondary text */
+	.home-module-description {
+		grid-column: 1;
+		margin: 0;
+		/* keep clear of the corner icon */
+		max-width: min(
+			calc(330 * var(--home-px)),
+			calc(100% - var(--home-decor-size) - var(--space-3))
+		);
+
+		color: var(--color-text-secondary);
+
+		font-size: var(--font-size-sm);
+		line-height: var(--line-height-normal);
+	}
+
+	/* = <Button variant="outline" size="sm"> */
+	.home-module-cta {
+		position: static;
+
+		display: inline-flex;
+		grid-column: 1;
+		justify-self: start;
+		align-self: end;
+		align-items: center;
+		gap: var(--space-2);
+
+		min-height: var(--control-height-sm);
+		margin-top: var(--space-2);
+		padding: var(--space-1-5) var(--space-3);
+
+		border: var(--border-width-default) solid var(--color-brand);
+		border-radius: var(--button-radius);
+
+		background-color: var(--color-bg-surface);
+		color: var(--color-text-brand);
+		box-shadow: var(--shadow-xs);
+
+		font-family: var(--font-sans);
+		font-size: var(--font-size-xs);
+		font-weight: var(--font-weight-medium);
+		line-height: 1;
+
+		cursor: pointer;
+		transition:
+			background-color var(--duration-fast) var(--ease-standard),
+			color var(--duration-fast) var(--ease-standard);
+	}
+
+	/* whole card is the click target */
+	.home-module-cta::after {
+		position: absolute;
+		inset: 0;
+		z-index: 2;
+
+		border-radius: inherit;
+		content: "";
+	}
+
+	.home-module-cta svg {
+		width: var(--font-size-sm);
+		height: var(--font-size-sm);
+		transition: transform var(--duration-fast) var(--ease-standard);
+	}
+
+	.home-module-card:hover .home-module-cta {
+		background-color: var(--color-brand-subtle);
+	}
+
+	.home-module-card:hover .home-module-cta svg {
+		transform: translateX(3px);
+	}
+
+	.home-module-cta:focus-visible {
+		outline: none;
+		box-shadow: var(--shadow-focus-strong);
+	}
+
+	.home-module-decor {
+		position: absolute;
+		right: var(--space-4);
+		bottom: var(--space-3);
+		z-index: -1;
+
 		color: var(--color-brand);
-		transform: translateX(var(--space-0-5));
+		opacity: 0.28;
+
+		pointer-events: none;
 	}
 
-	/* =====================================================
-	   EMPTY STATE
-	===================================================== */
+	.home-module-decor svg {
+		width: var(--home-decor-size);
+		height: var(--home-decor-size);
+		stroke-width: 1.25;
+	}
+
+	/* ---------- Empty / no results ---------- */
 
 	.home-empty-state {
 		display: flex;
@@ -530,167 +679,122 @@
 		flex-direction: column;
 		align-items: center;
 		justify-content: center;
-		gap: var(--space-1);
+		gap: var(--space-2);
+
+		padding: var(--space-8) var(--space-4);
+
+		border: var(--border-width-default) dashed var(--card-border);
+		border-radius: var(--card-radius);
+		background-color: var(--card-bg);
 
 		text-align: center;
 	}
 
 	.home-empty-title {
 		margin: 0;
-
 		color: var(--color-text-primary);
-
-		font-family: var(--font-sans);
-		font-size: var(--font-size-sm);
-		font-weight: var(--font-weight-medium);
-		line-height: var(--line-height-tight);
+		font-size: var(--font-size-md);
+		font-weight: var(--font-weight-semibold);
 	}
 
 	.home-empty-description {
 		max-width: 28rem;
 		margin: 0;
-
-		color: var(--color-text-muted);
-
-		font-family: var(--font-sans);
-		font-size: var(--font-size-xs);
-		font-weight: var(--font-weight-regular);
+		color: var(--color-text-secondary);
+		font-size: var(--font-size-sm);
 		line-height: var(--line-height-normal);
 	}
 
-	/* =====================================================
-	   DARK THEME ACTION CARD
-	===================================================== */
+	.home-empty-action {
+		margin-top: var(--space-2);
+		padding: var(--space-1) var(--space-2);
 
-	[data-theme="dark"] .action-card {
-		border-color: var(--home-card-border);
-		background-color: var(--home-card-bg);
-		box-shadow: var(--home-card-shadow);
+		border: 0;
+		border-radius: var(--button-radius);
+		background: transparent;
+		color: var(--color-text-link);
+
+		font-size: var(--font-size-sm);
+		font-weight: var(--font-weight-semibold);
+		cursor: pointer;
 	}
 
-	[data-theme="dark"] .action-card:hover:not(:disabled) {
-		border-color: var(--color-brand);
-
-		background:
-			linear-gradient(var(--home-card-hover-tint), var(--home-card-hover-tint)),
-			var(--home-card-hover-bg);
-
-		box-shadow: var(--home-card-shadow-hover);
-		transform: none;
+	.home-empty-action:hover {
+		color: var(--color-text-link-hover);
+		text-decoration: underline;
 	}
 
-	[data-theme="dark"] .action-card-active {
-		border-color: var(--home-card-active-border);
-		/* background-color: var(--home-card-active-bg); */
-		box-shadow: var(--home-card-shadow);
-	}
-
-	[data-theme="dark"] .action-card-active:hover:not(:disabled) {
-		border-color: var(--home-card-active-border);
-
-		background:
-			linear-gradient(var(--home-card-hover-tint), var(--home-card-hover-tint)),
-			var(--home-card-active-bg);
-
-		box-shadow: var(--home-card-shadow-hover);
-		transform: none;
-	}
-
-	[data-theme="dark"] .action-card:focus-visible {
-		box-shadow:
-			inset 0 0 0 var(--border-width-strong) var(--color-brand),
-			var(--home-card-shadow);
+	.home-empty-action:focus-visible {
+		outline: none;
+		box-shadow: var(--shadow-focus-strong);
 	}
 
 	/* =====================================================
-	   TABLET
+	   RESPONSIVE
 	===================================================== */
 
-	@media (max-width: 900px) {
-		.action-card-grid {
+	@media (max-width: 1100px) {
+		.home-module-grid {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
+
+		.home-hero-media {
+			width: 45%;
+		}
 	}
 
-	/* =====================================================
-	   MOBILE
-	===================================================== */
-
 	@media (max-width: 767px) {
-		.home-layout {
-			height: auto;
-			min-height: 100dvh;
-			overflow: visible;
+		/* No mobile override of .home-layout / .home-layout-main: they keep
+		   100dvh + their own scroll at every size. They used to switch to
+		   document scrolling here, but layout.css sets html/body/#root to
+		   overflow: hidden below 768px for the app shell, so the home page
+		   could not scroll at all on phones and narrow windows. */
+
+		.home-module-grid {
+			grid-template-columns: 1fr;
 		}
 
-		.home-layout-header {
-			position: relative;
-			height: var(--header-height);
-			min-height: var(--header-height);
-			flex-basis: var(--header-height);
+		/* the image would sit behind the text on narrow screens */
+		.home-hero-media {
+			display: none;
 		}
 
-		.home-layout-main {
+		.home-hero-inner {
 			min-height: 0;
-			flex: 1 0 auto;
-			overflow: visible;
+			padding-block: var(--space-5);
 		}
 
-		.home-subheader {
-			position: relative;
-			top: auto;
-			z-index: auto;
+		.home-hero-copy {
+			max-width: 100%;
+		}
+
+		.home-hero-title {
+			font-size: var(--font-size-2xl);
 		}
 	}
 
 	@media (max-width: 640px) {
-		.home-layout-header-inner,
-		.home-subheader-content {
+		.home-layout-header-inner {
 			padding-inline: var(--space-4);
-		}
-
-		.home-brand img,
-		.home-layout-header .logo-img {
-			/* max-width: 10rem; */
-			/* height: 1.75rem; */
 		}
 
 		.home-layout-header .app-header-actions {
 			gap: var(--space-2);
 		}
 
-		.home-main {
-			padding: var(--space-4);
+		.home-module-card {
+			padding: var(--space-3-5);
 		}
 
-		.home-meta {
-			max-width: 55%;
-		}
-
-		.action-card-grid {
-			grid-template-columns: 1fr;
+		.home-module-heading {
+			flex-direction: column-reverse;
+			gap: var(--space-2);
 		}
 	}
 
 	@media (max-width: 380px) {
 		.home-layout-header-inner {
 			padding-inline: var(--space-3);
-		}
-
-		.home-subheader {
-			min-height: 2.75rem;
-			flex-basis: 2.75rem;
-		}
-
-		.home-subheader-content {
-			align-items: flex-start;
-			flex-direction: column;
-			justify-content: center;
-			gap: var(--space-1);
-		}
-
-		.home-meta {
-			max-width: 100%;
 		}
 	}
 
@@ -699,13 +803,15 @@
 	===================================================== */
 
 	@media (prefers-reduced-motion: reduce) {
-		.action-card,
-		.action-card::before,
-		.action-card-arrow {
-			transition-duration: 0.01ms;
+		.home-module-card,
+		.home-module-cta,
+		.home-module-cta svg,
+		.home-search-input {
+			transition: none;
 		}
 
-		.action-card:hover:not(:disabled) .action-card-arrow {
+		.home-module-card:hover,
+		.home-module-card:hover .home-module-cta svg {
 			transform: none;
 		}
 	}

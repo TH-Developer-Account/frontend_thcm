@@ -12,108 +12,116 @@ import { vendorSidebar } from "../modules/vendorOnboarding/vendor.sidebar";
 import { workflowSidebar } from "../modules/workflows/utils/workflow.sidebar";
 import { medicalClaimSidebar } from "../modules/medicalReimbursment/utils/medical-claim.sidebar";
 import { guestSidebar } from "../modules/guest/GuestSidebar";
+import { useDealerAuditSidebar } from "../modules/audit/dealerAudit/dealerAudit.sidebar";
 import Header from "../components/ui/Header";
+import { cppSidebar } from "../modules/cpp/utils/cpp.sidebar";
 
 const MOBILE_SIDEBAR_QUERY = "(max-width: 767px)";
 
 type SidebarState = {
-  isOpen: boolean;
-  openedAtPathname: string | null;
+	isOpen: boolean;
+	openedAtPathname: string | null;
 };
 
 const subscribeToMobileViewport = (onStoreChange: () => void) => {
-  const mediaQuery = window.matchMedia(MOBILE_SIDEBAR_QUERY);
+	const mediaQuery = window.matchMedia(MOBILE_SIDEBAR_QUERY);
 
-  mediaQuery.addEventListener("change", onStoreChange);
+	mediaQuery.addEventListener("change", onStoreChange);
 
-  return () => {
-    mediaQuery.removeEventListener("change", onStoreChange);
-  };
+	return () => {
+		mediaQuery.removeEventListener("change", onStoreChange);
+	};
 };
 
 const getMobileViewportSnapshot = () =>
-  window.matchMedia(MOBILE_SIDEBAR_QUERY).matches;
+	window.matchMedia(MOBILE_SIDEBAR_QUERY).matches;
 
 const getMobileViewportServerSnapshot = () => false;
 
 export default function MainContentWrapper() {
-  const location = useLocation();
+	const location = useLocation();
 
-  const [sidebarState, setSidebarState] = useState<SidebarState>({
-    isOpen: false,
-    openedAtPathname: null,
-  });
+	const [sidebarState, setSidebarState] = useState<SidebarState>({
+		isOpen: false,
+		openedAtPathname: null,
+	});
 
-  const isMobileViewport = useSyncExternalStore(
-    subscribeToMobileViewport,
-    getMobileViewportSnapshot,
-    getMobileViewportServerSnapshot,
-  );
+	const isMobileViewport = useSyncExternalStore(
+		subscribeToMobileViewport,
+		getMobileViewportSnapshot,
+		getMobileViewportServerSnapshot,
+	);
 
-  const sidebarItems = useMemo(() => {
-    const path = location.pathname;
+	const dealerAuditSidebar = useDealerAuditSidebar();
 
-    if (path.startsWith("/marketing")) {
-      return marketingSidebar;
-    }
+	const sidebarItems = useMemo(() => {
+		const path = location.pathname;
 
-    if (path.startsWith("/admin")) {
-      return adminSidebar;
-    }
-    if (path.startsWith("/vendor")) {
-      return vendorSidebar;
-    }
-    if (path.startsWith("/workflow")) {
-      return workflowSidebar;
-    }
-    if (path.startsWith("/medi-claim")) {
-      return medicalClaimSidebar;
-    }
-    if (path.startsWith("/handouts")) {
-      return handoutsSidebar;
-    }
-    if (path.startsWith("/guest")) {
-      return guestSidebar;
-    }
+		if (path.startsWith("/marketing")) {
+			return marketingSidebar;
+		}
 
-    return [];
-  }, [location.pathname]);
+		if (path.startsWith("/admin")) {
+			return adminSidebar;
+		}
+		if (path.startsWith("/vendor")) {
+			return vendorSidebar;
+		}
+		if (path.startsWith("/workflow")) {
+			return workflowSidebar;
+		}
+		if (path.startsWith("/medi-claim")) {
+			return medicalClaimSidebar;
+		}
+		if (path.startsWith("/guest")) {
+			return guestSidebar;
+		}
+		if (path.startsWith("/handouts")) {
+			return handoutsSidebar;
+		}
+		if (path.startsWith("/cpp")) return cppSidebar;
+		if (path.startsWith("/audit/dealer")) {
+			return dealerAuditSidebar;
+		}
 
-  const filteredSidebar = useSidebarPermissions(sidebarItems);
+		return [];
+	}, [location.pathname, dealerAuditSidebar]);
 
-  const handleToggleSidebar = useCallback(() => {
-    setSidebarState((previous) => ({
-      isOpen: !previous.isOpen,
-      openedAtPathname: location.pathname,
-    }));
-  }, [location.pathname]);
+	const filteredSidebar = useSidebarPermissions(sidebarItems);
 
-  const handleCloseSidebar = useCallback(() => {
-    setSidebarState((previous) => {
-      if (!previous.isOpen) {
-        return previous;
-      }
+	const handleToggleSidebar = useCallback(() => {
+		setSidebarState((previous) => ({
+			isOpen: !previous.isOpen,
+			openedAtPathname: location.pathname,
+		}));
+	}, [location.pathname]);
 
-      return {
-        isOpen: false,
-        openedAtPathname: null,
-      };
-    });
-  }, []);
+	const handleCloseSidebar = useCallback(() => {
+		setSidebarState((previous) => {
+			if (!previous.isOpen) {
+				return previous;
+			}
 
-  const isSidebarOpen =
-    sidebarState.isOpen &&
-    (!isMobileViewport || sidebarState.openedAtPathname === location.pathname);
+			return {
+				isOpen: false,
+				openedAtPathname: null,
+			};
+		});
+	}, []);
 
-  return (
-    <DashboardLayout
-      isSidebarOpen={isSidebarOpen}
-      onToggleSidebar={handleToggleSidebar}
-      onCloseSidebar={handleCloseSidebar}
-      sidebarItems={filteredSidebar}
-      header={<Header />}
-    >
-      <Outlet />
-    </DashboardLayout>
-  );
+	const isSidebarOpen =
+		sidebarState.isOpen &&
+		(!isMobileViewport || sidebarState.openedAtPathname === location.pathname);
+
+	return (
+		<DashboardLayout
+			isSidebarOpen={isSidebarOpen}
+			onToggleSidebar={handleToggleSidebar}
+			onCloseSidebar={handleCloseSidebar}
+			sidebarItems={filteredSidebar}
+			header={<Header />}
+		>
+			<Outlet />
+		</DashboardLayout>
+	);
 }

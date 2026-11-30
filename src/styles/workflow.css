@@ -301,7 +301,7 @@
 	height: 2rem;
 	border-radius: var(--form-radius);
 	background: color-mix(in srgb, var(--color-brand) 5%, transparent);
-	color: var(--color-brand);
+	color: var(--color-text-brand);
 }
 
 .workflow-fetch-actions,
@@ -340,7 +340,7 @@
 .workflow-fetch-stage-error {
 	margin: 0;
 	color: var(--color-text-muted);
-	font-size: 0.78rem;
+	font-size: var(--font-size-2xs);
 }
 
 .workflow-fetch-stage-error {
@@ -365,7 +365,7 @@
 .workflow-fetch-stage-details li p {
 	margin: 0.3rem 0 0;
 	color: var(--color-text-muted);
-	font-size: 0.75rem;
+	font-size: var(--font-size-2xs);
 }
 
 .workflow-fetch-stage-list {
@@ -388,7 +388,7 @@
 .workflow-fetch-stage-heading strong {
 	min-width: 0;
 	color: var(--color-text-primary);
-	font-size: 0.82rem;
+	font-size: var(--font-size-xs);
 	font-weight: 600;
 	line-height: 1.35;
 	overflow-wrap: anywhere;
@@ -400,7 +400,7 @@
 	border-radius: 999px;
 	background: var(--color-brand-subtle);
 	color: var(--color-text-brand);
-	font-size: 0.7rem;
+	font-size: var(--font-size-2xs);
 	font-weight: 600;
 }
 
@@ -532,7 +532,7 @@
 	height: 1.75rem;
 	border-radius: 50%;
 	background: color-mix(in srgb, var(--color-brand) 5%, transparent);
-	color: var(--color-brand);
+	color: var(--color-text-brand);
 	font-size: var(--font-size-xs);
 	font-weight: 600;
 }
@@ -605,7 +605,7 @@
 }
 
 .workflow-approver-avatar-orange {
-	color: var(--color-brand);
+	color: var(--color-text-brand);
 }
 
 .workflow-approver-name {
@@ -641,7 +641,7 @@
 
 .workflow-remove-btn:hover {
 	background: color-mix(in srgb, var(--color-brand) 5%, transparent);
-	color: var(--color-brand);
+	color: var(--color-text-brand);
 }
 
 .workflow-remove-btn:disabled,
@@ -663,7 +663,7 @@
 	border: 1px dashed var(--color-border);
 	border-radius: var(--form-radius);
 	background: var(--color-surface);
-	color: var(--color-brand);
+	color: var(--color-text-brand);
 	cursor: pointer;
 }
 
@@ -815,7 +815,7 @@
 	flex: none;
 	border-radius: 50%;
 	background: color-mix(in srgb, var(--color-brand) 8%, transparent);
-	color: var(--color-brand);
+	color: var(--color-text-brand);
 }
 
 .workflow-customization-selection-note {
@@ -942,7 +942,7 @@
 }
 
 .approval-table-email {
-	color: var(--color-brand);
+	color: var(--color-text-brand);
 	font-size: var(--font-size-xs);
 	font-weight: var(--font-weight-regular);
 	line-height: var(--line-height-normal);
@@ -965,8 +965,8 @@
 	padding: 0;
 	border: 0;
 	background: none;
-	color: var(--color-brand);
-	font-size: 0.8125rem;
+	color: var(--color-text-brand);
+	font-size: var(--font-size-xs);
 	font-weight: 500;
 	cursor: pointer;
 }
@@ -1157,4 +1157,40 @@
 		flex-direction: column;
 		width: 100%;
 	}
+}
+
+/* ---- Pending stage: the stage the request is currently waiting on ---- */
+
+.approval-pending-marker {
+	display: none;
+}
+
+.approval-flow-table tbody tr:has(.approval-pending-marker) > td {
+	background-color: var(--color-brand-subtle, #fff7ed);
+}
+
+.approval-flow-table tbody tr:has(.approval-pending-marker) > td:first-child {
+	box-shadow: inset 3px 0 0 var(--color-brand, #ea580c);
+}
+
+/* ---- Current stage: the stage the workflow is waiting on ---- */
+
+.approval-flow-table .simple-table-row.approval-row-current > td:first-child {
+	box-shadow: inset 3px 0 0 var(--color-brand, #ea580c);
+}
+
+.approval-pending-tag {
+	display: inline-flex;
+	align-items: center;
+	margin-inline-start: var(--space-2);
+	padding: 0 var(--space-2);
+	border: 1px solid var(--color-brand, #ea580c);
+	border-radius: 999px;
+	background-color: var(--color-bg-surface, #ffffff);
+	color: var(--color-text-brand, #c2410c);
+	font-size: var(--font-size-2xs, 0.6875rem);
+	font-weight: var(--font-weight-medium, 500);
+	line-height: 1.25rem;
+	white-space: nowrap;
+	vertical-align: middle;
 }
