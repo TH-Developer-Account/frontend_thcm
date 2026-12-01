@@ -315,14 +315,23 @@ export const useEpfForm = ({
     }));
   }, [crfData]);
 
-  React.useEffect(() => {
-    if (!budgetQuery.data) return;
-
-    setValues((prev) => ({
-      ...prev,
-      ...mapBudgetInfoToFormValues(budgetQuery.data),
-    }));
-  }, [budgetQuery.data]);
+  /**
+   * Live annual/available/alloted budget — derived straight from the
+   * budget-master query on every render, NEVER written into `values` state.
+   * This used to be synced into state via its own effect (`setValues(prev
+   * => ({...prev, ...mapBudgetInfoToFormValues(budgetQuery.data)}))`), but
+   * that let the OTHER effect above (the one seeding `values` from
+   * `initialData`) silently stomp it back to the EPF's stale saved snapshot
+   * any time `initialData` got a new reference (e.g. a parent refetch) —
+   * that effect would re-fire, but this one wouldn't, since
+   * `budgetQuery.data` hadn't itself changed. Computing it as a derived
+   * value instead (folded into `displayValues` below) means there's nothing
+   * for a later render to stomp.
+   */
+  const liveBudget = React.useMemo(
+    () => mapBudgetInfoToFormValues(budgetQuery.data),
+    [budgetQuery.data],
+  );
 
   /* ---------------------------- Draft autosave ----------------------------- */
 
@@ -360,8 +369,13 @@ export const useEpfForm = ({
         values.internalParticipants,
       ),
       ...budgetShares,
+      // Always wins over whatever `values.annualBudget` / `.availableBudget`
+      // / `.allotedBudget` currently hold (initialEpfValues' 0 defaults,
+      // since mapEpfResponseToFormValues no longer seeds them) — see
+      // `liveBudget`'s comment above.
+      ...liveBudget,
     };
-  }, [values, budgetShares]);
+  }, [values, budgetShares, liveBudget]);
 
   /* ------------------------- Approval Workflow preview ---------------------- */
   // Automatic: re-previewed any time `tataHitachiShare` settles on a new
@@ -572,6 +586,34 @@ export const useEpfForm = ({
             });
             return;
           }
+
+          // Blocks BOTH the initial submit and a clarified resubmit (this
+          // runs before the isClarifiedUpdate branch below, so it's never
+          // skipped for either path) — per your call, an EPF that would
+          // exceed the budget shouldn't be savable at all, not just flagged
+          // in the Budget Summary strip. Only the Tata Hitachi share is
+          // ever drawn from this budget (see BudgetShare.tsx's comment on
+          // the same comparison — tataHitachiShare, never the full
+          // eventCost).
+          //
+          // Gated on `budgetQuery.data` specifically, not just "not
+          // loading/erroring": liveBudget.availableBudget defaults to 0
+          // whenever there's no resolved budget-master data yet (still
+          // fetching, failed, or no budgetMasterId at all), and blocking
+          // on that default would reject every submit before the real
+          // number has even loaded.
+          if (
+            budgetQuery.data &&
+            tataHitachiShare > Number(liveBudget.availableBudget || 0)
+          ) {
+            showToast({
+              type: "error",
+              title: "Cannot submit",
+              description:
+                "This EPF's Tata Hitachi share exceeds the available budget for the attached budget master.",
+            });
+            return;
+          }
         }
         if (isClarifiedUpdate && !activeWorkflowId) {
           showToast({
@@ -761,6 +803,7 @@ export const useEpfForm = ({
     },
     [
       appId,
+      budgetQuery.data,
       costItems,
       createEpfMutation,
       crfId,
@@ -770,6 +813,7 @@ export const useEpfForm = ({
       epcZoneCode,
       eventCost,
       fetchPreviewRows,
+      liveBudget,
       navigate,
       onSuccess,
       queryClient,
