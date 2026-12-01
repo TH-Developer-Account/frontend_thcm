@@ -23,6 +23,14 @@
 // noise. Resubmit naturally gets [] here too, since its budget-options
 // query is disabled — see useHandoutForm.ts — so the field never appears
 // there, matching the backend never re-resolving budget on resubmit.
+//
+// ✅ CHANGED — formatBudgetOptionLabel composes the dropdown's display
+// string client-side from HandoutBudgetOption's three separate fields
+// (code/description/fiscalYear) instead of trusting a pre-joined `label`
+// the backend used to send. Mirrors EpcFormFields.tsx's own budget
+// dropdowns, which likewise build their display text from BudgetMaster's
+// code/id_desc rather than a server-composed string — see
+// handouts.types.ts's HandoutBudgetOption for the full rationale.
 
 import DatePickerInput from "../../../components/common/DatePickerInput";
 import FormInput from "../../../components/forms/FormInput";
@@ -61,8 +69,27 @@ export type HandoutFormMeta = {
 
 type BudgetOption = BaseOption & { value: string; label: string };
 
+/**
+ * `${code} — ${description} (FY ${fiscalYear})`, or just
+ * `${code} (FY ${fiscalYear})` when there's no description — same
+ * code-first convention EpcFormFields.tsx's own budget dropdowns use
+ * (code as the primary identifier, description as secondary text). The
+ * fiscal year is kept visible (unlike EPC's label, which doesn't need it
+ * since EPC shows Budget Code and Budget Description as two separate
+ * fields) because Handouts has only one combined field, and two active
+ * budgets for the same vertical can otherwise look identical across
+ * fiscal years.
+ */
+const formatBudgetOptionLabel = (budget: HandoutBudgetOption): string =>
+  budget.description
+    ? `${budget.code} — ${budget.description} (FY ${budget.fiscalYear})`
+    : `${budget.code} (FY ${budget.fiscalYear})`;
+
 const toBudgetOptions = (budgets: HandoutBudgetOption[]): BudgetOption[] =>
-  budgets.map((budget) => ({ value: budget.id, label: budget.label }));
+  budgets.map((budget) => ({
+    value: budget.id,
+    label: formatBudgetOptionLabel(budget),
+  }));
 
 type Props = {
   values: Required<HandoutDetailsValues>;

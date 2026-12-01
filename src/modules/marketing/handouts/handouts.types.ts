@@ -181,13 +181,24 @@ export type HandoutApprovalWorkflow = {
  * handouts.services.ts's getHandoutBudgetOptions / resolveHandoutBudget.
  *
  * `id` is a BudgetMaster id, suitable for sending back as
- * CreateHandoutPayload.budgetMasterId. `label` is pre-formatted for display
- * (fiscal year + description) so the frontend never needs to know
- * BudgetMaster's own column names.
+ * CreateHandoutPayload.budgetMasterId.
+ *
+ * ✅ CHANGED — `code`/`description`/`fiscalYear` are returned as separate
+ * BudgetMaster fields instead of one server-composed `label` string, to
+ * match the convention EPC's own budget dropdown already uses (see
+ * masterData.controller.ts's getMasterData: `label: b.code`,
+ * `description: b.id_desc`, `fiscalYear: b.fiscal_year`, three separate
+ * fields on the same BudgetMaster row). The frontend composes the display
+ * string — see HandoutDetailsFields.tsx's formatBudgetOptionLabel — the
+ * same way EpcFormFields.tsx composes its own budget option labels from
+ * these same three fields, rather than trusting a pre-joined string the
+ * backend invented one-off for this endpoint only.
  */
 export type HandoutBudgetOption = {
   id: string;
-  label: string;
+  code: string;
+  description: string | null;
+  fiscalYear: string;
 };
 
 export type HandoutBudgetOptions = {
