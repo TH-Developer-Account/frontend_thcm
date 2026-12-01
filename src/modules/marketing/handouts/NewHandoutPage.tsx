@@ -3,7 +3,8 @@
 // forms: StepProgress + one Card per step with a Back / Next footer).
 //
 //   1  Handout Details  : purpose, required by, contact, deliver to,
-//                         fulfillment (hand delivery / ship), remarks
+//                         fulfillment (hand delivery / ship), remarks,
+//                         budget (only when the vertical has 2+ active ones)
 //   2  CRF Items        : souvenir catalog + "Request list" sidebar
 //   3  Review & Submit  : read-only summary + approval workflow, then submit
 //
@@ -14,7 +15,10 @@
 // Resubmit: the same page, opened as .../new?resubmitId=<id>. The clarified
 // request's own details + items are loaded and prefilled, and Submit posts
 // to /handouts/:id/resubmit instead of creating a new request — reusing the
-// whole wizard rather than building a second edit flow.
+// whole wizard rather than building a second edit flow. Budget is never part
+// of resubmit — form.budgetOptions is always [] in that mode (the query
+// behind it is disabled in useHandoutForm), so the field below just doesn't
+// render; nothing extra needed in this file for that.
 
 import { useEffect, useState, type ReactNode } from "react";
 import {
@@ -211,6 +215,7 @@ function NewHandoutPageBody({
         errors={errors}
         setField={setField}
         setAddressField={setAddressField}
+        budgetOptions={form.budgetOptions}
       />
     </Card>
   );
@@ -313,7 +318,11 @@ function NewHandoutPageBody({
           <section className="min-w-0">
             <FormHeader title="Handout Details" Icon={ClipboardList} />
             <div className="px-3">
-              <HandoutDetailsFields mode="view" values={values} />
+              <HandoutDetailsFields
+                mode="view"
+                values={values}
+                budgetOptions={form.budgetOptions}
+              />
             </div>
           </section>
 

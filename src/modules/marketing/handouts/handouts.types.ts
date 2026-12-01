@@ -172,6 +172,30 @@ export type HandoutApprovalWorkflow = {
 };
 
 /* ========================================================================== */
+/*                          Budget options (display)                          */
+/* ========================================================================== */
+
+/**
+ * GET /handouts/budget-options. Lets the New Handout Request form know,
+ * before submission, whether the requester needs to pick a budget — see
+ * handouts.services.ts's getHandoutBudgetOptions / resolveHandoutBudget.
+ *
+ * `id` is a BudgetMaster id, suitable for sending back as
+ * CreateHandoutPayload.budgetMasterId. `label` is pre-formatted for display
+ * (fiscal year + description) so the frontend never needs to know
+ * BudgetMaster's own column names.
+ */
+export type HandoutBudgetOption = {
+  id: string;
+  label: string;
+};
+
+export type HandoutBudgetOptions = {
+  verticalId: string;
+  budgets: HandoutBudgetOption[];
+};
+
+/* ========================================================================== */
 /*                                 Write model                                */
 /* ========================================================================== */
 
@@ -194,11 +218,28 @@ export type CreateHandoutPayload = {
   fulfillmentType: HandoutFulfillmentType;
   /** Required when fulfillmentType is "SHIPPED". */
   shippingAddress?: HandoutShippingAddress;
+  /**
+   * Only meaningful (and only required) when the requester's vertical has
+   * more than one active budget — see GET /handouts/budget-options and
+   * resolveHandoutBudget's hard-fail/auto-select/validate rules. Never
+   * sent on resubmit — see ResubmitHandoutPayload below.
+   */
+  budgetMasterId?: string;
   items: HandoutItemInput[];
 };
 
-/** POST /handouts/:id/resubmit — same shape, sent after a clarification request. */
-export type ResubmitHandoutPayload = CreateHandoutPayload;
+/**
+ * POST /handouts/:id/resubmit — same shape, minus budgetMasterId, sent
+ * after a clarification request. resubmitHandout never re-resolves the
+ * budget (it was already committed against at the original approval), so
+ * this is an Omit rather than a plain alias: it's a compile-time guarantee
+ * that a resubmit payload can never carry a budgetMasterId, instead of a
+ * convention every caller has to remember.
+ */
+export type ResubmitHandoutPayload = Omit<
+  CreateHandoutPayload,
+  "budgetMasterId"
+>;
 
 /** POST /handouts/:id/deliver — only sent after every item is ticked. */
 export type DeliverHandoutPayload = {
