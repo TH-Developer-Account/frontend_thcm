@@ -17,9 +17,9 @@ import type {
 	DealerAuditListParams,
 	PaginatedResult,
 } from "../dealer-audit.types";
-import { computeDealerEligibility } from "./dealer-cycle.logic";
+import { mapDealerOptionResponse } from "../dealer-audit.mappers";
+import type { DealerAuditDealerOptionResponse } from "../dealer-audit.types";
 import {
-	mapBusinessPartnerToDealerOption,
 	mapFormToCreateCyclePayload,
 	mapLaunchResponse,
 	mapQueueCountsResponse,
@@ -38,8 +38,6 @@ import type {
 	AuditTrackerSummaryParams,
 	AuditTrackerSummaryResponse,
 	CreateAuditCycleFormValues,
-	DealerCandidates,
-	DealerCandidatesParams,
 	ResendReportResponse,
 	ResendReportResult,
 	ResendReportVariables,
@@ -80,131 +78,41 @@ async function tracked<T>(meta: LogMeta, call: () => Promise<T>): Promise<T> {
 
 // ── Reads ─────────────────────────────────────────────────────────────
 
-const BP_PAGE_SIZE = 100;
-const BP_MAX_PAGES = 50; // safety stop: 5,000 business partners
+export interface DealerPageQuery {
+	page: number;
+	search: string;
+	/** "" = all facility types. */
+	facility: string;
+	sortBy: "name" | "facility";
+	sortOrder: "asc" | "desc";
+}
 
-/** Finds the row array and total in whichever envelope the list API returns. */
-function readBusinessPartnerPage(body: unknown): {
-	rows: unknown[];
-	totalPages: number | null;
-} {
-	const root = (body ?? {}) as Record<string, unknown>;
-	if (Array.isArray(body)) return { rows: body, totalPages: null };
-	const inner = (root.data ?? {}) as Record<string, unknown>;
-	const rows =
-		(Array.isArray(root.data) && root.data) ||
-		(Array.isArray(root.rows) && root.rows) ||
-		(Array.isArray(inner.rows) && inner.rows) ||
-		(Array.isArray(inner.data) && inner.data) ||
-		(Array.isArray(inner.items) && inner.items) ||
-		[];
-	const pages = root.totalPages ?? inner.totalPages ?? null;
-	return {
-		rows: rows as unknown[],
-		totalPages: typeof pages === "number" ? pages : null,
+export const DEALER_PAGE_SIZE = 10;
+
+/** One page of dealers; the server searches and sorts. */
+async function getDealerPage(query: DealerPageQuery, signal?: AbortSignal) {
+	const url = `${BASE}/options/dealers`;
+	const params = {
+		page: query.page,
+		page_size: DEALER_PAGE_SIZE,
+		search: query.search.trim() || undefined,
+		facility_type: query.facility || undefined,
+		sort_by: query.sortBy,
+		sort_order: query.sortOrder,
 	};
-}
-
-/**
- * Walks every page of GET /business-partner using the raw response
- * (page / limit query, rows with id, bpName, officeType, bpType, isActive).
- * Reading it directly keeps the dealer step independent of how the
- * business-partner screens map their rows.
- */
-async function getAllBusinessPartners() {
-	const rows: unknown[] = [];
-	for (let page = 1; page <= BP_MAX_PAGES; page += 1) {
-		const result = await tracked(
-			{
-				operation: "getBusinessPartners",
-				method: "GET",
-				url: "/business-partner",
-				params: { page, limit: BP_PAGE_SIZE },
-			},
-			() =>
-				ServerAxios.get<unknown>("/business-partner", {
-					params: { page, limit: BP_PAGE_SIZE },
-				}).then((r) => readBusinessPartnerPage(r.data)),
-		);
-		rows.push(...result.rows);
-		const done =
-			result.rows.length < BP_PAGE_SIZE ||
-			(result.totalPages !== null && page >= result.totalPages);
-		if (done) break;
-	}
-	return rows;
-}
-
-/**
- * Dealers for the "Select dealers" step = every active DEALER business
- * partner from the existing business-partner list API. "Already audited" is worked out from the audits that exist for the
- * chosen period, so no dedicated candidates endpoint is needed.
- */
-async function getDealerCandidates(
-	params: DealerCandidatesParams,
-	_signal?: AbortSignal,
-): Promise<DealerCandidates> {
-	try {
-		return await loadDealerCandidates(params);
-	} catch (error) {
-		// Shows which step failed; React Query only reports "isError".
-		console.error("[dealer-audit] getDealerCandidates failed", error);
-		throw error;
-	}
-}
-
-async function loadDealerCandidates(
-	params: DealerCandidatesParams,
-): Promise<DealerCandidates> {
-	const [rows, existingAudits] = await Promise.all([
-		getAllBusinessPartners(),
-		// The dealer list must still load when the audits endpoint is not live
-		// yet (or fails): then nobody is shown as "already audited".
-		getAllAudits({
-			periodType: params.periodType,
-			year: params.year,
-			quarter: params.quarter,
-		}).catch((error: unknown) => {
-			console.warn(
-				"[dealer-audit] existing audits unavailable, skipping check",
-				error,
-			);
-			return [] as DealerAuditListItem[];
-		}),
-	]);
-	const dealers = rows
-		.map(mapBusinessPartnerToDealerOption)
-		.filter((dealer): dealer is NonNullable<typeof dealer> => dealer !== null);
-	if (dealers.length === 0 || import.meta.env?.DEV) {
-		const first = (rows[0] ?? {}) as Record<string, unknown>;
-		console.info("[dealer-audit] dealer candidates", {
-			fetched: rows.length,
-			kept: dealers.length,
-			bpTypes: [
-				...new Set(
-					rows.map((r) =>
-						String(
-							(r as Record<string, unknown>).bpType ??
-								(r as Record<string, unknown>).type ??
-								"",
-						),
-					),
-				),
-			],
-			firstRowKeys: Object.keys(first),
-		});
-	}
-	const eligibility = computeDealerEligibility({
-		dealers,
-		existingAudits,
-		period: {
-			type: params.periodType,
-			year: params.year,
-			quarter: params.quarter,
-		},
-		templateFacilityType: params.templateFacilityType ?? null,
-	});
-	return { dealers, eligibility };
+	const body = await tracked(
+		{ operation: "getDealerPage", method: "GET", url, params },
+		() =>
+			ServerAxios.get<{
+				data: DealerAuditDealerOptionResponse[];
+				meta: { total_items: number; total_pages: number };
+			}>(url, { params, signal }).then((r) => r.data),
+	);
+	return {
+		items: body.data.map(mapDealerOptionResponse),
+		totalItems: body.meta.total_items,
+		totalPages: Math.max(1, body.meta.total_pages),
+	};
 }
 
 async function getTrackerSummary(
@@ -338,7 +246,7 @@ async function resendReport(
 }
 
 export const dealerCycleApi = {
-	getDealerCandidates,
+	getDealerPage,
 	getTrackerSummary,
 	getQueueCounts,
 	getAuditsByStatus,

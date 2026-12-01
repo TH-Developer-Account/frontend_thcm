@@ -18,6 +18,7 @@ import {
 	fromDateInputValue,
 	toDateInputValue,
 } from "../../../shared/execution/audit-execution.format";
+import { DEALER_PAGE_SIZE, type DealerPageQuery } from "../dealer-cycle.api";
 import { dealerAuditContent as auditContent } from "../../dealer-audit.content";
 import { formatPeriodLabel, getSelectableYears } from "../../dealer-audit.sla";
 import type {
@@ -394,19 +395,23 @@ export function CycleDetailsStep({
 // ── Step 2: select dealers ────────────────────────────────────────────
 
 interface DealersStepProps {
+	/** The current page only. */
 	dealers: readonly DealerAuditDealerOption[];
 	eligibility: readonly DealerEligibility[];
 	selectedIds: readonly string[];
 	error: string | undefined;
 	isLoading: boolean;
+	isFetching: boolean;
 	isDisabled: boolean;
 	periodType: DealerAuditPeriodType;
 	/** "Q3" / "FY 2026": used in the banner and the "audit exists" cell. */
 	periodShort: string;
+	query: DealerPageQuery;
+	totalItems: number;
+	totalPages: number;
+	onQueryChange: (query: DealerPageQuery) => void;
 	onChange: (dealerIds: string[]) => void;
 }
-
-type DealerSortKey = "name" | "facility" | "zone";
 
 const lastAuditLabel = (dealer: DealerAuditDealerOption): string => {
 	const last = dealer.lastAudit;
@@ -422,125 +427,49 @@ export function CycleDealersStep({
 	selectedIds,
 	error,
 	isLoading,
+	isFetching,
 	isDisabled,
 	periodType,
 	periodShort,
+	query,
+	totalItems,
+	totalPages,
+	onQueryChange,
 	onChange,
 }: DealersStepProps) {
-	const [search, setSearch] = useState("");
-	const [zoneFilter, setZoneFilter] = useState(ALL);
-	const [stateFilter, setStateFilter] = useState(ALL);
-	const [facilityFilter, setFacilityFilter] = useState(ALL);
-	const [sort, setSort] = useState<{
-		key: DealerSortKey;
-		direction: SortDirection;
-	}>({
-		key: "name",
-		direction: "asc",
-	});
-	const [page, setPage] = useState(1);
-
 	const selected = useMemo(() => new Set(selectedIds), [selectedIds]);
 	const byId = useMemo(
 		() => new Map(eligibility.map((entry) => [entry.dealerId, entry])),
 		[eligibility],
 	);
-
-	const zoneOptions = useMemo(
-		() =>
-			allPlus(
-				text.filters.zoneAll,
-				uniqueSorted(dealers.map((d) => d.zone)),
-				text.filters.zone,
-			),
-		[dealers],
-	);
-	const stateOptions = useMemo(
-		() =>
-			allPlus(
-				text.filters.stateAll,
-				uniqueSorted(dealers.map((d) => d.state)),
-				text.filters.state,
-			),
-		[dealers],
-	);
-	const facilityOptions = useMemo(
-		() =>
-			allPlus(
-				text.filters.facilityAll,
-				uniqueSorted(dealers.map((d) => d.facilityType)),
-				text.filters.facility,
-				(value) => FACILITY_SHORT[value] ?? value,
-			),
-		[dealers],
+	const facilityOptions = allPlus(
+		text.filters.facilityAll,
+		["HEAD_OFFICE", "BRANCH_OFFICE"],
+		text.filters.facility,
+		(value) => FACILITY_SHORT[value] ?? value,
 	);
 
-	const rows = useMemo(() => {
-		const needle = search.trim().toLowerCase();
-		const sortValue = (dealer: DealerAuditDealerOption): string => {
-			if (sort.key === "zone") return dealer.zone ?? "";
-			if (sort.key === "facility") return dealer.facilityType ?? "";
-			return dealer.name;
-		};
-		const factor = sort.direction === "asc" ? 1 : -1;
-		return dealers
-			.filter(
-				(dealer) =>
-					(zoneFilter === ALL || dealer.zone === zoneFilter) &&
-					(stateFilter === ALL || dealer.state === stateFilter) &&
-					(facilityFilter === ALL || dealer.facilityType === facilityFilter) &&
-					(needle === "" ||
-						[
-							dealer.name,
-							dealer.code ?? "",
-							dealer.location,
-							dealer.zone ?? "",
-							dealer.state ?? "",
-						]
-							.join(" ")
-							.toLowerCase()
-							.includes(needle)),
-			)
-			.sort(
-				(a, b) =>
-					factor * sortValue(a).localeCompare(sortValue(b)) ||
-					a.name.localeCompare(b.name),
-			);
-	}, [dealers, search, zoneFilter, stateFilter, facilityFilter, sort]);
-
-	const eligibleOf = (dealerId: string): boolean =>
-		byId.get(dealerId)?.isEligible ?? true;
-	const eligibleRows = rows.filter((dealer) => eligibleOf(dealer.id));
-	const selectedInRows = rows.filter((dealer) =>
-		selected.has(dealer.id),
-	).length;
-	const skippedAudited = rows.filter(
+	const eligibleRows = dealers.filter(
+		(dealer) => byId.get(dealer.id)?.isEligible ?? true,
+	);
+	const skippedAudited = dealers.filter(
 		(dealer) => byId.get(dealer.id)?.reason === "ALREADY_AUDITED",
-	).length;
-	const skippedMismatch = rows.filter(
-		(dealer) => byId.get(dealer.id)?.reason === "FACILITY_MISMATCH",
 	).length;
 	const allEligibleSelected =
 		eligibleRows.length > 0 &&
 		eligibleRows.every((dealer) => selected.has(dealer.id));
-	const hasFilters =
-		search !== "" ||
-		zoneFilter !== ALL ||
-		stateFilter !== ALL ||
-		facilityFilter !== ALL;
-	const paged = paginate(rows, page);
+	const hasFilters = query.search !== "" || query.facility !== ALL;
 	const periodNoun = text.periodNoun[periodType];
 
-	const filter = (apply: () => void): void => {
-		apply();
-		setPage(1);
-	};
-	const toggleSort = (key: DealerSortKey): void =>
-		setSort((current) => ({
-			key,
-			direction:
-				current.key === key && current.direction === "asc" ? "desc" : "asc",
-		}));
+	/** Any search / filter / sort change goes back to page 1. */
+	const update = (patch: Partial<DealerPageQuery>): void =>
+		onQueryChange({ ...query, page: 1, ...patch });
+	const toggleSort = (key: DealerPageQuery["sortBy"]): void =>
+		update({
+			sortBy: key,
+			sortOrder:
+				query.sortBy === key && query.sortOrder === "asc" ? "desc" : "asc",
+		});
 
 	const toggle = (dealerId: string): void =>
 		onChange(
@@ -548,9 +477,9 @@ export function CycleDealersStep({
 				? selectedIds.filter((id) => id !== dealerId)
 				: [...selectedIds, dealerId],
 		);
-	const selectAllMatching = (): void =>
+	const selectPage = (): void =>
 		onChange([...new Set([...selectedIds, ...eligibleRows.map((d) => d.id)])]);
-	const clearMatching = (): void => {
+	const clearPage = (): void => {
 		const hide = new Set(eligibleRows.map((d) => d.id));
 		onChange(selectedIds.filter((id) => !hide.has(id)));
 	};
@@ -559,38 +488,20 @@ export function CycleDealersStep({
 		<div className="space-y-3">
 			<div className="flex flex-wrap items-center gap-2">
 				<SearchBox
-					value={search}
+					value={query.search}
 					placeholder={text.dealers.searchPlaceholder}
-					onChange={(value) => filter(() => setSearch(value))}
+					onChange={(search) => update({ search })}
 				/>
-				{SHOW_ZONE_FILTERS && (
-					<FilterSelect
-						ariaLabel={text.filters.zoneAll}
-						options={zoneOptions}
-						value={zoneFilter}
-						disabled={isDisabled}
-						onChange={(value) => filter(() => setZoneFilter(value))}
-					/>
-				)}
-				{SHOW_ZONE_FILTERS && (
-					<FilterSelect
-						ariaLabel={text.filters.stateAll}
-						options={stateOptions}
-						value={stateFilter}
-						disabled={isDisabled}
-						onChange={(value) => filter(() => setStateFilter(value))}
-					/>
-				)}
 				<FilterSelect
 					ariaLabel={text.filters.facilityAll}
 					options={facilityOptions}
-					value={facilityFilter}
+					value={query.facility}
 					disabled={isDisabled}
-					onChange={(value) => filter(() => setFacilityFilter(value))}
+					onChange={(facility) => update({ facility })}
 				/>
 			</div>
 
-			<div className={PANEL}>
+			<div className={PANEL} aria-busy={isFetching}>
 				<div
 					role="status"
 					aria-live="polite"
@@ -598,17 +509,12 @@ export function CycleDealersStep({
 				>
 					<p>
 						<strong className="tabular-nums">
-							{format(text.dealers.bannerCount, {
-								selected: selectedInRows,
-								total: rows.length,
+							{format(text.dealers.footerSelected, {
+								count: selectedIds.length,
 							})}
-						</strong>{" "}
-						{text.dealers.bannerMatching}
+						</strong>
 						{skippedAudited > 0
-							? ` ${format(text.dealers.bannerSkipped, { count: skippedAudited, period: periodShort })}`
-							: ""}
-						{skippedMismatch > 0
-							? ` ${format(text.dealers.bannerMismatch, { count: skippedMismatch })}`
+							? ` · ${format(text.dealers.bannerSkipped, { count: skippedAudited, period: periodShort })}`
 							: ""}
 					</p>
 					<div className="flex items-center gap-3">
@@ -616,14 +522,7 @@ export function CycleDealersStep({
 							<button
 								type="button"
 								className="rounded-sm font-medium text-fg-secondary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-								onClick={() =>
-									filter(() => {
-										setSearch("");
-										setZoneFilter(ALL);
-										setStateFilter(ALL);
-										setFacilityFilter(ALL);
-									})
-								}
+								onClick={() => update({ search: "", facility: ALL })}
 							>
 								{dealerCycleContent.common.clearFilters}
 							</button>
@@ -632,7 +531,7 @@ export function CycleDealersStep({
 							type="button"
 							className="rounded-sm font-semibold text-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50"
 							disabled={isDisabled || eligibleRows.length === 0}
-							onClick={allEligibleSelected ? clearMatching : selectAllMatching}
+							onClick={allEligibleSelected ? clearPage : selectPage}
 						>
 							{allEligibleSelected
 								? text.dealers.clearAll
@@ -656,13 +555,13 @@ export function CycleDealersStep({
 					>
 						{auditContent.ui.create.loading}
 					</p>
-				) : rows.length === 0 ? (
+				) : dealers.length === 0 ? (
 					<p className="px-3 py-6 text-center text-sm text-fg-secondary">
 						{text.dealers.empty}
 					</p>
 				) : (
 					<>
-						<div className={TABLE_WRAP}>
+						<div className={`${TABLE_WRAP} ${isFetching ? "opacity-60" : ""}`}>
 							<table className="w-full min-w-[46rem] border-collapse">
 								<thead>
 									<tr className="border-b border-line bg-surface-muted">
@@ -673,22 +572,19 @@ export function CycleDealersStep({
 										</th>
 										<SortHeader
 											label={text.dealers.columns.dealer}
-											active={sort.key === "name"}
-											direction={sort.direction}
+											active={query.sortBy === "name"}
+											direction={query.sortOrder}
 											onClick={() => toggleSort("name")}
 										/>
 										<SortHeader
 											label={text.dealers.columns.facility}
-											active={sort.key === "facility"}
-											direction={sort.direction}
+											active={query.sortBy === "facility"}
+											direction={query.sortOrder}
 											onClick={() => toggleSort("facility")}
 										/>
-										<SortHeader
-											label={text.dealers.columns.zone}
-											active={sort.key === "zone"}
-											direction={sort.direction}
-											onClick={() => toggleSort("zone")}
-										/>
+										<th scope="col" className={CELL_HEAD}>
+											{text.dealers.columns.zone}
+										</th>
 										<th scope="col" className={CELL_HEAD}>
 											{text.dealers.columns.lastAudit}
 										</th>
@@ -698,7 +594,7 @@ export function CycleDealersStep({
 									</tr>
 								</thead>
 								<tbody className="divide-y divide-line">
-									{paged.rows.map((dealer) => {
+									{dealers.map((dealer) => {
 										const entry = byId.get(dealer.id);
 										const eligible = entry?.isEligible ?? true;
 										const audited = entry?.reason === "ALREADY_AUDITED";
@@ -771,13 +667,13 @@ export function CycleDealersStep({
 						</div>
 						<div className="border-t border-line">
 							<Pager
-								page={paged.page}
-								totalPages={paged.totalPages}
-								from={paged.from}
-								to={paged.to}
-								total={paged.total}
-								disabled={isDisabled}
-								onPage={setPage}
+								page={query.page}
+								totalPages={totalPages}
+								from={(query.page - 1) * DEALER_PAGE_SIZE + 1}
+								to={(query.page - 1) * DEALER_PAGE_SIZE + dealers.length}
+								total={totalItems}
+								disabled={isDisabled || isFetching}
+								onPage={(page) => onQueryChange({ ...query, page })}
 							/>
 						</div>
 					</>
@@ -786,7 +682,6 @@ export function CycleDealersStep({
 		</div>
 	);
 }
-
 // ── Step 3: assign reviewers ──────────────────────────────────────────
 
 interface ReviewersStepProps {

@@ -724,3 +724,399 @@
 /* Removed in design-system batch 5: the shared .form-readonly-value now
    sets strong primary text on the read-only surface for every view screen,
    so CPP no longer needs its own white override. */
+/* =========================================================
+   CPP — MOBILE AND TABLET LAYOUT   (utils/cpp.mobile.css)
+   Import after cpp.css in src/index.css.
+
+   - Every rule is limited to CPP screens.
+   - Every rule is inside a "screen" media query below 1024px,
+     so desktop and print do not change.
+   - Not in @layer on purpose: it must win over component styles
+     and Tailwind utilities.
+
+   Scopes used
+     listing  .cpp-listing-card
+     view     .cpp-view, .cpp-pdf-sheet
+     wizard   the page that holds the "CPP request steps" stepper
+     matrix   the page that holds the approval matrix breadcrumbs / tabs
+========================================================= */
+
+/* ═══════════════ Tablet and below (< 1024px) ═══════════════ */
+
+@media screen and (max-width: 1023px) {
+	/* ── View page: one column, section tabs stay on screen ── */
+
+	/* Flex (not grid) so the tab card can be sticky. */
+	.cpp-view .cpp-view-body {
+		display: flex;
+		flex-direction: column;
+		align-items: stretch;
+		gap: var(--space-2);
+	}
+
+	.cpp-view .cpp-view-body > nav.ui-card {
+		position: sticky;
+		top: 0;
+		z-index: 20;
+		flex: 0 0 auto;
+	}
+
+	.cpp-view .cpp-view-nav-list {
+		overscroll-behavior-inline: contain;
+		scroll-snap-type: x proximity;
+		-webkit-overflow-scrolling: touch;
+	}
+
+	.cpp-view .cpp-view-nav-list > li {
+		scroll-snap-align: start;
+	}
+
+	.cpp-view .cpp-view-panel.ui-card-accordion-expanded {
+		flex: 0 0 auto;
+		height: min(30rem, 70dvh);
+	}
+
+	/* ── Price approval sheet ── */
+
+	.cpp-pdf-sheet .cpp-pdf-row-main,
+	.cpp-pdf-sheet .cpp-pdf-row-body,
+	.cpp-pdf-sheet .cpp-pdf-row-approvals {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.cpp-pdf-sheet .cpp-pdf-row-mid,
+	.cpp-pdf-sheet .cpp-pdf-row-attrs {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+/* ═══════════════ Phones (< 768px) ═══════════════ */
+
+@media screen and (max-width: 767px) {
+	/* ── Price approval sheet: reflow, no page-wide minimum ── */
+
+	.cpp-pdf-sheet {
+		min-width: 0;
+		padding: 0.375rem;
+		font-size: 0.75rem;
+		line-height: 1.35;
+	}
+
+	.cpp-pdf-sheet .cpp-pdf-titlebar {
+		flex-wrap: wrap;
+		gap: 0.375rem;
+	}
+
+	.cpp-pdf-sheet .cpp-pdf-doctitle {
+		width: 100%;
+		text-align: left;
+	}
+
+	.cpp-pdf-sheet .cpp-pdf-row {
+		gap: 0.375rem;
+		margin-top: 0.375rem;
+	}
+
+	.cpp-pdf-sheet .cpp-pdf-row-reason {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.cpp-pdf-sheet .cpp-pdf-ref {
+		text-align: left;
+		overflow-wrap: anywhere;
+	}
+
+	.cpp-pdf-sheet .cpp-pdf-row-mid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	/* Models/price type, plants and pricing take a full row;
+	   For Plants and For Spares sit side by side. */
+	.cpp-pdf-sheet .cpp-pdf-row-attrs {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.cpp-pdf-sheet .cpp-pdf-row-attrs > :nth-child(-n + 3) {
+		grid-column: 1 / -1;
+	}
+
+	/* A wide table scrolls inside its own box. */
+	.cpp-pdf-sheet .cpp-pdf-box {
+		overflow-x: auto;
+		-webkit-overflow-scrolling: touch;
+	}
+
+	.cpp-pdf-sheet .cpp-pdf-table th,
+	.cpp-pdf-sheet .cpp-pdf-table td {
+		padding: 0.1875rem 0.3125rem;
+		overflow-wrap: normal;
+		word-break: normal;
+	}
+
+	.cpp-pdf-sheet .cpp-pdf-table thead th {
+		font-size: 0.6875rem;
+	}
+
+	/* Suppliers (first table) and part list (second table). */
+	.cpp-pdf-sheet .cpp-pdf-purchasing .cpp-pdf-table {
+		min-width: 30rem;
+	}
+
+	.cpp-pdf-sheet .cpp-pdf-purchasing .cpp-pdf-table.cpp-pdf-mt {
+		min-width: 52rem;
+	}
+
+	.cpp-pdf-sheet .cpp-pdf-financial .cpp-pdf-table,
+	.cpp-pdf-sheet .cpp-pdf-amort .cpp-pdf-table,
+	.cpp-pdf-sheet .cpp-pdf-row-body .cpp-pdf-table {
+		min-width: 34rem;
+	}
+
+	/* Part number stays visible while the part list scrolls. */
+	.cpp-pdf-sheet
+		.cpp-pdf-purchasing
+		.cpp-pdf-mt
+		thead
+		tr:first-child
+		th:first-child,
+	.cpp-pdf-sheet
+		.cpp-pdf-purchasing
+		.cpp-pdf-mt
+		tbody
+		td:first-child:not(.cpp-pdf-note) {
+		position: sticky;
+		left: 0;
+		z-index: 1;
+		background: #ffffff;
+		box-shadow: 1px 0 0 #6b7280;
+	}
+
+	.cpp-pdf-sheet
+		.cpp-pdf-purchasing
+		.cpp-pdf-mt
+		thead
+		tr:first-child
+		th:first-child {
+		background: #f3f4f6;
+	}
+
+	.cpp-pdf-sheet .cpp-pdf-note {
+		white-space: normal;
+	}
+
+	.cpp-pdf-sheet .cpp-pdf-justification {
+		min-height: 0;
+		overflow-wrap: anywhere;
+	}
+
+	.cpp-pdf-sheet .cpp-pdf-sign-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.5rem;
+		overflow-wrap: anywhere;
+	}
+
+	.cpp-pdf-sheet .cpp-pdf-foot-ref {
+		margin-left: 0;
+	}
+
+	/* ── Page header buttons (view + matrix) ── */
+
+	.page-section-layout:has(
+			.cpp-view,
+			[aria-label="CPP approval matrix location"]
+		)
+		.page-header-extra {
+		width: 100%;
+		flex-wrap: wrap;
+	}
+
+	.page-section-layout:has(
+			.cpp-view,
+			[aria-label="CPP approval matrix location"]
+		)
+		.page-header-extra
+		> * {
+		flex: 1 1 auto;
+		justify-content: center;
+	}
+
+	.page-section-layout:has(
+			.cpp-view,
+			[aria-label="CPP approval matrix location"]
+		)
+		.page-header-extra
+		:is(.button-base, .action-menu, .action-menu-trigger) {
+		width: 100%;
+	}
+
+	/* ── Listing ── */
+
+	.cpp-listing-card .ui-card-header {
+		align-items: stretch;
+		flex-direction: column;
+	}
+
+	.cpp-listing-card .ui-card-header-copy {
+		width: 100%;
+		min-width: 0;
+	}
+
+	.cpp-listing-card .ui-card-actions {
+		width: 100%;
+		margin-left: 0;
+	}
+
+	.cpp-listing-card .ui-card-actions > div {
+		width: 100%;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+	}
+
+	.cpp-listing-card .ui-card-actions > div > * {
+		min-width: 0;
+		flex: 1 1 100%;
+	}
+
+	.cpp-listing-card .cpp-col-category {
+		width: 14rem;
+		min-width: 14rem;
+	}
+
+	.cpp-listing-card .data-table-head-cell:first-child,
+	.cpp-listing-card .data-table-cell:first-child {
+		position: sticky;
+		left: 0;
+		z-index: 1;
+		background-color: var(--color-bg-surface);
+		box-shadow: 1px 0 0 var(--color-border-default);
+	}
+
+	/* ── Form tabs (view + wizard): wide tables ──
+	   Tables keep their columns and scroll sideways;
+	   the first column stays in place. */
+
+	:is(
+			.cpp-view-main,
+			.page-section-layout:has([aria-label="CPP request steps"])
+		)
+		.overflow-x-auto {
+		overscroll-behavior-inline: contain;
+		-webkit-overflow-scrolling: touch;
+	}
+
+	:is(
+			.cpp-view-main,
+			.page-section-layout:has([aria-label="CPP request steps"])
+		)
+		:is(.overflow-x-auto > table, .simple-table-scroll > table):not(
+			.cpp-workflow-table table
+		)
+		> tbody
+		> tr
+		> td:first-child:not([colspan]) {
+		position: sticky;
+		left: 0;
+		z-index: 1;
+		background-color: var(--color-bg-surface);
+		box-shadow: 1px 0 0 var(--color-border-default);
+	}
+
+	/* ── Matrix: full-width filters, scrollable tabs ── */
+
+	.page-section-layout:has([aria-label="CPP approval matrix location"])
+		:is(.w-48, .w-56, .w-64, .w-72, .w-80, .w-96) {
+		width: 100%;
+	}
+
+	.page-section-layout:has([aria-label="CPP approval matrix location"])
+		.tabs-bar {
+		gap: var(--space-4);
+		overflow-x: auto;
+		padding-inline: var(--space-2);
+		white-space: nowrap;
+		scrollbar-width: none;
+	}
+
+	.page-section-layout:has([aria-label="CPP approval matrix location"])
+		.tab-item {
+		flex: 0 0 auto;
+	}
+}
+
+/* ═══════════════ Small phones (< 640px): tables become cards ═══════════════ */
+
+@media screen and (max-width: 639px) {
+	.cpp-workflow-table .simple-table-scroll,
+	.simple-table-scroll[aria-label$=" assignments"] {
+		max-height: none !important; /* beats the inline style */
+		overflow: visible;
+	}
+
+	.cpp-workflow-table .simple-table,
+	.simple-table-scroll[aria-label$=" assignments"] .simple-table {
+		display: block;
+		width: 100%;
+		min-width: 0 !important; /* beats the inline style */
+	}
+
+	.cpp-workflow-table .simple-table :is(colgroup, thead),
+	.simple-table-scroll[aria-label$=" assignments"]
+		.simple-table
+		:is(colgroup, thead) {
+		display: none;
+	}
+
+	.cpp-workflow-table .simple-table :is(tbody, tr, td),
+	.simple-table-scroll[aria-label$=" assignments"]
+		.simple-table
+		:is(tbody, tr, td) {
+		display: block;
+		width: 100%;
+		text-align: left;
+	}
+
+	.cpp-workflow-table .simple-table tr,
+	.simple-table-scroll[aria-label$=" assignments"] .simple-table tr {
+		padding-block: var(--space-2);
+		border-bottom: 1px solid var(--color-border-default);
+	}
+
+	.cpp-workflow-table .simple-table tr:last-child,
+	.simple-table-scroll[aria-label$=" assignments"] .simple-table tr:last-child {
+		border-bottom: 0;
+	}
+
+	.cpp-workflow-table .simple-table td,
+	.simple-table-scroll[aria-label$=" assignments"] .simple-table td {
+		padding: var(--space-1) var(--space-3);
+		border: 0;
+	}
+
+	/* The header row is hidden, so name the short values. */
+	.cpp-workflow-table .simple-table td:nth-child(4)::before {
+		content: "Strategy: ";
+		color: var(--color-text-muted);
+		font-size: var(--font-size-xs);
+	}
+
+	.simple-table-scroll[aria-label$=" assignments"] td:nth-child(2)::before {
+		content: "Plant: ";
+		color: var(--color-text-muted);
+		font-size: var(--font-size-xs);
+	}
+}
+
+/* ═══════════════ Touch phones: stop zoom-on-focus ═══════════════
+   iOS zooms the page when a focused field has text under 16px. */
+
+@media screen and (max-width: 767px) and (pointer: coarse) {
+	:is(
+			.page-section-layout:has([aria-label="CPP request steps"]),
+			.page-section-layout:has([aria-label="CPP approval matrix location"]),
+			.cpp-view,
+			.cpp-listing-card
+		)
+		:is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+		font-size: 16px;
+	}
+}

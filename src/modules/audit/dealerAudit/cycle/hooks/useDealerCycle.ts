@@ -10,7 +10,10 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
-
+import { useEffect, useMemo, useState } from "react";
+import { useDebounce } from "../../../../../hooks/useDebounce";
+import type { DealerPageQuery } from "../dealer-cycle.api";
+import { computeDealerEligibility } from "../dealer-cycle.logic";
 import { useToast } from "../../../../../context/Auth/AuthContext";
 import { dealerAuditKeys } from "../../dealer-audit.queries";
 import type {
@@ -27,7 +30,6 @@ import { dealerCycleKeys } from "../dealer-cycle.queries";
 import type {
 	AuditTrackerSummaryParams,
 	CreateAuditCycleFormValues,
-	DealerEligibility,
 	ResendReportVariables,
 	SendReminderVariables,
 } from "../dealer-cycle.types";
@@ -57,41 +59,76 @@ const periodKey = (period: DealerAuditPeriod): string =>
 
 // Module-level so "no data yet" keeps one identity between renders.
 const NO_DEALERS: DealerAuditDealerOption[] = [];
-const NO_ELIGIBILITY: DealerEligibility[] = [];
 
 /**
- * Every active dealer business partner for the dealer step, plus whether each
- * can be audited for this period (computed from existing audits).
+ * One page of dealers for the dealer step. Every dealer seen so far is kept,
+ * so selections from other pages / searches still have names in later steps.
  */
 export function useDealerCandidates(input: {
 	enabled: boolean;
-	templateId: string;
 	period: DealerAuditPeriod;
+	query: DealerPageQuery;
 }) {
-	const { enabled, templateId, period } = input;
+	const { enabled, period, query } = input;
+	const search = useDebounce(query.search, 300);
+	const request = { ...query, search };
 
-	const query = useQuery({
-		queryKey: dealerCycleKeys.eligibility(templateId, periodKey(period)),
-		queryFn: ({ signal }) =>
-			dealerCycleApi.getDealerCandidates(
-				{
-					periodType: period.type,
-					year: period.year,
-					quarter: period.quarter,
-				},
-				signal,
-			),
-		// The dealer list no longer depends on the template, so only the step gates it.
+	const pageQuery = useQuery({
+		queryKey: [...dealerCycleKeys.all, "dealers", request],
+		queryFn: ({ signal }) => dealerCycleApi.getDealerPage(request, signal),
 		enabled,
-		staleTime: 30_000,
+		placeholderData: keepPreviousData,
+		staleTime: 5 * 60_000,
+		refetchOnWindowFocus: false,
 	});
 
+	// Loaded once per period, not on every search. If it fails, nobody is shown
+	// as "already audited"; the server still rejects duplicates at launch.
+	const audits = useQuery({
+		queryKey: dealerCycleKeys.eligibility("all", periodKey(period)),
+		queryFn: () =>
+			dealerCycleApi.getAllAudits({
+				periodType: period.type,
+				year: period.year,
+				quarter: period.quarter,
+			}),
+		enabled,
+		staleTime: 5 * 60_000,
+		refetchOnWindowFocus: false,
+	});
+
+	const pageDealers = pageQuery.data?.items ?? NO_DEALERS;
+	const [seen, setSeen] = useState<Record<string, DealerAuditDealerOption>>({});
+	useEffect(() => {
+		if (pageDealers.length === 0) return;
+		setSeen((current) => ({
+			...current,
+			...Object.fromEntries(pageDealers.map((d) => [d.id, d])),
+		}));
+	}, [pageDealers]);
+
+	const dealers = useMemo(() => Object.values(seen), [seen]);
+	const eligibility = useMemo(
+		() =>
+			computeDealerEligibility({
+				dealers,
+				existingAudits: audits.data ?? [],
+				period,
+				templateFacilityType: null,
+			}),
+		[dealers, audits.data, period],
+	);
+
 	return {
-		dealers: query.data?.dealers ?? NO_DEALERS,
-		eligibility: query.data?.eligibility ?? NO_ELIGIBILITY,
-		isLoading: query.isLoading,
-		isError: query.isError,
-		refetch: query.refetch,
+		dealers,
+		pageDealers,
+		eligibility,
+		totalItems: pageQuery.data?.totalItems ?? 0,
+		totalPages: pageQuery.data?.totalPages ?? 1,
+		isLoading: pageQuery.isLoading || audits.isLoading,
+		isFetching: pageQuery.isFetching,
+		isError: pageQuery.isError,
+		refetch: () => Promise.all([pageQuery.refetch(), audits.refetch()]),
 	};
 }
 
