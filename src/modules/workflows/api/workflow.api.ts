@@ -92,17 +92,30 @@ type ApiEnvelope<T> = {
 // success/message envelope. Only populated when the approval just resolved
 // is a workflow's FINAL stage AND that subject type has a post-final-
 // approval hook registered (workflowSubject.helper.ts's
-// postFinalApprovalHooks) that returns something. Today the only such
-// outcome is EVENT_PROPOSAL's stock-check result (see
-// crfOrder.service.ts's runEventProposalFinalApprovalHooks) — every field
-// stays optional so a non-final approval, or a subject with no hook, is
-// simply `{}` and every existing caller that ignores `data` keeps working
+// postFinalApprovalHooks) that returns something. Every field stays
+// optional so a non-final approval, or a subject with no hook, is simply
+// `{}` and every existing caller that ignores `data` keeps working
 // unchanged.
 export type ApproveStageResult = {
   /** EVENT_PROPOSAL only — the post-approval Shopify stock check couldn't
    *  reach the store. The CRF was moved to STOCK_CHECK_FAILED; owner/admin
    *  can retry it from the CRF Order section once the store is back up. */
   stockCheckFailed?: boolean;
+  // ✅ NEW — EVENT_PROPOSAL (crfOrder.service.ts's
+  // runEventProposalFinalApprovalHooks) and HANDOUT_REQUEST
+  // (handoutsDecision.services.ts's runHandoutFinalApprovalHook) both set
+  // these two fields on the same result record when the budget ledger
+  // commit itself fails at final approval (commitBudget returned
+  // { budgetCommitFailed: true, reason } rather than throwing — see
+  // kernel/budget/budgetTransaction.service.ts). The approval still
+  // succeeded (the stage transitioned); this only reports that the money
+  // was never actually committed against the budget, same
+  // approved-but-with-a-caveat shape stockCheckFailed already uses above.
+  budgetCommitFailed?: boolean;
+  /** Present only alongside budgetCommitFailed — commitBudget's own
+   *  `reason` (e.g. "Insufficient available budget"), or the
+   *  no-budgetMasterId message, surfaced as-is for the toast. */
+  budgetCommitError?: string;
 };
 
 type ReusableWorkflowApiItem = {
@@ -462,12 +475,15 @@ export const workflowApi = {
   // `data` is typed as ApproveStageResult rather than `unknown`: the
   // workflow's post-final-approval hooks (workflow.service.ts's
   // approveStage) can return extra, subject-specific outcomes on this same
-  // response — today just EVENT_PROPOSAL's `stockCheckFailed` (see
-  // crfOrder.service.ts's runEventProposalFinalApprovalHooks) — so callers
-  // like useActivityPlanner's runWorkflowAction can react to it without an
-  // `as` cast at the call site. Every field is optional: a stage approval
-  // that isn't yet the workflow's final one, or a subject with no
-  // post-final-approval hooks, returns `{}`.
+  // response — EVENT_PROPOSAL's `stockCheckFailed` and, for both
+  // EVENT_PROPOSAL and HANDOUT_REQUEST, `budgetCommitFailed`/
+  // `budgetCommitError` (see crfOrder.service.ts's
+  // runEventProposalFinalApprovalHooks and handoutsDecision.services.ts's
+  // runHandoutFinalApprovalHook) — so callers like useActivityPlanner's
+  // runWorkflowAction can react to them without an `as` cast at the call
+  // site. Every field is optional: a stage approval that isn't yet the
+  // workflow's final one, or a subject with no post-final-approval hooks,
+  // returns `{}`.
   approveStage: async (
     stageId: string,
     reason?: string,
