@@ -22,7 +22,9 @@ const DealerAuditChecklistItemPage = lazy(
 	() =>
 		import("../modules/audit/dealerAudit/pages/DealerAuditChecklistItemPage"),
 );
-
+const GeoCaptureTestPage = lazy(
+	() => import("../modules/audit/dealerAudit/pages/GeoCaptureTestPage"),
+);
 // Audit cycle, dealer, reviewer, approver and report screens
 const CreateAuditCyclePage = lazy(
 	() => import("../modules/audit/dealerAudit/pages/CreateAuditCyclePage"),
@@ -115,17 +117,22 @@ export default function DealerAuditRoutes() {
 			/>
 			<Route
 				path={toRelativePath(DEALER_AUDIT_ROUTES.reviewQueue)}
-				element={guarded("canViewReviewQueue", <ReviewQueuePage mode="reviewer" />)}
+				element={guarded(
+					"canViewReviewQueue",
+					<ReviewQueuePage mode="reviewer" />,
+				)}
 			/>
 			<Route
 				path={toRelativePath(DEALER_AUDIT_ROUTES.approvals)}
-				element={guarded("canViewApprovals", <ReviewQueuePage mode="approver" />)}
+				element={guarded(
+					"canViewApprovals",
+					<ReviewQueuePage mode="approver" />,
+				)}
 			/>
 			<Route
 				path={toRelativePath(DEALER_AUDIT_ROUTES.cycles.create)}
 				element={guarded("canCreateAudit", <CreateAuditCyclePage />)}
 			/>
-
 			{/* Audit instances */}
 			<Route
 				path={toRelativePath(DEALER_AUDIT_ROUTES.audits.list)}
@@ -138,6 +145,10 @@ export default function DealerAuditRoutes() {
 			<Route
 				path={toRelativePath(DEALER_AUDIT_ROUTES.audits.create)}
 				element={guarded("canCreateAudit", <CreateAuditCyclePage />)}
+			/>{" "}
+			<Route
+				path={toRelativePath(DEALER_AUDIT_ROUTES.geoTest)}
+				element={guarded("canView", <GeoCaptureTestPage />)}
 			/>
 			<Route
 				path={toRelativePath(DEALER_AUDIT_ROUTES.audits.detail(":auditId"))}
@@ -177,13 +188,11 @@ export default function DealerAuditRoutes() {
 				)}
 				element={guarded("canView", <DealerAuditChecklistItemPage />)}
 			/>
-
 			{/* Reports */}
 			<Route
 				path={toRelativePath(DEALER_AUDIT_ROUTES.reports.root)}
 				element={guarded("canDownloadReport", <DealerAuditReportsPage />)}
 			/>
-
 			{/* Checklist templates */}
 			<Route
 				path={toRelativePath(DEALER_AUDIT_ROUTES.template.root)}
@@ -199,13 +208,15 @@ export default function DealerAuditRoutes() {
 			/>
 			<Route
 				path={toRelativePath(DEALER_AUDIT_ROUTES.template.view(":templateId"))}
-				element={guarded("canViewChecklists", <DealerChecklistTemplateViewPage />)}
+				element={guarded(
+					"canViewChecklists",
+					<DealerChecklistTemplateViewPage />,
+				)}
 			/>
 			<Route
 				path={toRelativePath(DEALER_AUDIT_ROUTES.template.edit(":templateId"))}
 				element={guarded("canManageTemplates", <CreateChecklistTemplatePage />)}
 			/>
-
 			{/* TODO: dealers and profile routes — add here once their page components are confirmed. */}
 		</Routes>
 	);

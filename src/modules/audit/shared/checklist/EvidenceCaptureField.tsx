@@ -39,7 +39,8 @@ const text = content.evidence;
 
 // ── Helpers ───────────────────────────────────────────────────────────
 
-function getCurrentPosition(): Promise<GeoCoordinates> {
+// eslint-disable-next-line react-refresh/only-export-components
+export function getCurrentPosition(): Promise<GeoCoordinates> {
 	return new Promise((resolve, reject) => {
 		if (!("geolocation" in navigator)) {
 			reject(new Error(text.locationUnsupported));
