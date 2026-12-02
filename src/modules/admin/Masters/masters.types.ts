@@ -22,7 +22,36 @@ export type FeedOption = {
   annualCap?: number | string | null;
   // Vertical only: which Division it belongs to.
   divisionId?: string | null;
+  // Budget Master only — SAP's annual pull plus MAP's own derived running
+  // totals (see MasterRow.budgetComparison and this master's detailFields
+  // in masters.config.ts). sapTotalAmount/sapAvailableAmount can be null
+  // (SAP hasn't been pulled for the fiscal year yet); the rest default to
+  // 0 server-side (see masterData.controller.ts's getMasterData).
+  sapTotalAmount?: number | string | null;
+  sapCommittedAmount?: number | string | null;
+  sapAllocatedAmount?: number | string | null;
+  sapAvailableAmount?: number | string | null;
+  mapCommittedAmount?: number | string | null;
+  mapAllocatedAmount?: number | string | null;
+  mapAvailableAmount?: number | string | null;
   [key: string]: unknown;
+};
+
+/**
+ * Budget Master only — the read-only SAP-vs-MAP comparison, shown as
+ * disabled fields in the detail form (masters.config.ts's budgetMaster
+ * def sets detailFields; every other master leaves MasterRow.
+ * budgetComparison undefined). Numbers only, already coerced from the
+ * feed's number | string — see masters.config.ts's toRow.
+ */
+export type BudgetComparison = {
+  sapTotalAmount: number | null;
+  sapCommittedAmount: number | null;
+  sapAllocatedAmount: number | null;
+  sapAvailableAmount: number | null;
+  mapCommittedAmount: number;
+  mapAllocatedAmount: number;
+  mapAvailableAmount: number | null;
 };
 
 /** One row as the Masters screen shows it, identical for every master. */
@@ -38,6 +67,8 @@ export type MasterRow = {
   // the list/detail views never need the full feed themselves).
   division_id: string | null;
   division_name: string | null;
+  // Budget Master only — see BudgetComparison above.
+  budgetComparison?: BudgetComparison;
 };
 
 /** Values the form edits. Strings so inputs stay controlled. */

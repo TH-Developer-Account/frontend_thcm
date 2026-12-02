@@ -22,6 +22,20 @@ export interface MasterOption {
 export interface BudgetMasterOption extends MasterOption {
   budgetAmount?: number | string;
   fiscalYear?: string;
+  // SAP's annual pull for this budget, plus MAP's own running totals — the
+  // SAP-vs-MAP comparison shown as disabled fields on the Masters screen
+  // (see masters.config.ts's budgetMaster.detailFields). sapTotalAmount/
+  // sapAvailableAmount are null until SAP has been pulled for the fiscal
+  // year; mapAllocatedAmount/mapAvailableAmount are derived server-side
+  // from the BudgetTransaction ledger (masterData.controller.ts's
+  // getMasterData), never stored, so they can't drift from it.
+  sapTotalAmount?: number | string | null;
+  sapCommittedAmount?: number | string | null;
+  sapAllocatedAmount?: number | string | null;
+  sapAvailableAmount?: number | string | null;
+  mapCommittedAmount?: number | string;
+  mapAllocatedAmount?: number | string;
+  mapAvailableAmount?: number | string | null;
 }
 
 export interface VerticalOption {
