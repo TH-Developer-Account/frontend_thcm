@@ -33,6 +33,7 @@ const EventReportUploadForm = ({
     setEventHighlights,
     errors,
     fileInputRef,
+    imageAccept,
     minImages,
     maxImages,
     canAddMore,
@@ -78,7 +79,7 @@ const EventReportUploadForm = ({
             ref={fileInputRef}
             type="file"
             multiple
-            accept="image/jpeg,image/png,image/webp"
+            accept={imageAccept}
             className="hidden"
             onChange={handleFilesPicked}
           />
