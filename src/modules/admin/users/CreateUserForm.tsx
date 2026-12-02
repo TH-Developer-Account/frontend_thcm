@@ -43,7 +43,19 @@ type FormValues = UsersController["form"];
 // schema.prisma's Vertical model — @@unique([name, divisionId])). The feed
 // (masterData.vertical) already carries divisionId per option; this just
 // names that shape so the Vertical picker below can filter on it.
-type VerticalSelectOption = MasterOption & { divisionId?: string };
+//
+// verticalMasterId: the Vertical row's real id (masterData.vertical's own
+// `value`, before it gets overridden to the name below — see
+// verticalOptions). Carried alongside the name-keyed `value`/`label` so the
+// picker's onChange can write BOTH User.vertical (name, the legacy
+// free-text column every existing display consumer still reads) and the
+// new User.verticalId (the real FK — see schema.prisma's User.verticalId
+// comment) from the same selection, in lockstep, rather than letting them
+// drift apart for a user edited through this screen.
+type VerticalSelectOption = MasterOption & {
+  divisionId?: string;
+  verticalMasterId?: string;
+};
 
 const USER_TYPE_OPTIONS: Array<{
   label: string;
@@ -110,16 +122,18 @@ export function CreateUserForm({ controller }: UserFormProps) {
   // Vertical used to be a plain free-text field. Now sourced from the
   // Vertical master, same feed (masterData.vertical) EpcFormFields.tsx
   // already filters by division for EPC proposals — this mirrors that
-  // pattern. User.vertical is deliberately plain text, not a verticalId FK
-  // (see updateUserHrData.ts's top comment: EOR's Vertical column is
-  // written straight through as the vertical's name), so — same as
-  // Grade — value = the vertical's name, not its master-row id.
+  // pattern. User.vertical is deliberately plain text (not replaced by
+  // verticalId — see that field's schema comment), so value = the
+  // vertical's name here, same as Grade — while verticalMasterId carries
+  // the real Vertical row id (masterData.vertical's own `value`) alongside
+  // it, for the onChange below to also write User.verticalId.
   const verticalOptions: VerticalSelectOption[] = (
     masterData?.vertical ?? []
   ).map((v) => ({
     value: v.label,
     label: v.label,
     divisionId: v.divisionId,
+    verticalMasterId: v.value,
   }));
 
   // "view" is now the single route for both looking at and editing an
@@ -614,6 +628,12 @@ export function CreateUserForm({ controller }: UserFormProps) {
     // a Division clears/narrows the list rather than the field being
     // pre-filterable the other way around, since Vertical belongs to
     // exactly one Division.
+    //
+    // onChange now writes BOTH `vertical` (name — unchanged, still what
+    // every existing display consumer reads) AND the new `verticalId`
+    // (the real Vertical row id, via the option's verticalMasterId — see
+    // VerticalSelectOption above) from this single selection, so the two
+    // can never drift apart for a user edited through this screen.
     {
       id: "vertical",
       name: "vertical",
@@ -647,9 +667,13 @@ export function CreateUserForm({ controller }: UserFormProps) {
                   ? "Verticals are filtered based on selected division"
                   : "Select a division first"
             }
-            onChange={(option) =>
-              setFieldValue("vertical", (option?.value ?? "") as never)
-            }
+            onChange={(option) => {
+              setFieldValue("vertical", (option?.value ?? "") as never);
+              setFieldValue(
+                "verticalId",
+                (option?.verticalMasterId ?? "") as never,
+              );
+            }}
           />
         );
       },

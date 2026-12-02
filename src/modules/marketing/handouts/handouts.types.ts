@@ -172,6 +172,41 @@ export type HandoutApprovalWorkflow = {
 };
 
 /* ========================================================================== */
+/*                          Budget options (display)                          */
+/* ========================================================================== */
+
+/**
+ * GET /handouts/budget-options. Lets the New Handout Request form know,
+ * before submission, whether the requester needs to pick a budget — see
+ * handouts.services.ts's getHandoutBudgetOptions / resolveHandoutBudget.
+ *
+ * `id` is a BudgetMaster id, suitable for sending back as
+ * CreateHandoutPayload.budgetMasterId.
+ *
+ * ✅ CHANGED — `code`/`description`/`fiscalYear` are returned as separate
+ * BudgetMaster fields instead of one server-composed `label` string, to
+ * match the convention EPC's own budget dropdown already uses (see
+ * masterData.controller.ts's getMasterData: `label: b.code`,
+ * `description: b.id_desc`, `fiscalYear: b.fiscal_year`, three separate
+ * fields on the same BudgetMaster row). The frontend composes the display
+ * string — see HandoutDetailsFields.tsx's formatBudgetOptionLabel — the
+ * same way EpcFormFields.tsx composes its own budget option labels from
+ * these same three fields, rather than trusting a pre-joined string the
+ * backend invented one-off for this endpoint only.
+ */
+export type HandoutBudgetOption = {
+  id: string;
+  code: string;
+  description: string | null;
+  fiscalYear: string;
+};
+
+export type HandoutBudgetOptions = {
+  verticalId: string;
+  budgets: HandoutBudgetOption[];
+};
+
+/* ========================================================================== */
 /*                                 Write model                                */
 /* ========================================================================== */
 
@@ -194,11 +229,28 @@ export type CreateHandoutPayload = {
   fulfillmentType: HandoutFulfillmentType;
   /** Required when fulfillmentType is "SHIPPED". */
   shippingAddress?: HandoutShippingAddress;
+  /**
+   * Only meaningful (and only required) when the requester's vertical has
+   * more than one active budget — see GET /handouts/budget-options and
+   * resolveHandoutBudget's hard-fail/auto-select/validate rules. Never
+   * sent on resubmit — see ResubmitHandoutPayload below.
+   */
+  budgetMasterId?: string;
   items: HandoutItemInput[];
 };
 
-/** POST /handouts/:id/resubmit — same shape, sent after a clarification request. */
-export type ResubmitHandoutPayload = CreateHandoutPayload;
+/**
+ * POST /handouts/:id/resubmit — same shape, minus budgetMasterId, sent
+ * after a clarification request. resubmitHandout never re-resolves the
+ * budget (it was already committed against at the original approval), so
+ * this is an Omit rather than a plain alias: it's a compile-time guarantee
+ * that a resubmit payload can never carry a budgetMasterId, instead of a
+ * convention every caller has to remember.
+ */
+export type ResubmitHandoutPayload = Omit<
+  CreateHandoutPayload,
+  "budgetMasterId"
+>;
 
 /** POST /handouts/:id/deliver — only sent after every item is ticked. */
 export type DeliverHandoutPayload = {

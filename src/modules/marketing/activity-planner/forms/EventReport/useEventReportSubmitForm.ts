@@ -8,22 +8,21 @@ import type {
   EventReportFormConfig,
   EventReportImageSlot,
 } from "./eventReport.types";
+import {
+  getAcceptByKind,
+  validateUploadFile,
+} from "../../../../../components/ui/FileUpload/fileUpload.helpers";
 
-const ALLOWED_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"];
-const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
+// Event report photos are validated against the shared FileUpload "image"
+// kind (fileUpload.constants.ts) instead of a locally-reinvented mime/size
+// list, so there is one place that decides what counts as an acceptable
+// image across the whole app. That shared "image" kind intentionally does
+// NOT include webp — keep it that way here too rather than special-casing
+// this form back to allowing it.
+const IMAGE_ACCEPT = getAcceptByKind("image");
 
 const revokeIfBlobUrl = (url: string): void => {
   if (url.startsWith("blob:")) URL.revokeObjectURL(url);
-};
-
-const validateImageFile = (file: File): string | null => {
-  if (!ALLOWED_MIME_TYPES.includes(file.type)) {
-    return `"${file.name}" is not a supported image type. Use JPEG, PNG, or WebP.`;
-  }
-  if (file.size > MAX_IMAGE_SIZE_BYTES) {
-    return `"${file.name}" exceeds the 5 MB limit.`;
-  }
-  return null;
 };
 
 // ── Builds initial slots from an existing report (resubmit/retry case), or
@@ -108,7 +107,7 @@ export function useEventReportSubmitForm({
 
         const newSlots: EventReportImageSlot[] = [];
         for (const file of filesToAdd) {
-          const validationError = validateImageFile(file);
+          const validationError = validateUploadFile(file, "image");
           if (validationError) {
             rejections.push(validationError);
             continue;
@@ -221,6 +220,7 @@ export function useEventReportSubmitForm({
     setEventHighlights,
     errors,
     fileInputRef,
+    imageAccept: IMAGE_ACCEPT,
     minImages,
     maxImages,
     canAddMore,

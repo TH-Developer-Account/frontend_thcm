@@ -119,6 +119,7 @@ const EpcFormEditor = ({
     loading,
     isEditMode,
     profileLocked,
+    regionOptions,
     handleChange,
     handleSave,
     handleReset,
@@ -202,6 +203,7 @@ const EpcFormEditor = ({
         onChange={handleChange}
         lockOrgFields={isEditMode}
         profileLocked={profileLocked}
+        regionOptions={regionOptions}
         readOnlyLabels={readOnlyLabels}
       />
     </Card>

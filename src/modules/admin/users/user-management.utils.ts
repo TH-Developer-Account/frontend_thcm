@@ -109,6 +109,11 @@ export const mapUserToForm = (user: User): UserFormValues => ({
   divisionId: user.divisionId ?? "",
   costCenterId: user.costCenterId ?? "",
   vertical: user.vertical,
+  // verticalId follows the same "write the id, display string stays
+  // read-only" pattern as designationId/divisionId/costCenterId above —
+  // see CreateUserForm.tsx's Vertical picker, which now sets this
+  // alongside `vertical` from the same selection.
+  verticalId: user.verticalId ?? "",
   grade: user.grade ?? "",
   status: getUserResponseStatus(user),
   managerCode1: user.managerCode1,
@@ -143,6 +148,7 @@ export const EMPTY_USER_FORM: UserFormValues = {
   divisionId: "",
   costCenterId: "",
   vertical: "",
+  verticalId: "",
   grade: "",
   status: "",
   managerCode1: "",
@@ -191,6 +197,9 @@ export const mapUser = (user: UserResponse): User => ({
   costCenter: user.costCenter ?? "",
   costCenterId: user.costCenterId ?? undefined,
   vertical: user.vertical ?? "",
+  // verticalId: real FK, no display-string companion of its own — see
+  // user-management.types.ts's User.verticalId comment.
+  verticalId: user.verticalId ?? undefined,
   grade: user.grade ?? "",
   managerCode1: user.managerCode1 ?? "",
   managerCode2: user.managerCode2 ?? "",
@@ -247,6 +256,9 @@ export const mapUserFormToCreatePayload = (
   assignText("divisionId", form.divisionId);
   assignText("costCenterId", form.costCenterId);
   assignText("vertical", form.vertical);
+  // verticalId travels alongside `vertical` — both set together by
+  // CreateUserForm.tsx's Vertical picker from the same selection.
+  assignText("verticalId", form.verticalId);
   assignText("grade", form.grade); // enable after backend grade support
   assignText("managerCode1", form.managerCode1);
   assignText("managerCode2", form.managerCode2);
@@ -298,6 +310,7 @@ const USER_UPDATE_FIELD_MAP = {
   divisionId: "divisionId",
   costCenterId: "costCenterId",
   vertical: "vertical",
+  verticalId: "verticalId",
   status: "status",
   grade: "grade", // enable after backend grade support
   // isDefaultContact: "isDefaultContact", // enable after backend isDefaultContact support
