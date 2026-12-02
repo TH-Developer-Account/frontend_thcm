@@ -3,7 +3,12 @@
 // Section-grouped parameter list. Presentational: routing is injected via
 // getItemHref so this component knows nothing about the router.
 
-import { CircleCheck, CircleDashed, MessageSquareWarning } from "lucide-react";
+import {
+	Check,
+	CircleCheck,
+	CircleDashed,
+	MessageSquareWarning,
+} from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
 
 import { auditExecutionContent as content } from "../audit-execution.content";
@@ -61,8 +66,12 @@ export default function ChecklistItemList({
 			{sections.map((section) => {
 				const progress = getSectionProgress(section);
 				return (
-					<section key={section.id} aria-labelledby={`section-${section.id}`}>
-						<header className="mb-2 flex items-baseline justify-between gap-2">
+					<section
+						key={section.id}
+						aria-labelledby={`section-${section.id}`}
+						className="overflow-hidden rounded-xl border border-line bg-surface shadow-sm"
+					>
+						<header className="flex items-center justify-between gap-2 border-b border-line bg-surface-muted px-3 py-3">
 							<h3
 								id={`section-${section.id}`}
 								className="text-sm font-semibold text-fg"
@@ -73,7 +82,7 @@ export default function ChecklistItemList({
 								{progress.completed}/{progress.total}
 							</span>
 						</header>
-						<ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
+						<ul className="divide-y divide-line">
 							{section.items.map((item) => {
 								const state = getItemWorkState(item);
 								const StateIcon = STATE_ICON[state];
@@ -86,9 +95,15 @@ export default function ChecklistItemList({
 												isHighlighted ? "bg-danger-bg" : ""
 											}`,
 											<>
-												<StateIcon
-													className={`size-5 shrink-0 ${STATE_CLASS[state]}`}
-												/>
+												{state === "COMPLETE" ? (
+													<span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-positive text-white">
+														<Check className="size-4" aria-hidden="true" />
+													</span>
+												) : (
+													<StateIcon
+														className={`size-6 shrink-0 ${STATE_CLASS[state]}`}
+													/>
+												)}
 												<span className="min-w-0 flex-1">
 													<span className="block break-words text-sm font-medium text-fg">
 														{item.sequence}. {item.title}

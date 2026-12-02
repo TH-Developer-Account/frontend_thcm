@@ -113,7 +113,14 @@ export default function DealerAuditDetailPage() {
 			variant="button"
 			direction="back"
 			ariaLabel={text.back}
-			to={DEALER_AUDIT_ROUTES.audits.list}
+			// Dealers and reviewers arrive from their own list (or a notification).
+			to={
+				role === "DEALER"
+					? DEALER_AUDIT_ROUTES.myAudits
+					: role === "REVIEWER" || role === "REVIEWER_MANAGER"
+						? DEALER_AUDIT_ROUTES.reviewQueue
+						: DEALER_AUDIT_ROUTES.audits.list
+			}
 		/>
 	);
 

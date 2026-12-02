@@ -106,7 +106,7 @@ export const AMORTISED_CONDITION = "PB50";
 /**
  * Attachment slots. "annualisedImpact" and the first seven are the Mandatory
  * Check List (see CPP_CHECKLIST); the rest are supporting documents; "partSummary"
- * is the summary sheet (part info) uploaded from the Purchasing details tab.
+ * is the parts pricing details (part info) uploaded from the Purchasing details tab.
  */
 export const CPP_ATTACHMENTS = [
 	{ key: "annualisedImpact", label: "Annualized impact calculation" },
@@ -120,7 +120,7 @@ export const CPP_ATTACHMENTS = [
 	{ key: "oldCost", label: "Old cost details with workings" },
 	{ key: "clpSpares", label: "CLP for spares" },
 	{ key: "steelApproval", label: "Steel rate approvals" },
-	{ key: "partSummary", label: "Summary sheet (part info)" },
+	{ key: "partSummary", label: "Part Pricing Details" },
 ] as const;
 
 /**

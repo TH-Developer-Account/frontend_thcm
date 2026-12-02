@@ -1,4 +1,4 @@
-// utils/cpp.parts.ts — the summary sheet rows (part info) the server read at upload.
+// utils/cpp.parts.ts — the parts pricing details rows (part info) the server read at upload.
 // Used by the part pickers in Purchasing details and the part table of the CPP document.
 import type {
 	CppAmountBasis,

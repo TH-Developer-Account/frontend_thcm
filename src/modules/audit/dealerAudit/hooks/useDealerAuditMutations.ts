@@ -13,7 +13,10 @@ import {
 import { useToast } from "../../../../context/Auth/AuthContext";
 import { dealerAuditApi } from "../dealer-audit.api";
 import { dealerAuditContent as content } from "../dealer-audit.content";
-import { dealerAuditKeys } from "../dealer-audit.queries";
+import {
+	adminDashboardAuditsKey,
+	dealerAuditKeys,
+} from "../dealer-audit.queries";
 import type {
 	AuditVersionVariables,
 	DealerAudit,
@@ -100,6 +103,8 @@ function applyAuditTransition(
 		queryKey: dealerAuditKeys.report(audit.id),
 	});
 	void queryClient.invalidateQueries({ queryKey: dealerAuditKeys.lists() });
+	// The admin dashboard's calendar and lists are built from this same list.
+	void queryClient.invalidateQueries({ queryKey: adminDashboardAuditsKey });
 }
 
 type ToastCopy = { title: string; description: string };

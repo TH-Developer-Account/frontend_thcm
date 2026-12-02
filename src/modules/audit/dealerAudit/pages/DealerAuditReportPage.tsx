@@ -36,7 +36,10 @@ import {
 	PageNoAccess,
 } from "../cycle/components/AuditPageStates";
 import AuditStatusBadge from "../components/AuditStatusBadge";
-import { DeficiencyList } from "../cycle/components/AuditReviewSections";
+import {
+	DeficiencyList,
+	ScoreRing,
+} from "../cycle/components/AuditReviewSections";
 import { ResendReportDialog } from "../components/AuditWorkflowDialogs";
 import { dealerCycleContent as cycleContent } from "../cycle/dealer-cycle.content";
 import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes";
@@ -136,6 +139,13 @@ export default function DealerAuditReportPage() {
 	const finalScore = report.finalScore ?? report.selfScore ?? 0;
 	const finalPercent = toPercent(finalScore, report.maxScore);
 	const canSeeReviewerDetail = permissions.canViewReviewerAssessment;
+	const showDealerColumn = report.sections.some(
+		(section) => section.dealerScore != null,
+	);
+	// Dealers never see reviewer scores (the server also withholds them).
+	const showReviewerColumn =
+		canSeeReviewerDetail &&
+		report.sections.some((section) => section.reviewerScore != null);
 
 	return (
 		<PageSectionLayout className="audit-page audit-page-narrow">
@@ -164,23 +174,20 @@ export default function DealerAuditReportPage() {
 				) : null}
 
 				<Card variant="outlined" padding="default">
-					<div className="flex flex-wrap items-end justify-between gap-4">
-						<div>
-							<p className="text-xs font-medium text-fg-secondary">
-								{text.finalScore}
-							</p>
-							<p className="text-3xl font-bold tabular-nums text-fg">
-								{finalScore}
-								<span className="text-lg font-medium text-fg-secondary">
-									/{report.maxScore}
-								</span>
-							</p>
-							<p className="text-sm font-medium tabular-nums text-fg-secondary">
-								{formatPercent(finalPercent)}
-							</p>
+					<div className="flex flex-col items-center gap-4 sm:flex-row sm:justify-between">
+						<div className="flex items-center gap-4">
+							<ScoreRing score={finalScore} max={report.maxScore} />
+							<div>
+								<p className="text-xs font-medium text-fg-secondary">
+									{text.finalScore}
+								</p>
+								<p className="text-2xl font-bold tabular-nums text-fg">
+									{formatPercent(finalPercent)}
+								</p>
+							</div>
 						</div>
 						{report.selfScore !== null ? (
-							<div className="text-right">
+							<div className="text-center sm:text-right">
 								<p className="text-xs font-medium text-fg-secondary">
 									{text.selfScore}
 								</p>
@@ -200,16 +207,20 @@ export default function DealerAuditReportPage() {
 									<th scope="col" className="px-3 py-2 font-semibold">
 										{text.section}
 									</th>
-									<th
-										scope="col"
-										className="px-3 py-2 text-right font-semibold"
-									>
-										{text.score}
+									{showDealerColumn ? (
+										<th scope="col" className="px-2 py-2 text-right font-semibold">
+											Dealer
+										</th>
+									) : null}
+									{showReviewerColumn ? (
+										<th scope="col" className="px-2 py-2 text-right font-semibold">
+											Reviewer
+										</th>
+									) : null}
+									<th scope="col" className="px-2 py-2 text-right font-semibold">
+										{showDealerColumn ? "Final" : text.score}
 									</th>
-									<th
-										scope="col"
-										className="px-3 py-2 text-right font-semibold"
-									>
+									<th scope="col" className="px-3 py-2 text-right font-semibold">
 										{text.percent}
 									</th>
 								</tr>
@@ -220,7 +231,17 @@ export default function DealerAuditReportPage() {
 										<td className="px-3 py-2 break-words text-fg">
 											{section.name}
 										</td>
-										<td className="px-3 py-2 text-right tabular-nums text-fg">
+										{showDealerColumn ? (
+											<td className="px-2 py-2 text-right tabular-nums text-fg-secondary">
+												{section.dealerScore ?? "—"}
+											</td>
+										) : null}
+										{showReviewerColumn ? (
+											<td className="px-2 py-2 text-right tabular-nums text-fg-secondary">
+												{section.reviewerScore ?? "—"}
+											</td>
+										) : null}
+										<td className="px-2 py-2 text-right whitespace-nowrap tabular-nums text-fg">
 											{section.score}/{section.maxScore}
 										</td>
 										<td className="px-3 py-2 text-right font-medium tabular-nums text-fg">

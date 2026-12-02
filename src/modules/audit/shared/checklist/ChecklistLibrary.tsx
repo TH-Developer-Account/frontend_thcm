@@ -69,7 +69,6 @@ export interface ChecklistLibraryProps<TFilters extends object> {
 	onPageChange: (pageIndex: number) => void;
 	onPageSizeChange: (pageSize: number) => void;
 
-	onRowClick?: (row: AuditTemplateListRow) => void;
 }
 
 export default function ChecklistLibrary<TFilters extends object>({
@@ -99,7 +98,6 @@ export default function ChecklistLibrary<TFilters extends object>({
 	pageCount,
 	onPageChange,
 	onPageSizeChange,
-	onRowClick,
 }: ChecklistLibraryProps<TFilters>) {
 	const hasActiveQuery =
 		search.trim().length > 0 ||
@@ -204,7 +202,6 @@ export default function ChecklistLibrary<TFilters extends object>({
 					pageCount={pageCount}
 					onPageChange={onPageChange}
 					onPageSizeChange={onPageSizeChange}
-					onRowClick={onRowClick}
 				/>
 			</Card>
 		</PageSectionLayout>

@@ -15,9 +15,9 @@ import {
 	AlertTriangle,
 	Camera,
 	CheckCircle2,
+	Download,
 	Eye,
 	Loader2,
-	MapPin,
 	Plus,
 	RefreshCw,
 	Trash2,
@@ -34,12 +34,17 @@ import {
 	formatAuditMessage as format,
 } from "../execution/audit-execution.content";
 import type { GeoCoordinates, LivePhotoValue } from "./evidence.types";
+import GeoLocationLink, {
+	buildGoogleMapsUrl,
+	formatCoordinates,
+} from "./GeoLocationLink";
 
 const text = content.evidence;
 
 // ── Helpers ───────────────────────────────────────────────────────────
 
-function getCurrentPosition(): Promise<GeoCoordinates> {
+// eslint-disable-next-line react-refresh/only-export-components
+export function getCurrentPosition(): Promise<GeoCoordinates> {
 	return new Promise((resolve, reject) => {
 		if (!("geolocation" in navigator)) {
 			reject(new Error(text.locationUnsupported));
@@ -70,11 +75,75 @@ function getCurrentPosition(): Promise<GeoCoordinates> {
 	});
 }
 
-/** Downscale + re-encode so field uploads stay small on weak networks. */
+const pad = (value: number) => String(value).padStart(2, "0");
+
+/** dd/mm/yyyy hh:mm, in the device's time zone. */
+const formatStampTime = (iso: string): string => {
+	const date = new Date(iso);
+	return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
+
+/** 0,0 is what the server sends when no location was stored. */
+const hasLocation = (
+	location: GeoCoordinates | undefined,
+): location is GeoCoordinates =>
+	!!location && (location.latitude !== 0 || location.longitude !== 0);
+
+/** Burns the coordinates and capture time into the bottom of the photo. */
+function stampImage(
+	context: CanvasRenderingContext2D,
+	width: number,
+	height: number,
+	location: GeoCoordinates,
+) {
+	const lines = [
+		`Lat ${location.latitude.toFixed(5)}, Long ${location.longitude.toFixed(5)}`,
+		formatStampTime(location.capturedAt),
+	];
+	const fontSize = Math.max(14, Math.round(Math.min(width, height) * 0.032));
+	const lineHeight = Math.round(fontSize * 1.35);
+	const padding = Math.round(fontSize * 0.7);
+	const band = lines.length * lineHeight + padding * 2;
+
+	context.fillStyle = "rgba(0, 0, 0, 0.6)";
+	context.fillRect(0, height - band, width, band);
+	context.fillStyle = "#ffffff";
+	context.font = `600 ${fontSize}px sans-serif`;
+	context.textBaseline = "top";
+	lines.forEach((line, index) =>
+		context.fillText(
+			line,
+			padding,
+			height - band + padding + index * lineHeight,
+			width - padding * 2,
+		),
+	);
+}
+
+/** Saves a photo to the device; opens it in a new tab if the download is blocked. */
+export async function downloadPhoto(url: string, name: string): Promise<void> {
+	try {
+		const response = await fetch(url);
+		if (!response.ok) throw new Error(response.statusText);
+		const objectUrl = URL.createObjectURL(await response.blob());
+		const link = document.createElement("a");
+		link.href = objectUrl;
+		link.download = /\.(jpe?g|png|webp)$/i.test(name) ? name : `${name}.jpg`;
+		document.body.appendChild(link);
+		link.click();
+		link.remove();
+		window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+	} catch {
+		window.open(url, "_blank", "noopener,noreferrer");
+	}
+}
+
+/** Downscale, stamp and re-encode so field uploads stay small on weak networks. */
 function compressImage(
 	file: File,
 	maxDimension: number,
 	quality: number,
+	location: GeoCoordinates,
 ): Promise<Blob> {
 	return new Promise((resolve, reject) => {
 		const image = new Image();
@@ -95,6 +164,7 @@ function compressImage(
 				return;
 			}
 			context.drawImage(image, 0, 0, canvas.width, canvas.height);
+			stampImage(context, canvas.width, canvas.height, location);
 			canvas.toBlob(
 				(blob) => {
 					URL.revokeObjectURL(objectUrl);
@@ -117,9 +187,6 @@ const formatBytes = (bytes: number): string => {
 	const kb = bytes / 1024;
 	return kb < 1024 ? `${kb.toFixed(0)} KB` : `${(kb / 1024).toFixed(1)} MB`;
 };
-
-const formatCoordinates = (location: GeoCoordinates): string =>
-	`${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}`;
 
 // ── Component ─────────────────────────────────────────────────────────
 
@@ -194,6 +261,8 @@ export interface EvidenceCaptureFieldProps {
 	maxDimension?: number;
 	/** JPEG quality, 0-1. */
 	compressionQuality?: number;
+	/** Template photo showing what is expected. */
+	referencePhotoUrl?: string | null;
 }
 
 export const EvidenceCaptureField = React.memo(function EvidenceCaptureField({
@@ -209,6 +278,7 @@ export const EvidenceCaptureField = React.memo(function EvidenceCaptureField({
 	onRemove,
 	maxDimension = 1600,
 	compressionQuality = 0.75,
+	referencePhotoUrl,
 }: EvidenceCaptureFieldProps) {
 	const inputRef = React.useRef<HTMLInputElement>(null);
 	const inputId = React.useId();
@@ -219,6 +289,7 @@ export const EvidenceCaptureField = React.memo(function EvidenceCaptureField({
 	const [previewPhoto, setPreviewPhoto] = React.useState<LivePhotoValue | null>(
 		null,
 	);
+	const [showReference, setShowReference] = React.useState(false);
 	const [isOnline, setIsOnline] = React.useState(
 		typeof navigator === "undefined" ? true : navigator.onLine,
 	);
@@ -274,13 +345,15 @@ export const EvidenceCaptureField = React.memo(function EvidenceCaptureField({
 		try {
 			// Location is mandatory: no location, no photo.
 			const location = await getCurrentPosition();
+			// A photo that cannot be stamped is not accepted, so no fallback here.
 			const blob = await compressImage(
 				file,
 				maxDimension,
 				compressionQuality,
-			).catch(() => file);
-			const name = file.name || `evidence-${Date.now()}.jpg`;
-			const prepared = new File([blob], name, { type: blob.type || file.type });
+				location,
+			);
+			const name = `evidence-${Date.now()}.jpg`;
+			const prepared = new File([blob], name, { type: "image/jpeg" });
 
 			onCapture({
 				id: crypto.randomUUID(),
@@ -367,8 +440,8 @@ export const EvidenceCaptureField = React.memo(function EvidenceCaptureField({
 				</span>
 			</div>
 
-			{value.length > 0 ? (
-				<ul className="mt-3 flex flex-wrap gap-2">
+			{value.length > 0 || referencePhotoUrl ? (
+				<ul className="mt-3 grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
 					{value.map((photo) => (
 						<li key={photo.id}>
 							<PhotoCard
@@ -381,6 +454,29 @@ export const EvidenceCaptureField = React.memo(function EvidenceCaptureField({
 							/>
 						</li>
 					))}
+					{referencePhotoUrl ? (
+						<li>
+							<button
+								type="button"
+								onClick={() => setShowReference(true)}
+								className="group block w-full text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:w-44"
+								aria-label={text.viewReference}
+							>
+								<span className="block aspect-square overflow-hidden rounded-lg border-2 border-dashed border-line-strong bg-surface-muted group-hover:border-accent">
+									<img
+										src={referencePhotoUrl}
+										alt={text.referencePhoto}
+										className="size-full object-cover opacity-80"
+										loading="lazy"
+									/>
+								</span>
+								<span className="mt-1 flex items-center gap-1 text-xs font-medium text-fg-secondary">
+									<Eye className="size-3" aria-hidden="true" />
+									{text.referencePhoto}
+								</span>
+							</button>
+						</li>
+					) : null}
 				</ul>
 			) : null}
 
@@ -402,24 +498,43 @@ export const EvidenceCaptureField = React.memo(function EvidenceCaptureField({
 							src={previewPhoto.url}
 							alt={format(text.photoAlt, { name: previewPhoto.name })}
 						/>
-						{previewPhoto.location ? (
-							<p className="flex items-start gap-1.5 text-xs text-fg-secondary">
-								<MapPin
-									className="mt-0.5 size-3.5 shrink-0"
-									aria-hidden="true"
-								/>
-								<span className="tabular-nums">
-									{formatCoordinates(previewPhoto.location)} ·{" "}
-									{new Date(previewPhoto.location.capturedAt).toLocaleString()}
-								</span>
-							</p>
+						{hasLocation(previewPhoto.location) ? (
+							<GeoLocationLink location={previewPhoto.location} />
+						) : (
+							<p className="text-xs text-fg-muted">{text.locationMissing}</p>
+						)}
+						{previewPhoto.uploadStatus === "UPLOADED" ? (
+							<button
+								type="button"
+								onClick={() =>
+									void downloadPhoto(previewPhoto.url, previewPhoto.name)
+								}
+								className={cardButton}
+							>
+								<Download className="size-4" aria-hidden="true" />
+								{text.download}
+							</button>
 						) : null}
 					</div>
+				) : null}
+			</Modal>
+
+			<Modal
+				open={showReference && Boolean(referencePhotoUrl)}
+				title={text.referencePhoto}
+				size="xl"
+				onClose={() => setShowReference(false)}
+			>
+				{referencePhotoUrl ? (
+					<ZoomableImage src={referencePhotoUrl} alt={text.referencePhoto} />
 				) : null}
 			</Modal>
 		</div>
 	);
 });
+
+const cardButton =
+	"inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-md border border-line-strong bg-surface px-3 text-xs font-semibold text-fg-label hover:border-accent hover:text-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:w-auto";
 
 // ── Photo card ────────────────────────────────────────────────────────
 
@@ -445,8 +560,8 @@ const PhotoCard = React.memo(function PhotoCard({
 	const isQueued = photo.uploadStatus === "LOCAL";
 
 	return (
-		<div className="w-24 sm:w-28">
-			<div className="group relative size-24 overflow-hidden rounded-lg border border-line bg-surface-muted sm:size-28">
+		<div className="w-full sm:w-44">
+			<div className="group relative aspect-square overflow-hidden rounded-lg border border-line bg-surface-muted">
 				<button
 					type="button"
 					onClick={onPreview}
@@ -528,6 +643,36 @@ const PhotoCard = React.memo(function PhotoCard({
 					</>
 				)}
 			</p>
+
+			{hasLocation(photo.location) ? (
+				<div className="text-xs leading-snug text-fg-muted">
+					<a
+						href={buildGoogleMapsUrl(photo.location)}
+						target="_blank"
+						rel="noopener noreferrer"
+						className="inline-flex min-h-8 items-center font-semibold tabular-nums text-accent-text underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-focus"
+					>
+						{formatCoordinates(photo.location)}
+						<span className="sr-only"> {text.openInMaps}</span>
+					</a>
+					<span className="block tabular-nums">
+						{formatStampTime(photo.location.capturedAt)}
+					</span>
+				</div>
+			) : (
+				<p className="mt-0.5 text-xs text-fg-muted">{text.locationMissing}</p>
+			)}
+
+			{readOnly && photo.uploadStatus === "UPLOADED" ? (
+				<button
+					type="button"
+					onClick={() => void downloadPhoto(photo.url, photo.name)}
+					className={`${cardButton} mt-1.5 sm:w-full`}
+				>
+					<Download className="size-4" aria-hidden="true" />
+					{text.download}
+				</button>
+			) : null}
 
 			{photo.uploadError ? (
 				<p

@@ -8,7 +8,10 @@ import { DEALER_AUDIT_RULES } from "../dealer-audit.config";
 import { dealerAuditApi } from "../dealer-audit.api";
 import { dealerAuditKeys } from "../dealer-audit.queries";
 import { normalizeAuditListParams } from "../dealer-audit.mappers";
-import type { DealerAuditListParams } from "../dealer-audit.types";
+import type {
+	DealerAuditListParams,
+	DealerAuditStatus,
+} from "../dealer-audit.types";
 import { getAuditActionErrorMessage } from "../../shared/audit-error.utils";
 import { useMemo } from "react";
 import {
@@ -37,6 +40,52 @@ export function useDealerAuditList(params: Partial<DealerAuditListParams>) {
 		totalPages: query.data?.totalPages ?? 0,
 		isLoading: query.isLoading,
 		isFetching: query.isFetching,
+		isError: query.isError,
+		errorMessage: query.isError
+			? getAuditActionErrorMessage(query.error, "audit list")
+			: null,
+		refetch: query.refetch,
+	};
+}
+
+/** The API's largest page. */
+const ALL_PAGE_SIZE = 100;
+/** Safety stop: 2,000 audits. */
+const ALL_MAX_PAGES = 20;
+
+/**
+ * Every audit the user may see (optionally limited to some statuses), for
+ * screens that count, search and sort the whole set in the browser.
+ */
+export function useAllDealerAudits(statuses?: readonly DealerAuditStatus[]) {
+	const params: Partial<DealerAuditListParams> = {
+		pageSize: ALL_PAGE_SIZE,
+		...(statuses ? { statuses: [...statuses] } : {}),
+	};
+
+	const query = useQuery({
+		queryKey: [...dealerAuditKeys.list(params), "all"],
+		queryFn: async ({ signal }) => {
+			const first = await dealerAuditApi.getAudits(
+				{ ...params, page: 1 },
+				signal,
+			);
+			const pages = Math.min(first.totalPages, ALL_MAX_PAGES);
+			const rest = await Promise.all(
+				Array.from({ length: Math.max(0, pages - 1) }, (_, index) =>
+					dealerAuditApi.getAudits({ ...params, page: index + 2 }, signal),
+				),
+			);
+			return [first, ...rest].flatMap((page) => page.items);
+		},
+		staleTime: 30_000,
+	});
+
+	const items = useMemo(() => query.data ?? [], [query.data]);
+
+	return {
+		items,
+		isLoading: query.isLoading,
 		isError: query.isError,
 		errorMessage: query.isError
 			? getAuditActionErrorMessage(query.error, "audit list")

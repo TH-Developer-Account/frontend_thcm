@@ -327,9 +327,6 @@ export default function DealerAuditListPage() {
 								params.setSort(field, first.desc ? "desc" : "asc");
 							}}
 							getRowId={(row) => row.id}
-							onRowClick={(row) =>
-								navigate(DEALER_AUDIT_ROUTES.audits.detail(row.id))
-							}
 							emptyTitle={text.emptyTitle}
 							emptyDescription={text.emptyDescription}
 							ariaLabel={text.tableLabel}

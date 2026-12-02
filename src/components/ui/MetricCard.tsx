@@ -1,7 +1,7 @@
 // MetricCard — one important number (budget, claimed amount, financial
 // impact, participant count) with its label and context.
 //
-// Display only. Pass values already calculated and formatted by the module;
+// Display only, or a filter shortcut when `onClick` is passed. Pass values already calculated and formatted by the module;
 // this component never computes business figures. A value that does not
 // exist yet is shown as an explicit state ("Not yet calculated"), never as 0.
 //
@@ -15,7 +15,12 @@
 //     <MetricCard label="Financial impact" state="pending"
 //       description="Formula awaiting business confirmation." />
 //   </MetricGrid>
-import type { ComponentType, ReactNode, SVGProps } from "react";
+import {
+	useId,
+	type ComponentType,
+	type ReactNode,
+	type SVGProps,
+} from "react";
 import { ArrowDownRight, ArrowRight, ArrowUpRight } from "lucide-react";
 
 import {
@@ -68,6 +73,10 @@ type MetricCardProps = {
 	/** Larger number for the one figure a page is about. */
 	size?: "md" | "lg";
 	className?: string;
+	/** Makes the whole card a button, e.g. to filter the list below. */
+	onClick?: () => void;
+	/** Pressed state of a clickable card. */
+	selected?: boolean;
 };
 
 const joinClassNames = (
@@ -95,7 +104,11 @@ export function MetricCard({
 	state,
 	size = "md",
 	className,
+	onClick,
+	selected = false,
 }: MetricCardProps) {
+	const labelId = useId();
+	const valueId = useId();
 	const hasValue =
 		!state && value !== null && value !== undefined && value !== "";
 	const emptyReason: ReadOnlyEmptyReason = state ?? "not-provided";
@@ -103,7 +116,10 @@ export function MetricCard({
 	const DeltaIcon = delta ? DELTA_ICON[delta.direction] : null;
 	const barTone = progress ? progressTone(progress) : null;
 	const barPercent = progress
-		? Math.max(0, Math.min(100, (progress.value / Math.max(progress.max, 1)) * 100))
+		? Math.max(
+				0,
+				Math.min(100, (progress.value / Math.max(progress.max, 1)) * 100),
+			)
 		: 0;
 
 	return (
@@ -112,16 +128,20 @@ export function MetricCard({
 				"metric-card",
 				`metric-card-${tone}`,
 				size === "lg" && "metric-card-lg",
+				onClick && "is-interactive",
+				onClick && selected && "is-selected",
 				className,
 			)}
 			aria-busy={state === "loading" || undefined}
 		>
 			<div className="metric-card-head">
-				<span className="metric-card-label">{label}</span>
+				<span id={labelId} className="metric-card-label">
+					{label}
+				</span>
 				{Icon ? <Icon className="metric-card-icon" aria-hidden="true" /> : null}
 			</div>
 
-			<div className="metric-card-value-row">
+			<div id={valueId} className="metric-card-value-row">
 				{hasValue ? (
 					<>
 						<span className="metric-card-value">{value}</span>
@@ -152,7 +172,9 @@ export function MetricCard({
 			) : null}
 
 			{progress && hasValue ? (
-				<div className={joinClassNames("metric-card-progress", `is-${barTone}`)}>
+				<div
+					className={joinClassNames("metric-card-progress", `is-${barTone}`)}
+				>
 					<div
 						className="metric-card-progress-track"
 						role="progressbar"
@@ -173,7 +195,20 @@ export function MetricCard({
 				</div>
 			) : null}
 
-			{description ? <p className="metric-card-description">{description}</p> : null}
+			{description ? (
+				<p className="metric-card-description">{description}</p>
+			) : null}
+
+			{onClick ? (
+				// Laid over the card so the card keeps its block markup.
+				<button
+					type="button"
+					className="metric-card-action"
+					aria-pressed={selected}
+					aria-labelledby={`${valueId} ${labelId}`}
+					onClick={onClick}
+				/>
+			) : null}
 		</div>
 	);
 }

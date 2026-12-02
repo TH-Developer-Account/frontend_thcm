@@ -1,8 +1,8 @@
 // tabs/AttachmentsTab.tsx — wizard step 7 (Attachments), and the Attachments tab of the view page.
 // Edit: the Mandatory Check List (Yes / No / NA and an upload per row), then the supporting documents.
 // View: one table of every item with its answer and file, with View (modal) and Download —
-// the summary sheet (part info) and the purchasing Excel are listed first.
-// The summary sheet is uploaded from Purchasing details, not here.
+// the parts pricing details (part info) and the purchasing Excel are listed first.
+// The parts pricing details is uploaded from Purchasing details, not here.
 // Each answer and upload sits in a FieldAnchor, so a failed check focuses that row.
 // Plain content: the parent card provides the surface.
 import { useState } from "react";
@@ -147,7 +147,7 @@ const AttachmentsTab = () => {
 		const rows: ViewRow[] = [
 			{
 				key: "partSummary",
-				label: "Summary sheet (part info)",
+				label: "Part Pricing Details",
 				answer: "—",
 				file: attachments?.partSummary ?? null,
 			},

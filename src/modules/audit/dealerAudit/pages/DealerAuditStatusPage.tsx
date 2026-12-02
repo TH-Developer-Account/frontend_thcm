@@ -22,6 +22,7 @@ import { PageError, PageLoading } from "../cycle/components/AuditPageStates";
 import {
 	ScoreChangeList,
 	ScoreOverview,
+	ScoreRing,
 } from "../cycle/components/AuditReviewSections";
 import { AuditLogSection } from "../../../../components/ui/audit";
 import { dealerCycleContent as content } from "../cycle/dealer-cycle.content";
@@ -32,7 +33,10 @@ import {
 	DEALER_AUDIT_ACTION_MESSAGES,
 	isReportAvailableStatus,
 } from "../dealer-audit.status";
-import { useAuditPermissions } from "../hooks/useDealerAuditAccess";
+import {
+	useAuditPermissions,
+	useDealerAuditSession,
+} from "../hooks/useDealerAuditAccess";
 import {
 	useDealerAudit,
 	useDealerAuditChecklist,
@@ -46,6 +50,7 @@ export default function DealerAuditStatusPage() {
 	const auditQuery = useDealerAudit(auditId);
 	const audit = auditQuery.data;
 	const permissions = useAuditPermissions(audit);
+	const { role } = useDealerAuditSession();
 	const checklistQuery = useDealerAuditChecklist(auditId);
 
 	const showReviewer = permissions.canViewReviewerAssessment;
@@ -60,7 +65,13 @@ export default function DealerAuditStatusPage() {
 			variant="button"
 			direction="back"
 			ariaLabel="Back"
-			to={DEALER_AUDIT_ROUTES.audits.list}
+			to={
+				role === "DEALER"
+					? DEALER_AUDIT_ROUTES.myAudits
+					: role === "REVIEWER" || role === "REVIEWER_MANAGER"
+						? DEALER_AUDIT_ROUTES.reviewQueue
+						: DEALER_AUDIT_ROUTES.audits.list
+			}
 		/>
 	);
 
@@ -137,6 +148,14 @@ export default function DealerAuditStatusPage() {
 						</p>
 					</div>
 				</Card>
+
+				{isReportAvailableStatus(audit.status) && audit.finalScore !== null ? (
+					<Card variant="outlined" title="Final score" padding="default">
+						<div className="flex justify-center">
+							<ScoreRing score={audit.finalScore} max={audit.maxScore} />
+						</div>
+					</Card>
+				) : null}
 
 				{sections && sections.length > 0 ? (
 					<ScoreOverview

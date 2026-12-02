@@ -385,7 +385,7 @@ export const detailToForm = (detail: CppDetail): CppFormValues => {
 		suppliers: pick(defaults.suppliers, purchasing.suppliers),
 		approvalValues: pick(defaults.approvalValues, purchasing.approvalValues),
 		purchasingFile: files[CPP_PURCHASING_FILE_TYPE] ?? null,
-		// Rows the server read from the summary sheet (read-only, never saved back).
+		// Rows the server read from the parts pricing details (read-only, never saved back).
 		summaryParts: toSummaryParts(detail.parts),
 		amortisation: pickRows(amortisation.rows, emptyAmort),
 		volumes: pick(defaults.volumes, volumes.volumes),

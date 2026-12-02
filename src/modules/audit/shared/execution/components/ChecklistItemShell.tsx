@@ -188,6 +188,25 @@ export default function ChecklistItemShell({
 							</ul>
 						</div>
 					) : null}
+					{item.isScored && item.scoreLevels.some((level) => level.criteria) ? (
+						<details className="mt-3 rounded-md border border-line">
+							<summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-semibold text-accent-text focus-visible:outline-2 focus-visible:outline-focus">
+								Scoring guide
+							</summary>
+							<dl className="divide-y divide-line border-t border-line">
+								{item.scoreLevels.map((level) => (
+									<div key={level.score} className="flex gap-3 px-3 py-2 text-sm">
+										<dt className="w-8 shrink-0 font-semibold tabular-nums text-fg">
+											{level.score}
+										</dt>
+										<dd className="min-w-0 break-words text-fg-secondary">
+											{level.criteria || "—"}
+										</dd>
+									</div>
+								))}
+							</dl>
+						</details>
+					) : null}
 					<p className="mt-3 text-xs font-medium text-fg-secondary">
 						{item.isScored
 							? format(text.maxScore, { max: item.maxScore })

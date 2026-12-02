@@ -1,7 +1,8 @@
 // components/PartSummaryModal.tsx — "Summary / part info" for the purchasing step.
-// Shows the expected format of the summary sheet, the blank template to fill in, and
-// (in edit mode) the upload. After a save the modal shows how many part rows the server
-// read from the sheet, and the saved sheet can be downloaded (edit and view mode).
+// Shows the expected format of the parts pricing sheet as an animated preview (same idea as the
+// Import Leads modal), the blank template to fill in, and (in edit mode) the upload. After a
+// save the modal shows how many part rows the server read from the sheet, and the saved
+// sheet can be downloaded (edit and view mode).
 import { useState } from "react";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 
@@ -16,11 +17,12 @@ import { getApiErrorMessage } from "../../../utils/apiError.helper";
 import type { CppFormValues } from "../types/cpp.types";
 import { canDownload, downloadCppFile } from "../utils/cpp.files";
 import { useCppReadOnly, useFieldError } from "./CppFields";
+import partSummaryFormatGif from "../../../assets/part-summary-format.gif";
 import { Download } from "lucide-react";
 
 const TEMPLATE_FILE_NAME = "CPP_price-changes_template.xlsx";
 
-/** Column groups of the summary sheet (Price Revision Data layout). Order matters. */
+/** Column groups of the parts pricing sheet (Price Revision Data layout). Order matters. */
 const FORMAT_GROUPS: { group: string; columns: string[] }[] = [
 	{
 		group: "Price Revision Data",
@@ -47,6 +49,10 @@ const FORMAT_GROUPS: { group: string; columns: string[] }[] = [
 		columns: ["ABP Vol.", "Qty per m/c", "Annualised Impact", "% Change"],
 	},
 ];
+
+/** Alt text for the animated guide. The full column list is also in a screen-reader list. */
+const FORMAT_ALT_TEXT =
+	"Animated example of the parts pricing sheet template. Row 1 groups the columns and row 2 holds the headers. An example row is filled in below the headers.";
 
 /** The saved attachment carries the rows the server read from the sheet. */
 type SummaryFileValue = FileUploadValue & { partRowCount?: number };
@@ -95,10 +101,6 @@ const PartSummaryModal = ({
 		| null
 		| undefined;
 	const error = useFieldError("attachments.partSummary");
-	const columnCount = FORMAT_GROUPS.reduce(
-		(total, group) => total + group.columns.length,
-		0,
-	);
 
 	// Only a saved sheet has a row count; a file picked but not yet saved does not.
 	const rowCount =
@@ -142,7 +144,7 @@ const PartSummaryModal = ({
 				title: "Could not download the template",
 				description: await blobErrorMessage(
 					err,
-					"Failed to download the summary sheet template.",
+					"Failed to download the parts pricing sheet template.",
 				),
 			});
 		} finally {
@@ -153,82 +155,71 @@ const PartSummaryModal = ({
 	return (
 		<Modal
 			open={open}
-			title="Summary sheet (part info)"
+			title="Part Pricing Details"
 			size="xl"
 			onClose={onClose}
-			ariaLabel="Summary sheet format and upload"
+			ariaLabel="Part Pricing Details format and upload"
 		>
-			<div className="flex flex-col gap-4 ">
+			<div className="flex flex-col gap-4">
 				<Alert
 					type="banner"
 					variant="info"
-					title="Fill the summary sheet in the expected format."
+					title="Fill the parts pricing sheet in the expected format."
 					description="The file is formatted: do not add or remove columns. Keep the header and sub-header rows, and fill only the data rows below them."
 				/>
-				<Button
-					type="button"
-					text={downloading ? "Downloading..." : "Download blank template"}
-					size="sm"
-					onClick={downloadTemplate}
-					appearance="standard"
-					variant="brand"
-					Icon={Download}
-				/>
+				<section
+					aria-labelledby="part-summary-format-heading"
+					className="overflow-hidden rounded-md border border-slate-200"
+				>
+					<div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2.5">
+						<h3
+							id="part-summary-format-heading"
+							className="text-xs font-semibold uppercase tracking-wide text-slate-600"
+						>
+							Expected format
+						</h3>
+						<Button
+							type="button"
+							text={downloading ? "Downloading..." : "Download blank template"}
+							size="sm"
+							onClick={downloadTemplate}
+							appearance="standard"
+							variant="outline"
+							Icon={Download}
+						/>
+					</div>
+					<div className="overflow-x-auto bg-white p-4 scrollbar-sleek">
+						<img
+							src={partSummaryFormatGif}
+							alt={FORMAT_ALT_TEXT}
+							width={1388}
+							height={340}
+							className="block max-w-none rounded border border-slate-200 w-[99%]"
+						/>
+					</div>
+					<ul className="sr-only">
+						{FORMAT_GROUPS.map((group) => (
+							<li key={group.group}>
+								{group.group}: {group.columns.join(", ")}
+							</li>
+						))}
+					</ul>
+				</section>
 
 				{/* {readOnly ? null : (
-					<Alert
-						type="banner"
-						variant="warning"
-						title="This field is mandatory."
-						description="Upload the summary sheet before you submit the request."
-					/>
+					<div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+						<strong>This field is mandatory.</strong> Upload the parts pricing sheet
+						before you submit the request.
+					</div>
 				)} */}
 
-				{/* {error && !readOnly ? (
+				{error && !readOnly ? (
 					<Alert
 						variant="error"
-						title="Summary sheet"
+						title="Part Pricing Details"
 						description={error}
-						type="banner"
 					/>
-				) : null} */}
-
-				<div className="overflow-x-auto rounded-md border border-line scrollbar-sleek">
-					<table className="w-full min-w-[1100px] text-xs">
-						<thead className="bg-surface-readonly font-semibold text-fg">
-							<tr className="border-b border-line">
-								{FORMAT_GROUPS.map((group) => (
-									<th
-										key={group.group}
-										colSpan={group.columns.length}
-										className="px-2 py-1.5 text-center"
-									>
-										{group.group}
-									</th>
-								))}
-							</tr>
-							<tr>
-								{FORMAT_GROUPS.flatMap((group) =>
-									group.columns.map((column) => (
-										<th
-											key={`${group.group}-${column}`}
-											className="px-2 py-1.5 text-left font-medium"
-										>
-											{column}
-										</th>
-									)),
-								)}
-							</tr>
-						</thead>
-						<tbody>
-							<tr>
-								<td colSpan={columnCount} className="px-3 py-2 text-fg-muted">
-									Data rows go below the sub-header, one row per part and plant.
-								</td>
-							</tr>
-						</tbody>
-					</table>
-				</div>
+				) : null}
 
 				{readOnly ? (
 					<div className="text-sm">
@@ -237,10 +228,10 @@ const PartSummaryModal = ({
 								Uploaded: <span className="font-medium">{current.name}</span>
 							</p>
 						) : (
-							<p>No summary sheet was uploaded.</p>
+							<p>No parts pricing sheet was uploaded.</p>
 						)}
 						{rowCountText ? (
-							<p className="text-fg-muted">{rowCountText}</p>
+							<p className="text-slate-600">{rowCountText}</p>
 						) : null}
 						{downloadSaved ? <div className="mt-2">{downloadSaved}</div> : null}
 					</div>
@@ -254,7 +245,7 @@ const PartSummaryModal = ({
 									value={field.value ?? null}
 									onChange={(file) => field.onChange(file)}
 									kind="spreadsheet"
-									label="Summary sheet (part info)"
+									label="Part Pricing Details"
 									description="Excel in the expected format. Supported formats: XLSX, XLS and CSV"
 									required
 									error={fieldState.error?.message}
@@ -262,7 +253,7 @@ const PartSummaryModal = ({
 							)}
 						/>
 						{rowCountText ? (
-							<p className="text-sm text-fg-muted mt-2">{rowCountText}</p>
+							<p className="text-sm text-slate-600">{rowCountText}</p>
 						) : null}
 						{downloadSaved ? <div>{downloadSaved}</div> : null}
 					</div>

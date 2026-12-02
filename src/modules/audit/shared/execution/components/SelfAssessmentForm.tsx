@@ -80,7 +80,7 @@ export default function SelfAssessmentForm({
 				</p>
 			</div>
 
-			{maxEvidence > 0 ? (
+			{maxEvidence > 0 || item.referencePhotoUrl ? (
 				<div data-no-swipe>
 					<EvidenceCaptureField
 						value={draft.values.evidence}
@@ -93,6 +93,7 @@ export default function SelfAssessmentForm({
 						onCapture={uploader.addCapturedPhoto}
 						onRetry={uploader.retryUpload}
 						onRemove={uploader.removePhoto}
+						referencePhotoUrl={item.referencePhotoUrl}
 					/>
 				</div>
 			) : null}

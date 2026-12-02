@@ -125,7 +125,7 @@ export const actions: HomeAction[] = [
 		decorIcon: InspectIcon,
 		title: "Dealer Audit",
 		description: "Audit for dealers.",
-		path: "/audit/dealer/checklist/listing",
+		path: "/audit/dealer/dashboard",
 		access: { kind: "app", appKey: "DEALER_AUDIT" },
 		isActive: false,
 	},

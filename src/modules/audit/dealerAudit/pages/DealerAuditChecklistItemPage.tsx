@@ -234,7 +234,11 @@ function SelfWorkspace({
 						appearance="standard"
 						variant="brand"
 						loading={draft.isSaving}
-						disabled={draft.isSaving || draft.isUploading}
+						disabled={
+							draft.isSaving ||
+							draft.isUploading ||
+							(item.isScored && draft.values.score === null)
+						}
 						onClick={() => void handleSaveAndContinue()}
 					/>
 				) : null
@@ -340,7 +344,11 @@ function ReviewWorkspace({
 				/>
 			) : null}
 
-			<Card variant="outlined" title={text.dealerAnswer} padding="default">
+			<Card
+				variant="outlined"
+				title={`${text.dealerAnswer} (locked)`}
+				padding="default"
+			>
 				<SelfAssessmentAnswerPanel item={item} />
 			</Card>
 

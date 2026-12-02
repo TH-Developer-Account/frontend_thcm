@@ -415,7 +415,7 @@ export interface DeficiencyEntry {
 	gap: number;
 }
 
-/** Scored items below full marks (or marked deficient), largest gap first. */
+/** Scored items below full marks, largest gap first. */
 export const getDeficiencies = (
 	items: readonly AuditChecklistItem[],
 ): DeficiencyEntry[] =>
@@ -424,8 +424,7 @@ export const getDeficiencies = (
 		.flatMap((item): DeficiencyEntry[] => {
 			const finalScore = resolveFinalItemScore(item).score;
 			const gap = item.maxScore - finalScore;
-			const flagged = item.review?.decision === "DEFICIENT";
-			return gap > 0 || flagged ? [{ item, finalScore, gap }] : [];
+			return gap > 0 ? [{ item, finalScore, gap }] : [];
 		})
 		.sort((a, b) => b.gap - a.gap || a.item.sequence - b.item.sequence);
 

@@ -77,7 +77,7 @@ export const collectCppIssues = (values: CppFormValues): CppIssue[] => {
 		add(["suppliers", "recommended", "code"], "Vendor code is required");
 
 	if (!values.attachments?.partSummary)
-		add(["attachments", "partSummary"], "Upload the summary sheet (part info)");
+		add(["attachments", "partSummary"], "Upload the parts pricing sheet");
 
 	const condition = getCondition(values.condition);
 	if (condition) {

@@ -47,6 +47,15 @@ export default function ScoreLevelSelector({
 	const errorId = `${baseId}-error`;
 	const selected = options.find((option) => option.score === value);
 	const isBlocked = (score: number) => blockedScores.includes(score);
+	// Colour follows the position on this parameter's own scale.
+	const lowest = Math.min(...options.map((option) => option.score));
+	const highest = Math.max(...options.map((option) => option.score));
+	const toneOf = (score: number): "low" | "mid" | "high" => {
+		const ratio =
+			highest === lowest ? 1 : (score - lowest) / (highest - lowest);
+		if (ratio < 0.4) return "low";
+		return ratio < 0.75 ? "mid" : "high";
+	};
 
 	const select = (score: number) => {
 		if (disabled) return;
@@ -111,6 +120,7 @@ export default function ScoreLevelSelector({
 								blocked ? "cursor-not-allowed opacity-50" : ""
 							}`}
 							data-selected={isSelected}
+							data-tone={toneOf(option.score)}
 							data-blocked={blocked || undefined}
 						>
 							<span className="score-selector-value inline-flex items-center gap-1 text-sm font-semibold tabular-nums">

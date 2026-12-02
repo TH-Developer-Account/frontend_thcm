@@ -34,8 +34,23 @@ interface AuditSummaryCardProps {
 	showReviewer?: boolean;
 }
 
-const progressPercent = (done: number, total: number): number =>
-	total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
+/** While a review is open the reviewer's own progress is the useful one. */
+export const getAuditProgress = (
+	audit: DealerAuditListItem,
+): { percent: number; label: string } => {
+	const reviewing =
+		audit.status === "UNDER_REVIEW" && audit.reviewedItems != null;
+	const done = reviewing ? (audit.reviewedItems ?? 0) : audit.completedItems;
+	const total = audit.totalItems;
+	const label = formatCycleMessage(dealerCycleContent.myAudits.progress, {
+		done,
+		total,
+	});
+	return {
+		percent: total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0,
+		label: reviewing ? `${label} (reviewed)` : label,
+	};
+};
 
 export default function AuditSummaryCard({
 	audit,
@@ -45,8 +60,7 @@ export default function AuditSummaryCard({
 	showScore = true,
 	showReviewer = false,
 }: AuditSummaryCardProps) {
-	const text = dealerCycleContent.myAudits;
-	const percent = progressPercent(audit.completedItems, audit.totalItems);
+	const { percent, label: progressLabel } = getAuditProgress(audit);
 	const score = audit.finalScore ?? audit.selfScore;
 	const scorePercent =
 		score !== null && audit.maxScore > 0
@@ -81,12 +95,7 @@ export default function AuditSummaryCard({
 
 			<div>
 				<div className="mb-1 flex items-center justify-between text-xs text-fg-secondary">
-					<span>
-						{formatCycleMessage(text.progress, {
-							done: audit.completedItems,
-							total: audit.totalItems,
-						})}
-					</span>
+					<span>{progressLabel}</span>
 					<span className="font-medium tabular-nums text-fg">{percent}%</span>
 				</div>
 				<div
@@ -95,10 +104,7 @@ export default function AuditSummaryCard({
 					aria-valuemin={0}
 					aria-valuemax={100}
 					aria-valuenow={percent}
-					aria-label={formatCycleMessage(text.progress, {
-						done: audit.completedItems,
-						total: audit.totalItems,
-					})}
+					aria-label={progressLabel}
 				>
 					<div className="h-full bg-accent" style={{ width: `${percent}%` }} />
 				</div>

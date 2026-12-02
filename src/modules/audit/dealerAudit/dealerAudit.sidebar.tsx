@@ -19,9 +19,22 @@ import type { DealerAuditPermissions } from "./dealer-audit.permissions";
 import { DEALER_AUDIT_ROUTES } from "./dealer-audit.routes";
 import { useDealerAuditSession } from "./hooks/useDealerAuditAccess";
 
+type MenuRole = "admin" | "reviewer" | "approver" | "other";
+
+const getMenuRole = (permissions: DealerAuditPermissions): MenuRole => {
+	if (permissions.canCreateAudit || permissions.canManageTemplates) {
+		return "admin";
+	}
+	if (permissions.canSubmitReview) return "reviewer";
+	if (permissions.canApprove) return "approver";
+	return "other";
+};
+
 type DealerAuditSidebarItem = Omit<SidebarItem, "children"> & {
 	/** Page permission needed to show the item. */
 	show?: keyof DealerAuditPermissions;
+	/** Pages a role may open but does not need in its menu. */
+	hideFor?: readonly MenuRole[];
 	children?: DealerAuditSidebarItem[];
 };
 
@@ -30,12 +43,6 @@ type DealerAuditSidebarItem = Omit<SidebarItem, "children"> & {
  * DealerAuditGuard and, authoritatively, by the backend.
  */
 const dealerAuditSidebar: DealerAuditSidebarItem[] = [
-	{
-		id: "home",
-		label: "Home",
-		icon: <Home size={20} />,
-		link: DEALER_AUDIT_ROUTES.home,
-	},
 	{
 		id: "dashboard",
 		label: "Dashboard",
@@ -49,13 +56,15 @@ const dealerAuditSidebar: DealerAuditSidebarItem[] = [
 		icon: <ClipboardCheck size={20} />,
 		link: DEALER_AUDIT_ROUTES.myAudits,
 		show: "canViewMyAudits",
+		hideFor: ["admin"],
 	},
 	{
 		id: "review-queue",
-		label: "Review Queue",
+		label: "My Audits",
 		icon: <UserCheck size={20} />,
 		link: DEALER_AUDIT_ROUTES.reviewQueue,
 		show: "canViewReviewQueue",
+		hideFor: ["admin"],
 	},
 	{
 		id: "approvals",
@@ -63,6 +72,7 @@ const dealerAuditSidebar: DealerAuditSidebarItem[] = [
 		icon: <Gavel size={20} />,
 		link: DEALER_AUDIT_ROUTES.approvals,
 		show: "canViewApprovals",
+		hideFor: ["admin"],
 	},
 	{
 		id: "tracker",
@@ -70,6 +80,7 @@ const dealerAuditSidebar: DealerAuditSidebarItem[] = [
 		icon: <Activity size={20} />,
 		link: DEALER_AUDIT_ROUTES.tracker,
 		show: "canViewTracker",
+		hideFor: ["reviewer", "approver"],
 	},
 	{
 		id: "audits",
@@ -77,47 +88,42 @@ const dealerAuditSidebar: DealerAuditSidebarItem[] = [
 		icon: <ClipboardCheck size={20} />,
 		link: DEALER_AUDIT_ROUTES.audits.root,
 		show: "canViewAllAudits",
+		hideFor: ["reviewer", "approver"],
 		children: [
 			{
 				id: "audits-list",
-				label: "Audit Listing",
+				label: "Listing",
 				link: DEALER_AUDIT_ROUTES.audits.list,
 				icon: <ListChecks size={18} />,
 				show: "canViewAllAudits",
 			},
 			{
 				id: "cycles-create",
-				label: "New Audit Cycle",
+				label: "Create",
 				link: DEALER_AUDIT_ROUTES.cycles.create,
 				icon: <Rocket size={18} />,
-				show: "canCreateAudit",
-			},
-			{
-				id: "audits-create",
-				label: "Create Single Audit",
-				link: DEALER_AUDIT_ROUTES.audits.create,
-				icon: <FilePlus size={18} />,
 				show: "canCreateAudit",
 			},
 		],
 	},
 	{
 		id: "checklist",
-		label: "Checklist",
+		label: "Templates",
 		icon: <ClipboardList size={20} />,
 		link: DEALER_AUDIT_ROUTES.template.root,
 		show: "canViewChecklists",
+		hideFor: ["reviewer", "approver"],
 		children: [
 			{
 				id: "checklist-list",
-				label: "Checklist Listing",
+				label: "Listing",
 				link: DEALER_AUDIT_ROUTES.template.list,
 				icon: <Table size={18} />,
 				show: "canViewChecklists",
 			},
 			{
 				id: "checklist-create",
-				label: "Create Checklist",
+				label: "Create",
 				link: DEALER_AUDIT_ROUTES.template.create,
 				icon: <FilePlus size={18} />,
 				show: "canManageTemplates",
@@ -136,12 +142,19 @@ const dealerAuditSidebar: DealerAuditSidebarItem[] = [
 const filterSidebar = (
 	items: DealerAuditSidebarItem[],
 	permissions: DealerAuditPermissions,
+	role: MenuRole,
 ): DealerAuditSidebarItem[] =>
 	items
-		.filter((item) => !item.show || permissions[item.show])
+		.filter(
+			(item) =>
+				(!item.show || permissions[item.show]) && !item.hideFor?.includes(role),
+		)
 		.map((item) =>
 			item.children
-				? { ...item, children: filterSidebar(item.children, permissions) }
+				? {
+						...item,
+						children: filterSidebar(item.children, permissions, role),
+					}
 				: item,
 		);
 
@@ -149,7 +162,8 @@ const filterSidebar = (
 export function useDealerAuditSidebar(): SidebarItem[] {
 	const { permissions } = useDealerAuditSession();
 	return useMemo(
-		() => filterSidebar(dealerAuditSidebar, permissions),
+		() =>
+			filterSidebar(dealerAuditSidebar, permissions, getMenuRole(permissions)),
 		[permissions],
 	);
 }

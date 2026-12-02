@@ -44,3 +44,12 @@ export const dealerAuditKeys = {
 	dealerOptions: () => [...dealerAuditKeys.masters(), "dealers"] as const,
 	reviewerOptions: () => [...dealerAuditKeys.masters(), "reviewers"] as const,
 };
+
+/**
+ * Admin dashboard's whole audit list. Lives under audits(), so invalidating
+ * audits() refreshes it too.
+ */
+export const adminDashboardAuditsKey = [
+	...dealerAuditKeys.audits(),
+	"admin-dashboard",
+] as const;

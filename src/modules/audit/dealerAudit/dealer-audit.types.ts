@@ -206,6 +206,7 @@ export interface DealerAuditChecklistItemResponse {
 	evidence_required: boolean;
 	min_evidence_count: number | null;
 	max_evidence_count: number | null;
+	reference_photo_url?: string | null;
 	self: DealerAuditItemSelfResponse | null;
 	/** Absent for DEALER users — the backend must not send it. */
 	review: DealerAuditItemReviewResponse | null;
@@ -253,6 +254,11 @@ export interface DealerAuditListItemResponse {
 	final_score_source: FinalScoreSource;
 	open_clarification_count: number;
 	updated_at: string;
+	/** Items the reviewer has scored. Not sent to dealers. */
+	reviewed_items?: number | null;
+	/** Running reviewer total. Not sent to dealers. */
+	reviewer_score?: number | null;
+	submitted_at?: string | null;
 }
 
 export interface DealerAuditResponse extends DealerAuditListItemResponse {
@@ -284,6 +290,9 @@ export interface DealerAuditReportSectionResponse {
 	name: string;
 	score: number;
 	max_score: number;
+	dealer_score?: number | null;
+	/** Not sent to dealers. */
+	reviewer_score?: number | null;
 }
 
 export interface DealerAuditReportResponse {
@@ -384,6 +393,9 @@ export interface DealerAuditListItem {
 	finalScoreSource: FinalScoreSource;
 	openClarificationCount: number;
 	updatedAt: string;
+	reviewedItems?: number | null;
+	reviewerScore?: number | null;
+	submittedAt?: string | null;
 }
 
 export interface DealerAudit extends DealerAuditListItem {
@@ -414,6 +426,8 @@ export interface DealerAuditReportSection {
 	name: string;
 	score: number;
 	maxScore: number;
+	dealerScore?: number | null;
+	reviewerScore?: number | null;
 }
 
 export interface DealerAuditReport {
