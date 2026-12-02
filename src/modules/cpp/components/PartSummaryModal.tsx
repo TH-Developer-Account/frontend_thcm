@@ -158,39 +158,40 @@ const PartSummaryModal = ({
 			onClose={onClose}
 			ariaLabel="Summary sheet format and upload"
 		>
-			<div className="flex flex-col gap-4">
+			<div className="flex flex-col gap-4 ">
 				<Alert
 					type="banner"
 					variant="info"
 					title="Fill the summary sheet in the expected format."
 					description="The file is formatted: do not add or remove columns. Keep the header and sub-header rows, and fill only the data rows below them."
 				/>
-				<div>
-					<div>
-						<Button
-							type="button"
-							text={downloading ? "Downloading..." : "Download blank template"}
-							size="sm"
-							onClick={downloadTemplate}
-							appearance="standard"
-							variant="brand"
-							Icon={Download}
-						/>
-					</div>
-				</div>
+				<Button
+					type="button"
+					text={downloading ? "Downloading..." : "Download blank template"}
+					size="sm"
+					onClick={downloadTemplate}
+					appearance="standard"
+					variant="brand"
+					Icon={Download}
+				/>
 
-				{readOnly ? null : (
+				{/* {readOnly ? null : (
 					<Alert
 						type="banner"
 						variant="warning"
 						title="This field is mandatory."
 						description="Upload the summary sheet before you submit the request."
 					/>
-				)}
+				)} */}
 
-				{error && !readOnly ? (
-					<Alert variant="error" title="Summary sheet" description={error} />
-				) : null}
+				{/* {error && !readOnly ? (
+					<Alert
+						variant="error"
+						title="Summary sheet"
+						description={error}
+						type="banner"
+					/>
+				) : null} */}
 
 				<div className="overflow-x-auto rounded-md border border-line scrollbar-sleek">
 					<table className="w-full min-w-[1100px] text-xs">
@@ -261,7 +262,7 @@ const PartSummaryModal = ({
 							)}
 						/>
 						{rowCountText ? (
-							<p className="text-sm text-fg-muted">{rowCountText}</p>
+							<p className="text-sm text-fg-muted mt-2">{rowCountText}</p>
 						) : null}
 						{downloadSaved ? <div>{downloadSaved}</div> : null}
 					</div>

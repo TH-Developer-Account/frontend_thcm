@@ -48,6 +48,13 @@ export const CPP_MODELS = [
 	"ZW220",
 	"EX200",
 ];
+
+/** Only offered for Indirect material. */
+export const CPP_MODEL_NA = "N/A";
+/** Model options for the material type: Indirect adds N/A. */
+export const getModelOptions = (materialType: string): string[] =>
+	materialType === "Indirect" ? [...CPP_MODELS, CPP_MODEL_NA] : CPP_MODELS;
+
 export const CPP_PLANTS: CppPlant[] = ["DWD", "KGP", "SPARE"];
 export const CPP_PLANT_CODES: Record<CppPlant, string> = {
 	DWD: "1006",
