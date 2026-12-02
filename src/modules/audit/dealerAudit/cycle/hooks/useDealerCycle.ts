@@ -15,7 +15,10 @@ import { useDebounce } from "../../../../../hooks/useDebounce";
 import type { DealerPageQuery } from "../dealer-cycle.api";
 import { computeDealerEligibility } from "../dealer-cycle.logic";
 import { useToast } from "../../../../../context/Auth/AuthContext";
-import { dealerAuditKeys } from "../../dealer-audit.queries";
+import {
+	adminDashboardAuditsKey,
+	dealerAuditKeys,
+} from "../../dealer-audit.queries";
 import type {
 	DealerAuditDealerOption,
 	DealerAuditPeriod,
@@ -177,12 +180,16 @@ export function useLaunchAuditCycle() {
 }
 
 export function useSendReminders() {
+	const queryClient = useQueryClient();
 	const { showToast } = useToast();
 
 	return useMutation({
 		mutationFn: (variables: SendReminderVariables) =>
 			dealerCycleApi.sendReminders(variables),
 		onSuccess: (result) => {
+			// Reminders don't change status, but the admin calendar and lists
+			// should show the latest audit data after a reminder goes out.
+			void queryClient.invalidateQueries({ queryKey: adminDashboardAuditsKey });
 			showToast({
 				type: "success",
 				title: content.tracker.actions.remind,

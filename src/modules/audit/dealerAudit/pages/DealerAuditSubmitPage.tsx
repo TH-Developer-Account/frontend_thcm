@@ -15,7 +15,10 @@ import PageNavigation from "../../../../components/ui/PageNavigation/PageNavigat
 import { PageHeader } from "../../../../components/ui/PageHeader";
 import PageSectionLayout from "../../../../layout/PageSectionLayout";
 import { getAuditActionErrorMessage } from "../../shared/audit-error.utils";
-import { flattenChecklistItems } from "../../shared/execution/audit-execution.utils";
+import {
+	flattenChecklistItems,
+	getSectionProgress,
+} from "../../shared/execution/audit-execution.utils";
 import AuditSubmissionSummary from "../../shared/execution/components/AuditSubmissionSummary";
 import { ConfirmActionDialog } from "../components/AuditWorkflowDialogs";
 import {
@@ -29,6 +32,7 @@ import {
 } from "../cycle/dealer-cycle.content";
 import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes";
 import { validateAuditForSubmission } from "../dealer-audit.schemas";
+import type { DealerAuditSection } from "../dealer-audit.types";
 import { useAuditPermissions } from "../hooks/useDealerAuditAccess";
 import { useSubmitAudit } from "../hooks/useDealerAuditMutations";
 import {
@@ -37,6 +41,49 @@ import {
 } from "../hooks/useDealerAudits";
 
 const text = content.submit;
+
+/** What is about to be submitted, section by section. */
+function SectionSummary({ sections }: { sections: readonly DealerAuditSection[] }) {
+	return (
+		<Card variant="outlined" title="Summary" padding="compact">
+			<ul className="divide-y divide-line">
+				{sections.map((section) => {
+					const progress = getSectionProgress(section);
+					const photos = section.items.reduce(
+						(sum, item) => sum + item.self.evidence.length,
+						0,
+					);
+					const scores = section.items.flatMap((item) =>
+						item.isScored && item.self.score !== null ? [item.self.score] : [],
+					);
+					const average = scores.length
+						? (
+								scores.reduce((sum, score) => sum + score, 0) / scores.length
+							).toFixed(1)
+						: "—";
+					return (
+						<li
+							key={section.id}
+							className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+						>
+							<div className="min-w-0">
+								<p className="break-words text-sm font-medium text-fg">
+									{section.name}
+								</p>
+								<p className="text-xs tabular-nums text-fg-secondary">
+									{progress.completed}/{progress.total} items · {photos} photos
+								</p>
+							</div>
+							<p className="shrink-0 text-sm tabular-nums text-fg-secondary">
+								Avg score <span className="font-semibold text-fg">{average}</span>
+							</p>
+						</li>
+					);
+				})}
+			</ul>
+		</Card>
+	);
+}
 
 export default function DealerAuditSubmitPage() {
 	const { auditId } = useParams();
@@ -66,7 +113,9 @@ export default function DealerAuditSubmitPage() {
 			direction="back"
 			ariaLabel="Back"
 			to={
-				auditId ? DEALER_AUDIT_ROUTES.myAudits : DEALER_AUDIT_ROUTES.audits.list
+				auditId
+					? DEALER_AUDIT_ROUTES.execution.checklist(auditId)
+					: DEALER_AUDIT_ROUTES.myAudits
 			}
 		/>
 	);
@@ -147,36 +196,41 @@ export default function DealerAuditSubmitPage() {
 				</Card>
 
 				{validation.valid ? (
-					<Alert variant="success" title={text.allDone} />
+					<Alert type="banner" variant="success" title={text.allDone} />
 				) : (
-					<>
-						<Alert
-							variant="warning"
-							title={format(text.notDone, {
-								count: validation.incompleteCount,
-							})}
-						/>
-						<AuditSubmissionSummary
-							result={validation}
-							heading={text.title}
-							onJumpToItem={jumpToItem}
-						/>
-					</>
+					<AuditSubmissionSummary
+						result={validation}
+						heading="Still to complete"
+						onJumpToItem={jumpToItem}
+					/>
 				)}
 
-				<Card variant="outlined" padding="default">
+				<SectionSummary sections={checklistQuery.data?.sections ?? []} />
+
+				<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+					<Button
+						type="button"
+						text="Back to checklist"
+						fullWidth
+						appearance="standard"
+						variant="outline"
+						size="xl"
+						onClick={() =>
+							void navigate(DEALER_AUDIT_ROUTES.execution.checklist(audit.id))
+						}
+					/>
 					<Button
 						type="button"
 						text={text.submit}
+						fullWidth
 						Icon={Send}
 						appearance="standard"
 						variant="brand"
 						size="xl"
-						fullWidth
 						disabled={!validation.valid}
 						onClick={() => setIsConfirmOpen(true)}
 					/>
-				</Card>
+				</div>
 			</div>
 
 			<ConfirmActionDialog

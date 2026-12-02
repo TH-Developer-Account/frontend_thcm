@@ -19,14 +19,13 @@ import {
 	XCircle,
 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 import Button from "../../../../components/common/Button";
 import { dealerAuditContent as content } from "../dealer-audit.content";
 import type { DealerAuditPermissions } from "../dealer-audit.permissions";
-import {
-	validateAuditForSubmission,
-	validateReviewForSubmission,
-} from "../dealer-audit.schemas";
+import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes";
+import { validateAuditForSubmission } from "../dealer-audit.schemas";
 import type {
 	DealerAudit,
 	DealerAuditChecklistItem,
@@ -42,7 +41,6 @@ import {
 	useRejectAudit,
 	useStartReview,
 	useSubmitAudit,
-	useSubmitReview,
 } from "../hooks/useDealerAuditMutations";
 import AuditSubmissionSummary from "../../shared/execution/components/AuditSubmissionSummary";
 import {
@@ -59,7 +57,6 @@ const text = content.ui.actions;
 type OpenDialog =
 	| "SUBMIT_SELF"
 	| "START_REVIEW"
-	| "SUBMIT_REVIEW"
 	| "CLARIFICATION"
 	| "APPROVE"
 	| "REJECT"
@@ -145,13 +142,13 @@ export default function AuditWorkflowActions({
 	onJumpToItem,
 	onReAuditCreated,
 }: AuditWorkflowActionsProps) {
+	const navigate = useNavigate();
 	const [openDialog, setOpenDialog] = useState<OpenDialog>(null);
 	const [validation, setValidation] = useState<ValidationState | null>(null);
 	const close = (): void => setOpenDialog(null);
 
 	const { mutateAsync: submitAudit } = useSubmitAudit();
 	const { mutateAsync: startReview } = useStartReview();
-	const { mutateAsync: submitReview } = useSubmitReview();
 	const { mutateAsync: raiseClarification } = useRaiseClarification();
 	const { mutateAsync: approveAudit } = useApproveAudit();
 	const { mutateAsync: rejectAudit } = useRejectAudit();
@@ -176,16 +173,6 @@ export default function AuditWorkflowActions({
 		}
 		setValidation(null);
 		setOpenDialog("SUBMIT_SELF");
-	};
-
-	const handleSubmitReview = (): void => {
-		const result = validateReviewForSubmission(checklistItems);
-		if (!result.valid) {
-			setValidation({ heading: text.submitReviewBlocked, result });
-			return;
-		}
-		setValidation(null);
-		setOpenDialog("SUBMIT_REVIEW");
 	};
 
 	return (
@@ -242,16 +229,19 @@ export default function AuditWorkflowActions({
 				{permissions.canSubmitReview && !audit.reviewSubmitted ? (
 					<Button
 						type="button"
-						text={text.submitReview}
+						text="Review summary"
 						Icon={Send}
 						appearance="standard"
 						variant="brand"
-						disabled={!hasChecklist}
-						onClick={handleSubmitReview}
+						onClick={() =>
+							navigate(DEALER_AUDIT_ROUTES.audits.reviewSummary(audit.id))
+						}
 					/>
 				) : null}
 
-				{permissions.canRaiseClarification ? (
+				{/* Reviewers send clarifications from the review summary; this is the
+				    approver's send-back. */}
+				{permissions.canRaiseClarification && !permissions.canSubmitReview ? (
 					<Button
 						type="button"
 						text={text.requestClarification}
@@ -342,17 +332,6 @@ export default function AuditWorkflowActions({
 					await startReview(audit.id);
 				}}
 			/>
-			<ConfirmActionDialog
-				open={openDialog === "SUBMIT_REVIEW"}
-				title={text.confirm.submitReviewTitle}
-				description={text.confirm.submitReviewDescription}
-				confirmText={text.submitReview}
-				onClose={close}
-				onConfirm={async () => {
-					await submitReview({ auditId: audit.id, version: audit.version });
-				}}
-			/>
-
 			<RaiseClarificationDialog
 				open={openDialog === "CLARIFICATION"}
 				items={checklistItems}

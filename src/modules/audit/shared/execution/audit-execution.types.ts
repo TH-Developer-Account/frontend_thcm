@@ -115,6 +115,8 @@ export interface AuditChecklistItem {
 	evidenceRequired: boolean;
 	minEvidenceCount: number;
 	maxEvidenceCount: number;
+	/** Template photo showing what the evidence should look like. */
+	referencePhotoUrl?: string | null;
 	self: AuditItemSelf;
 	review: AuditItemReview | null;
 	clarification: AuditItemClarification | null;

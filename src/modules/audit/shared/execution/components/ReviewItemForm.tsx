@@ -8,7 +8,13 @@
 // tapping one opens a highlighted prompt to send the parameter for clarification
 // instead.
 
-import { AlertTriangle, CheckCircle2, Send } from "lucide-react";
+import {
+	AlertTriangle,
+	Check,
+	CheckCircle2,
+	MessageSquareWarning,
+	Send,
+} from "lucide-react";
 import { useId, useState } from "react";
 
 import TextareaInput from "../../../../../components/forms/TextareaInput";
@@ -39,8 +45,19 @@ type SelectableDecision = Exclude<
 const DECISIONS: readonly SelectableDecision[] = [
 	"ACCEPTED",
 	"CLARIFICATION_REQUIRED",
-	"DEFICIENT",
 ];
+
+/** Icon and selected colours per decision; text and icon carry the meaning too. */
+const DECISION_STYLES = {
+	ACCEPTED: {
+		Icon: Check,
+		selected: "border-positive-line bg-positive-bg text-positive-text",
+	},
+	CLARIFICATION_REQUIRED: {
+		Icon: MessageSquareWarning,
+		selected: "border-caution-line bg-caution-bg text-caution-text",
+	},
+} as const;
 
 interface ReviewItemFormProps {
 	item: AuditChecklistItem;
@@ -73,39 +90,6 @@ export default function ReviewItemForm({
 
 	return (
 		<div className="space-y-5">
-			<fieldset className="space-y-2" data-no-swipe>
-				<legend className="text-sm font-medium text-fg-label">
-					{text.decisionLabel}
-				</legend>
-				<div
-					role="radiogroup"
-					aria-label={text.decisionLabel}
-					aria-invalid={draft.errors.decision ? true : undefined}
-					aria-describedby={draft.errors.decision ? decisionErrorId : undefined}
-					className="flex flex-wrap gap-2"
-				>
-					{DECISIONS.map((decision) => (
-						<button
-							key={decision}
-							type="button"
-							role="radio"
-							aria-checked={draft.values.decision === decision}
-							disabled={!editable}
-							onClick={() => draft.setDecision(decision)}
-							className="score-selector-option min-h-11 px-3 py-2 text-sm"
-							data-selected={draft.values.decision === decision}
-						>
-							{text.decisions[decision]}
-						</button>
-					))}
-				</div>
-				{draft.errors.decision ? (
-					<p id={decisionErrorId} className="form-error-text" role="alert">
-						{draft.errors.decision}
-					</p>
-				) : null}
-			</fieldset>
-
 			{item.isScored ? (
 				<fieldset className="space-y-2">
 					<legend className="text-sm font-medium text-fg-label">
@@ -189,6 +173,52 @@ export default function ReviewItemForm({
 					/>
 				</div>
 			) : null}
+
+			<fieldset className="space-y-2" data-no-swipe>
+				<legend className="text-sm font-medium text-fg-label">
+					{text.decisionLabel}
+				</legend>
+				<div
+					role="radiogroup"
+					aria-label={text.decisionLabel}
+					aria-invalid={draft.errors.decision ? true : undefined}
+					aria-describedby={draft.errors.decision ? decisionErrorId : undefined}
+					className="grid gap-2 sm:grid-cols-2"
+				>
+					{DECISIONS.map((decision) => {
+						const selected = draft.values.decision === decision;
+						const { Icon, selected: selectedClass } = DECISION_STYLES[decision];
+						return (
+							<button
+								key={decision}
+								type="button"
+								role="radio"
+								aria-checked={selected}
+								disabled={!editable}
+								onClick={() => draft.setDecision(decision)}
+								className={`inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-lg border-2 px-3 py-2 text-sm font-semibold shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60 ${
+									selected
+										? selectedClass
+										: "border-line-strong bg-surface text-fg-label hover:border-accent hover:text-accent-text"
+								}`}
+							>
+								<Icon className="size-4 shrink-0" aria-hidden="true" />
+								{text.decisions[decision]}
+							</button>
+						);
+					})}
+				</div>
+				{isSentForClarification && blockedScores.length === 0 ? (
+					<p className="text-xs text-fg-secondary" role="status">
+						{text.clarificationHint}
+					</p>
+				) : null}
+				{draft.errors.decision ? (
+					<p id={decisionErrorId} className="form-error-text" role="alert">
+						{draft.errors.decision}
+					</p>
+				) : null}
+			</fieldset>
 
 			<div data-no-swipe>
 				<TextareaInput

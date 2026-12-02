@@ -730,3 +730,40 @@
 		font-size: 1.125rem;
 	}
 }
+
+/* Score chips are coloured red → green along each parameter's own scale.
+   The number is always shown, so colour is never the only signal. */
+.score-selector-option[data-tone] {
+	--tone: var(--color-error);
+	--tone-soft: var(--color-error-bg);
+	border-width: 2px;
+	border-color: color-mix(in srgb, var(--tone) 40%, transparent);
+}
+
+.score-selector-option[data-tone="mid"] {
+	--tone: var(--color-warning);
+	--tone-soft: var(--color-warning-bg);
+}
+
+.score-selector-option[data-tone="high"] {
+	--tone: var(--color-success);
+	--tone-soft: var(--color-success-bg);
+}
+
+.score-selector-option[data-tone] .score-selector-value {
+	color: var(--tone);
+}
+
+.score-selector-option[data-tone][data-selected="true"] {
+	border-color: var(--tone);
+	background: var(--tone-soft);
+	box-shadow: 0 0 0 3px var(--tone);
+}
+
+.score-selector-option[data-tone][data-selected="true"] .score-selector-value {
+	color: var(--color-text-primary);
+}
+
+.score-selector-option[data-tone][data-selected="true"]::after {
+	background: var(--tone);
+}

@@ -188,6 +188,7 @@ export const mapChecklistItemResponse = (
 		evidenceRequired,
 		minEvidenceCount,
 		maxEvidenceCount,
+		referencePhotoUrl: response.reference_photo_url ?? null,
 		self: mapItemSelf(response.self),
 		review: mapItemReview(response.review),
 		clarification: mapClarification(response.clarification),
@@ -241,6 +242,9 @@ export const mapAuditListItemResponse = (
 	finalScoreSource: response.final_score_source,
 	openClarificationCount: response.open_clarification_count,
 	updatedAt: response.updated_at,
+	reviewedItems: response.reviewed_items ?? null,
+	reviewerScore: response.reviewer_score ?? null,
+	submittedAt: response.submitted_at ?? null,
 });
 
 export const mapDealerAuditResponse = (
@@ -290,6 +294,8 @@ export const mapReportResponse = (
 		name: section.name,
 		score: section.score,
 		maxScore: section.max_score,
+		dealerScore: section.dealer_score ?? null,
+		reviewerScore: section.reviewer_score ?? null,
 	})),
 	generatedAt: response.generated_at,
 	downloadUrl: response.download_url ?? null,

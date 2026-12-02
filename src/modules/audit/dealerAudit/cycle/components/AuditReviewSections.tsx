@@ -4,12 +4,16 @@
 // and report pages, so every screen shows scores, score changes and
 // deficiencies the same way.
 
-import { ArrowDown, Camera } from "lucide-react";
+import { ArrowDown, Camera, Download } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import Button from "../../../../../components/common/Button";
 import Card from "../../../../../components/common/Card";
 import { Modal } from "../../../../../components/common/Modal";
-import { ZoomableImage } from "../../../shared/checklist/EvidenceCaptureField";
+import {
+	downloadPhoto,
+	ZoomableImage,
+} from "../../../shared/checklist/EvidenceCaptureField";
 import GeoLocationLink from "../../../shared/checklist/GeoLocationLink";
 import ScoreMatrix, {
 	type ScoreMatrixLabels,
@@ -63,6 +67,37 @@ export function ScoreOverview({
 				showTotal
 			/>
 		</Card>
+	);
+}
+
+// ── Score ring ────────────────────────────────────────────────────────
+
+export function ScoreRing({ score, max }: { score: number; max: number }) {
+	const percent = max > 0 ? Math.min(100, Math.max(0, (score / max) * 100)) : 0;
+	return (
+		<div
+			className="relative size-32 shrink-0"
+			role="img"
+			aria-label={`Score ${score} out of ${max}`}
+		>
+			<svg viewBox="0 0 36 36" className="size-full -rotate-90">
+				<circle cx="18" cy="18" r="15.9155" fill="none" strokeWidth="3.2" className="stroke-line" />
+				<circle
+					cx="18"
+					cy="18"
+					r="15.9155"
+					fill="none"
+					strokeWidth="3.2"
+					strokeLinecap="round"
+					strokeDasharray={`${percent} 100`}
+					className="stroke-accent"
+				/>
+			</svg>
+			<div className="absolute inset-0 flex flex-col items-center justify-center">
+				<span className="text-2xl font-bold tabular-nums text-fg">{score}</span>
+				<span className="text-xs tabular-nums text-fg-secondary">of {max}</span>
+			</div>
+		</div>
 	);
 }
 
@@ -160,6 +195,16 @@ export function EvidenceGallery({
 							capturedAt: photo.capturedAt,
 						}}
 						showTime
+					/>
+					<Button
+						type="button"
+						text="Download photo"
+						Icon={Download}
+						appearance="standard"
+						variant="outline"
+						size="sm"
+						fullWidth
+						onClick={() => void downloadPhoto(photo.url, photo.fileName)}
 					/>
 				</li>
 			))}

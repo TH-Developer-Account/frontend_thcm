@@ -2,7 +2,7 @@
 // of the "WS" approval PDF). Landscape, same block order and labels, filled from the saved request.
 // Nothing is generated or downloaded per view.
 //
-// Part rows come from the uploaded summary sheet (values.summaryParts, read by the
+// Part rows come from the uploaded parts pricing details (values.summaryParts, read by the
 // server). As on the paper form, at most 5 parts are listed; the rest are in the sheet.
 // Layout is compact: the attribute boxes (models, plants, price type, pricing
 // condition, For Plants / For Spares) run in one row, so the justification and
@@ -338,7 +338,7 @@ const CppPdfView = ({
 								<tr>
 									<td colSpan={9} className="cpp-pdf-note">
 										+ {moreParts} more part{moreParts === 1 ? "" : "s"} — see
-										the summary sheet ({summaryParts.length} in total)
+										the part pricing sheet ({summaryParts.length} in total)
 									</td>
 								</tr>
 							) : null}

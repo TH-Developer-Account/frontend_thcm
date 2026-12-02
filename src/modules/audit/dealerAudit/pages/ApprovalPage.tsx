@@ -13,6 +13,8 @@ import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import Button from "../../../../components/common/Button";
+import Card from "../../../../components/common/Card";
+import { AuditLogSection } from "../../../../components/ui/audit";
 import PageNavigation from "../../../../components/ui/PageNavigation/PageNavigation";
 import PageSectionLayout from "../../../../layout/PageSectionLayout";
 import ApprovalActionsBar from "../../../../components/ui/ApprovalActionsBar";
@@ -35,6 +37,7 @@ import {
 import { dealerCycleContent as content } from "../cycle/dealer-cycle.content";
 import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes";
 import { formatPeriodLabel } from "../dealer-audit.sla";
+import { DEALER_AUDIT_ACTION_MESSAGES } from "../dealer-audit.status";
 import { useAuditPermissions } from "../hooks/useDealerAuditAccess";
 import {
 	useApproveAudit,
@@ -173,6 +176,22 @@ export default function ApprovalPage() {
 				/>
 				<ScoreChangeList items={items} />
 				<DeficiencyList items={items} showReviewerNote showEvidence />
+
+				{permissions.canViewHistory ? (
+					<Card
+						variant="outlined"
+						title={content.reports.auditTrail}
+						padding="compact"
+					>
+						<AuditLogSection
+							subjectType="DEALER_AUDIT_INSTANCE"
+							subjectId={audit.id}
+							entityName="dealer audit"
+							actionMessages={DEALER_AUDIT_ACTION_MESSAGES}
+							refreshKey={audit.status}
+						/>
+					</Card>
+				) : null}
 
 				{permissions.canReject ? (
 					<div className="flex justify-end border-t border-(--color-border-default) pt-4">

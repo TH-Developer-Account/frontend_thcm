@@ -1,29 +1,21 @@
 // modules/audit/dealerAudit/pages/AuditTrackerPage.tsx
 //
-// Admin / audit-manager control room: KPI tiles for the chosen period, the
-// full audit list (server-side filters + paging) and per-row actions:
-// open, remind, change reviewer (reason required), view report.
+// Admin / audit-manager control room: the full audit list (server-side filters + paging)
+// and per-row actions: open, remind, change reviewer (reason required), view report.
 // "Download summary" exports the CURRENT filtered list as CSV.
 
 import type { ColumnDef } from "@tanstack/react-table";
 import {
-	AlertTriangle,
 	BellRing,
-	CheckCircle2,
-	ClipboardList,
 	Download,
 	Eye,
 	FileCheck2,
-	Hourglass,
-	MessageSquareWarning,
-	Pencil,
 	Plus,
 	Send,
 	UserCog,
-	type LucideIcon,
 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import { Alert } from "../../../../components/common/Alert";
 import ActionMenu from "../../../../components/common/ActionMenu";
@@ -34,7 +26,6 @@ import SelectInput from "../../../../components/forms/SelectInput";
 import { PageHeader } from "../../../../components/ui/PageHeader";
 import DataTable from "../../../../components/ui/tables/DataTable/DataTable";
 import PageSectionLayout from "../../../../layout/PageSectionLayout";
-import { formatPercent } from "../../shared/execution/audit-execution.format";
 import { getAuditActionErrorMessage } from "../../shared/audit-error.utils";
 import { dealerCycleApi } from "../cycle/dealer-cycle.api";
 import AuditSummaryCard from "../cycle/components/AuditSummaryCard";
@@ -80,14 +71,6 @@ const listText = dealerAuditContent.ui.list;
 const ALL_VALUE = "";
 const QUARTERS: readonly DealerAuditQuarter[] = [1, 2, 3, 4];
 
-interface Kpi {
-	id: string;
-	label: string;
-	value: string;
-	Icon: LucideIcon;
-	emphasis?: boolean;
-}
-
 interface FilterOption {
 	value: string;
 	label: string;
@@ -110,6 +93,7 @@ export default function AuditTrackerPage() {
 	const { permissions } = useDealerAuditSession();
 	const params = useDealerAuditListParams();
 	const audits = useDealerAuditList(params.listParams);
+	// Used only for the overdue count that enables "Remind overdue".
 	const summary = useTrackerSummary({
 		periodType: params.listParams.periodType,
 		year: params.listParams.year,
@@ -154,72 +138,6 @@ export default function AuditTrackerPage() {
 		],
 		[],
 	);
-
-	const kpis = useMemo<Kpi[]>(() => {
-		const s = summary.data;
-		const n = (value: number | undefined): string =>
-			s ? String(value ?? 0) : "—";
-		return [
-			{
-				id: "total",
-				label: text.kpi.total,
-				value: n(s?.total),
-				Icon: ClipboardList,
-			},
-			{
-				id: "notStarted",
-				label: text.kpi.notStarted,
-				value: n(s?.notStarted),
-				Icon: Hourglass,
-			},
-			{
-				id: "inProgress",
-				label: text.kpi.inProgress,
-				value: n(s?.inProgress),
-				Icon: Pencil,
-			},
-			{
-				id: "awaitingReview",
-				label: text.kpi.awaitingReview,
-				value: n(s?.awaitingReview),
-				Icon: Eye,
-			},
-			{
-				id: "clarification",
-				label: text.kpi.clarification,
-				value: n(s?.clarification),
-				Icon: MessageSquareWarning,
-			},
-			{
-				id: "awaitingApproval",
-				label: text.kpi.awaitingApproval,
-				value: n(s?.awaitingApproval),
-				Icon: FileCheck2,
-			},
-			{
-				id: "closed",
-				label: text.kpi.closed,
-				value: n(s?.closed),
-				Icon: CheckCircle2,
-			},
-			{
-				id: "overdue",
-				label: text.kpi.overdue,
-				value: n(s?.overdue),
-				Icon: AlertTriangle,
-				emphasis: (s?.overdue ?? 0) > 0,
-			},
-			{
-				id: "average",
-				label: text.kpi.averageScore,
-				value:
-					s?.averageScorePercent != null
-						? formatPercent(s.averageScorePercent)
-						: "—",
-				Icon: CheckCircle2,
-			},
-		];
-	}, [summary.data]);
 
 	const canManage = permissions.canAssignAudit;
 
@@ -297,9 +215,12 @@ export default function AuditTrackerPage() {
 				header: listText.columns.dealer,
 				cell: ({ row }) => (
 					<div className="min-w-0">
-						<p className="truncate font-medium text-fg">
+						<Link
+							to={DEALER_AUDIT_ROUTES.audits.detail(row.original.id)}
+							className="block truncate font-semibold text-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+						>
 							{row.original.dealerName}
-						</p>
+						</Link>
 						<p className="truncate text-xs text-fg-muted">
 							{[row.original.dealerCode, row.original.location]
 								.filter(Boolean)
@@ -374,49 +295,6 @@ export default function AuditTrackerPage() {
 			<PageHeader headerText={text.title} subtitleText={text.subtitle} />
 
 			<div className="audit-stack">
-				{summary.isError ? (
-					<Alert
-						variant="error"
-						title={content.common.loadError}
-						primaryAction={{
-							label: content.common.retry,
-							onClick: () => void summary.refetch(),
-						}}
-					/>
-				) : (
-					<ul
-						className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-9"
-						aria-label={text.title}
-					>
-						{kpis.map((kpi) => (
-							<li
-								key={kpi.id}
-								className={
-									kpi.emphasis
-										? "rounded-lg border border-danger-line bg-danger-bg p-3"
-										: "rounded-lg border border-line bg-surface p-3 shadow-sm"
-								}
-							>
-								<div
-									className={`flex items-center gap-1.5 text-xs font-medium ${
-										kpi.emphasis ? "text-danger-text" : "text-fg-secondary"
-									}`}
-								>
-									<kpi.Icon size={14} aria-hidden="true" />
-									<span className="break-words">{kpi.label}</span>
-								</div>
-								<p
-									className={`mt-1 text-2xl font-bold tabular-nums ${
-										kpi.emphasis ? "text-danger-text" : "text-fg"
-									}`}
-								>
-									{kpi.value}
-								</p>
-							</li>
-						))}
-					</ul>
-				)}
-
 				<Card
 					actions={
 						<div className="flex flex-wrap gap-2">
@@ -571,9 +449,6 @@ export default function AuditTrackerPage() {
 									params.setSort(field, first.desc ? "desc" : "asc");
 								}}
 								getRowId={(row) => row.id}
-								onRowClick={(row) =>
-									navigate(DEALER_AUDIT_ROUTES.audits.detail(row.id))
-								}
 								emptyTitle={listText.emptyTitle}
 								emptyDescription={listText.emptyDescription}
 								ariaLabel={listText.tableLabel}

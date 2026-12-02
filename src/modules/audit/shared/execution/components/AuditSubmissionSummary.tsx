@@ -45,13 +45,21 @@ export default function AuditSubmissionSummary({
 						<button
 							type="button"
 							onClick={() => onJumpToItem(issue.itemId)}
-							className="flex min-h-9 w-full flex-col items-start rounded-md px-2 py-1 text-left text-sm hover:bg-danger-line/40 focus-visible:outline-2 focus-visible:outline-focus"
+							className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-md px-2 py-1 text-left text-sm hover:bg-danger-line/40 focus-visible:outline-2 focus-visible:outline-focus"
 						>
-							<span className="font-medium text-fg">
-								{issue.sequence}. {issue.title}
+							<span className="min-w-0">
+								<span className="block break-words font-medium text-fg">
+									{issue.sequence}. {issue.title}
+								</span>
+								<span className="block text-xs text-danger-text">
+									{issue.messages.join(" ")}
+								</span>
 							</span>
-							<span className="text-xs text-danger-text">
-								{issue.messages.join(" ")}
+							<span
+								className="shrink-0 font-semibold text-accent-text"
+								aria-hidden="true"
+							>
+								Fix ›
 							</span>
 						</button>
 					</li>

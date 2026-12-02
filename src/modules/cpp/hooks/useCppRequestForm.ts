@@ -3,7 +3,7 @@
 // Save draft:  POST /cpp (first save) or PUT /cpp/:id
 //              -> upload new files / delete removed files
 //              -> re-fetch the detail, so the form shows what the server stored
-//                 (attachments, summary sheet parts, derived fields).
+//                 (attachments, parts pricing details parts, derived fields).
 // Next:        validates ONLY the current step (utils/cpp.steps.ts), shows the
 //              inline errors and focuses the first invalid field of the step.
 // Submit:      validates every step. On failure it opens the step that holds the
@@ -127,9 +127,7 @@ export const useCppRequestForm = () => {
 	/** True while editing a request the approver sent back for clarification. */
 	const [isResubmit, setIsResubmit] = useState(false);
 	/** Field to focus once its step is on screen. */
-	const [focusTarget, setFocusTarget] = useState<{ path: string } | null>(
-		null,
-	);
+	const [focusTarget, setFocusTarget] = useState<{ path: string } | null>(null);
 
 	/** What the server holds right now — needed for the file diff. */
 	const serverRef = useRef<CppDetail | null>(null);

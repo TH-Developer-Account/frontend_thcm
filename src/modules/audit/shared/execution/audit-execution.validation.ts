@@ -198,7 +198,6 @@ const REVIEW_DECISIONS = [
 	"PENDING",
 	"ACCEPTED",
 	"CLARIFICATION_REQUIRED",
-	"DEFICIENT",
 	// Accepted by the type, rejected below: N/A is not allowed — score 0.
 	"NOT_APPLICABLE",
 ] as const;
@@ -246,13 +245,13 @@ export function collectReviewItemIssues(
 			message: format(msg.remarksTooLong, { max: text.remarksMaxLength }),
 		});
 	}
-	// A deficiency must be explained.
+	// The dealer has to know what to clarify.
 	if (
 		complete &&
-		values.decision === "DEFICIENT" &&
+		values.decision === "CLARIFICATION_REQUIRED" &&
 		values.remarks.trim().length < text.reasonMinLength
 	) {
-		issues.push({ field: "remarks", message: msg.reviewerRemarksRequired });
+		issues.push({ field: "remarks", message: msg.clarificationRemarksRequired });
 	}
 
 	// Changing the self-assessed score must be justified.

@@ -52,7 +52,7 @@ export default function SelfAssessmentAnswerPanel({ item }: SelfAssessmentAnswer
 				</div>
 			</dl>
 
-			{photos.length > 0 ? (
+			{photos.length > 0 || item.referencePhotoUrl ? (
 				<div data-no-swipe>
 					<EvidenceCaptureField
 						value={photos}
@@ -62,6 +62,7 @@ export default function SelfAssessmentAnswerPanel({ item }: SelfAssessmentAnswer
 						onCapture={noop}
 						onRetry={noop}
 						onRemove={noop}
+						referencePhotoUrl={item.referencePhotoUrl}
 					/>
 				</div>
 			) : (

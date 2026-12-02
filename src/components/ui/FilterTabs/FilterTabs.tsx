@@ -21,6 +21,11 @@ export function FilterTabs<TValue extends string>({
 }: FilterTabsProps<TValue>) {
 	const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
+	// A value outside the tabs (an external filter) must not make the row
+	// unreachable by keyboard: the first enabled tab takes the tab stop.
+	const hasActive = items.some((item) => item.value === value);
+	const fallbackIndex = items.findIndex((item) => !item.disabled);
+
 	const selectItem = (index: number) => {
 		const item = items[index];
 
@@ -132,7 +137,9 @@ export function FilterTabs<TValue extends string>({
 						aria-label={!showLabels ? accessibleLabel : undefined}
 						title={accessibleLabel}
 						disabled={item.disabled}
-						tabIndex={isActive ? 0 : -1}
+						tabIndex={
+							isActive || (!hasActive && index === fallbackIndex) ? 0 : -1
+						}
 						className={joinClassNames(
 							"filter-tab",
 							Icon && "has-icon",

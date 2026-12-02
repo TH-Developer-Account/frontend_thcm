@@ -162,9 +162,6 @@ export default function DealerChecklistLibraryPage() {
 				totalItems={templates.totalItems}
 				onPageChange={libraryParams.setPageIndex}
 				onPageSizeChange={libraryParams.setPageSize}
-				onRowClick={(row) =>
-					navigate(DEALER_AUDIT_ROUTES.template.view(row.id))
-				}
 			/>
 
 			{/* Delete — drafts only (the server also refuses templates used by audits). */}

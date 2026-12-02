@@ -9750,6 +9750,41 @@
 		line-height: var(--line-height-normal);
 	}
 
+	.metric-card-success .metric-card-progress.is-ok .metric-card-progress-fill {
+		background-color: var(--color-success-solid);
+	}
+
+	.metric-card.is-interactive:hover {
+		background-color: var(--color-bg-muted);
+	}
+
+	.metric-card.is-interactive.is-selected {
+		background-color: var(--color-brand-subtle);
+		box-shadow: 0 0 0 var(--border-width-stronger) var(--color-brand);
+	}
+
+	.metric-card.is-interactive.metric-card-danger .metric-card-value {
+		color: var(--feedback-error-fg);
+	}
+
+	.metric-card.is-interactive.metric-card-warning .metric-card-value {
+		color: var(--feedback-warning-fg);
+	}
+
+	.metric-card-action {
+		position: absolute;
+		inset: 0;
+		border: 0;
+		border-radius: inherit;
+		background: transparent;
+		cursor: pointer;
+	}
+
+	.metric-card-action:focus-visible {
+		outline: none;
+		box-shadow: var(--shadow-focus-strong);
+	}
+
 	@media (prefers-reduced-motion: reduce) {
 		.metric-card-progress-fill {
 			transition: none;

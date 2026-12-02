@@ -138,6 +138,7 @@ const ROLE_PERMISSIONS: Record<DealerAuditRole, DealerAuditPermissions> = {
 		canRaiseClarification: true,
 		canSubmitReview: true,
 		canViewReviewQueue: true,
+		canViewApprovals: true,
 	},
 
 	REVIEWER_MANAGER: {
@@ -147,6 +148,7 @@ const ROLE_PERMISSIONS: Record<DealerAuditRole, DealerAuditPermissions> = {
 		canSubmitReview: true,
 		canReassignReviewer: true,
 		canViewReviewQueue: true,
+		canViewApprovals: true,
 	},
 
 	APPROVER: {

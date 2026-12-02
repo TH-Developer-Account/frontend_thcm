@@ -64,6 +64,11 @@ export default function GeoLocationLink({
 		[],
 	);
 
+	// 0,0 is what the server sends when no location was stored.
+	if (location.latitude === 0 && location.longitude === 0) {
+		return <p className="text-xs text-fg-muted">{text.locationMissing}</p>;
+	}
+
 	const handleCopy = async () => {
 		const ok = await copyToClipboard(coordinates);
 		if (!ok) return;
@@ -99,7 +104,13 @@ export default function GeoLocationLink({
 			</button>
 			{showTime ? (
 				<span className="text-fg-muted">
-					{new Date(location.capturedAt).toLocaleString()}
+					{new Date(location.capturedAt).toLocaleString("en-GB", {
+						day: "2-digit",
+						month: "2-digit",
+						year: "numeric",
+						hour: "2-digit",
+						minute: "2-digit",
+					})}
 				</span>
 			) : null}
 		</div>
