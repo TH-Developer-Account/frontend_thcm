@@ -1,17 +1,16 @@
 // modules/audit/dealerAudit/components/AuditStatusBadge.tsx
 //
-// Maps a Dealer Audit status onto the shared status chip. The label, tone
-// and badge variant for each status live in dealer-audit.status.ts.
+// Dealer Audit status on the shared Badge. The label and badge variant for
+// each status live in dealer-audit.status.ts; the Badge owns the look.
 
-import AuditStatusChip from "../../shared/execution/components/AuditStatusChip";
+import { Badge } from "../../../../components/common/Badge";
+import DueDateLabel from "../../shared/execution/components/DueDateLabel";
+import { computeSlaState, getCalendarDaysUntil } from "../dealer-audit.sla";
 import {
 	getAuditStatusBadgeVariant,
 	getAuditStatusLabel,
-	getAuditStatusTone,
 } from "../dealer-audit.status";
 import type { DealerAuditStatus } from "../dealer-audit.types";
-import DueDateLabel from "../../shared/execution/components/DueDateLabel";
-import { computeSlaState, getCalendarDaysUntil } from "../dealer-audit.sla";
 
 interface AuditStatusBadgeProps {
 	status: DealerAuditStatus;
@@ -19,11 +18,10 @@ interface AuditStatusBadgeProps {
 
 export default function AuditStatusBadge({ status }: AuditStatusBadgeProps) {
 	return (
-		<AuditStatusChip
-			label={getAuditStatusLabel(status)}
-			tone={getAuditStatusTone(status)}
-			badgeVariant={getAuditStatusBadgeVariant(status)}
-			status={status}
+		<Badge
+			text={getAuditStatusLabel(status)}
+			variant={getAuditStatusBadgeVariant(status)}
+			withIcon
 		/>
 	);
 }

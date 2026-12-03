@@ -4,9 +4,9 @@
 //   explicit `variant` → its tone
 //   otherwise `status` → the central status map
 //   unknown → neutral (previously every unknown status turned amber)
-// The label is always text, so colour is never the only signal; `withIcon`
-// adds a matching icon for tables and dense lists.
-import type { ComponentType, SVGProps } from "react";
+// The label is always text, so colour is never the only signal.
+// Icons: `withIcon` adds the tone's icon; `icon` supplies a specific one and
+// replaces the tone icon (it shows even without `withIcon`).
 import {
 	AlertTriangle,
 	CheckCircle2,
@@ -14,6 +14,7 @@ import {
 	Info,
 	MinusCircle,
 	XCircle,
+	type LucideIcon,
 } from "lucide-react";
 
 import {
@@ -25,7 +26,7 @@ import {
 } from "./status";
 import type { BadgeProps } from "./common.types";
 
-const TONE_ICONS: Partial<Record<StatusTone, ComponentType<SVGProps<SVGSVGElement>>>> = {
+const TONE_ICONS: Partial<Record<StatusTone, LucideIcon>> = {
 	success: CheckCircle2,
 	danger: XCircle,
 	warning: AlertTriangle,
@@ -39,6 +40,7 @@ export function Badge({
 	status,
 	variant,
 	text,
+	icon,
 	withIcon = false,
 	size = "md",
 	className,
@@ -53,7 +55,8 @@ export function Badge({
 
 	const toneClass = tone ? TONE_BADGE_CLASS[tone] : "badge-outline";
 
-	const Icon = withIcon && tone ? TONE_ICONS[tone] : undefined;
+	const Icon: LucideIcon | undefined =
+		icon ?? (withIcon && tone ? TONE_ICONS[tone] : undefined);
 
 	return (
 		<span

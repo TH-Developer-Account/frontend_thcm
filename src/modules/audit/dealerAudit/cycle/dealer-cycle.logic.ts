@@ -18,7 +18,7 @@ import type {
 	DealerAuditStatus,
 } from "../dealer-audit.types";
 import type { DealerFacilityType } from "../templates/dealer-template.types";
-import type { ScoreMatrixRow } from "../../shared/checklist/ScoreMatrix";
+import type { ScoreMatrixRow } from "../../shared/components/ScoreMatrix";
 import { resolveFinalItemScore } from "../../shared/execution/audit-execution.utils";
 import type {
 	AuditChecklistItem,
@@ -176,15 +176,16 @@ export const computeDealerEligibility = (input: {
 	}
 
 	return dealers.map((dealer): DealerEligibility => {
-		const blocking = blockingByDealer.get(dealer.id) ?? null;
-		if (blocking) {
-			return {
-				dealerId: dealer.id,
-				isEligible: false,
-				reason: "ALREADY_AUDITED",
-				blockingAuditNumber: blocking,
-			};
-		}
+		// TESTING: allow multiple audits per dealer + period
+		// const blocking = blockingByDealer.get(dealer.id) ?? null;
+		// if (blocking) {
+		// 	return {
+		// 		dealerId: dealer.id,
+		// 		isEligible: false,
+		// 		reason: "ALREADY_AUDITED",
+		// 		blockingAuditNumber: blocking,
+		// 	};
+		// }
 		if (
 			templateFacilityType &&
 			dealer.facilityType &&

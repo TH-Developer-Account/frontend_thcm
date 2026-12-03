@@ -13,11 +13,11 @@ import { Modal } from "../../../../../components/common/Modal";
 import {
 	downloadPhoto,
 	ZoomableImage,
-} from "../../../shared/checklist/EvidenceCaptureField";
-import GeoLocationLink from "../../../shared/checklist/GeoLocationLink";
+} from "../../../shared/components/EvidenceCaptureField";
+import GeoLocationLink from "../../../shared/components/GeoLocationLink";
 import ScoreMatrix, {
 	type ScoreMatrixLabels,
-} from "../../../shared/checklist/ScoreMatrix";
+} from "../../../shared/components/ScoreMatrix";
 import type {
 	AuditChecklistItem,
 	AuditChecklistSection,
@@ -81,7 +81,14 @@ export function ScoreRing({ score, max }: { score: number; max: number }) {
 			aria-label={`Score ${score} out of ${max}`}
 		>
 			<svg viewBox="0 0 36 36" className="size-full -rotate-90">
-				<circle cx="18" cy="18" r="15.9155" fill="none" strokeWidth="3.2" className="stroke-line" />
+				<circle
+					cx="18"
+					cy="18"
+					r="15.9155"
+					fill="none"
+					strokeWidth="3.2"
+					className="stroke-line"
+				/>
 				<circle
 					cx="18"
 					cy="18"
@@ -111,7 +118,11 @@ interface ScoreChangeListProps {
 export function ScoreChangeList({ items, title }: ScoreChangeListProps) {
 	const drops = useMemo(() => getScoreDrops(items), [items]);
 	return (
-		<Card variant="outlined" title={title ?? text.scoreChangesTitle} padding="compact">
+		<Card
+			variant="outlined"
+			title={title ?? text.scoreChangesTitle}
+			padding="compact"
+		>
 			{drops.length === 0 ? (
 				<p className="text-sm text-fg-secondary">
 					{content.reviewSummary.noChanges}
@@ -168,47 +179,47 @@ export function EvidenceGallery({
 	}
 	return (
 		<>
-		<ul className="grid gap-3 sm:grid-cols-2">
-			{evidence.map((photo) => (
-				<li
-					key={photo.id}
-					className="space-y-2 rounded-lg border border-line bg-surface p-2"
-				>
-					<button
-						type="button"
-						onClick={() => setPreview(photo)}
-						className="block w-full cursor-zoom-in overflow-hidden rounded-md"
-						aria-label={`${text.openPhoto}: ${photo.fileName}`}
+			<ul className="grid gap-3 sm:grid-cols-2">
+				{evidence.map((photo) => (
+					<li
+						key={photo.id}
+						className="space-y-2 rounded-lg border border-line bg-surface p-2"
 					>
-						<img
-							src={photo.thumbnailUrl ?? photo.url}
-							alt={photo.fileName}
-							loading="lazy"
-							className="h-32 w-full object-cover"
+						<button
+							type="button"
+							onClick={() => setPreview(photo)}
+							className="block w-full cursor-zoom-in overflow-hidden rounded-md"
+							aria-label={`${text.openPhoto}: ${photo.fileName}`}
+						>
+							<img
+								src={photo.thumbnailUrl ?? photo.url}
+								alt={photo.fileName}
+								loading="lazy"
+								className="h-32 w-full object-cover"
+							/>
+						</button>
+						<GeoLocationLink
+							location={{
+								latitude: photo.latitude,
+								longitude: photo.longitude,
+								accuracy: photo.accuracyMeters ?? undefined,
+								capturedAt: photo.capturedAt,
+							}}
+							showTime
 						/>
-					</button>
-					<GeoLocationLink
-						location={{
-							latitude: photo.latitude,
-							longitude: photo.longitude,
-							accuracy: photo.accuracyMeters ?? undefined,
-							capturedAt: photo.capturedAt,
-						}}
-						showTime
-					/>
-					<Button
-						type="button"
-						text="Download photo"
-						Icon={Download}
-						appearance="standard"
-						variant="outline"
-						size="sm"
-						fullWidth
-						onClick={() => void downloadPhoto(photo.url, photo.fileName)}
-					/>
-				</li>
-			))}
-		</ul>
+						<Button
+							type="button"
+							text="Download photo"
+							Icon={Download}
+							appearance="standard"
+							variant="outline"
+							size="sm"
+							fullWidth
+							onClick={() => void downloadPhoto(photo.url, photo.fileName)}
+						/>
+					</li>
+				))}
+			</ul>
 			<Modal
 				open={preview !== null}
 				title={preview?.fileName ?? ""}
@@ -243,7 +254,11 @@ export function DeficiencyList({
 }: DeficiencyListProps) {
 	const deficiencies = useMemo(() => getDeficiencies(items), [items]);
 	return (
-		<Card variant="outlined" title={title ?? text.deficienciesTitle} padding="compact">
+		<Card
+			variant="outlined"
+			title={title ?? text.deficienciesTitle}
+			padding="compact"
+		>
 			{deficiencies.length === 0 ? (
 				<p className="text-sm text-fg-secondary">
 					{emptyText ?? content.reports.noDeficiencies}
@@ -272,7 +287,9 @@ export function DeficiencyList({
 									{item.review.remarks}
 								</p>
 							) : null}
-							{showEvidence ? <EvidenceGallery evidence={item.self.evidence} /> : null}
+							{showEvidence ? (
+								<EvidenceGallery evidence={item.self.evidence} />
+							) : null}
 						</li>
 					))}
 				</ul>

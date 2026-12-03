@@ -18,7 +18,7 @@ import {
 import { useId, useState } from "react";
 
 import TextareaInput from "../../../../../components/forms/TextareaInput";
-import ScoreLevelSelector from "../../checklist/ScoreLevelSelector";
+import ScoreLevelSelector from "../../components/ScoreLevelSelector";
 import { AUDIT_EXECUTION_RULES } from "../audit-execution.config";
 import {
 	auditExecutionContent as content,
@@ -78,9 +78,12 @@ export default function ReviewItemForm({
 	const blockedScores =
 		minScore === null
 			? []
-			: options.map((option) => option.score).filter((score) => score < minScore);
+			: options
+					.map((option) => option.score)
+					.filter((score) => score < minScore);
 	const scoreChanged = hasScoreChanged(item.self.score, draft.values.score);
-	const isSentForClarification = draft.values.decision === "CLARIFICATION_REQUIRED";
+	const isSentForClarification =
+		draft.values.decision === "CLARIFICATION_REQUIRED";
 	const maxDrop = AUDIT_EXECUTION_RULES.review.maxScoreDrop;
 
 	const handleSendForClarification = () => {
@@ -120,7 +123,9 @@ export default function ReviewItemForm({
 					/>
 
 					{/* Highlighted prompt: lowering by 2+ marks goes back as a clarification. */}
-					{editable && (dropAttempted || isSentForClarification) && blockedScores.length > 0 ? (
+					{editable &&
+					(dropAttempted || isSentForClarification) &&
+					blockedScores.length > 0 ? (
 						<div
 							role={isSentForClarification ? "status" : "alert"}
 							className={`rounded-lg border-2 p-3 text-sm ${
@@ -131,9 +136,15 @@ export default function ReviewItemForm({
 						>
 							<p className="flex items-start gap-2 font-semibold">
 								{isSentForClarification ? (
-									<CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+									<CheckCircle2
+										className="mt-0.5 size-4 shrink-0"
+										aria-hidden="true"
+									/>
 								) : (
-									<AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+									<AlertTriangle
+										className="mt-0.5 size-4 shrink-0"
+										aria-hidden="true"
+									/>
 								)}
 								{isSentForClarification
 									? text.scoreDropSentTitle

@@ -24,6 +24,7 @@ import type {
 	DealerAuditStatus,
 } from "../dealer-audit.types";
 import { useAllDealerAudits } from "../hooks/useDealerAudits";
+import Card from "../../../../components/common/Card";
 
 const reviewerText = content.queue.reviewer;
 const approverText = content.queue.approver;
@@ -75,7 +76,8 @@ export default function ReviewQueuePage({ mode }: ReviewQueuePageProps) {
 			return {
 				label: reviewerText.action.continue,
 				Icon: ClipboardCheck,
-				onClick: () => navigate(DEALER_AUDIT_ROUTES.execution.checklist(audit.id)),
+				onClick: () =>
+					navigate(DEALER_AUDIT_ROUTES.execution.checklist(audit.id)),
 			};
 		}
 		if (REVIEW_QUEUE_STATUSES.TO_REVIEW.includes(audit.status)) {
@@ -93,27 +95,43 @@ export default function ReviewQueuePage({ mode }: ReviewQueuePageProps) {
 	};
 
 	const title = isApprover ? approverText.title : "My audits";
-	const subtitle = isApprover ? approverText.subtitle : reviewerText.subtitle;
+	// const subtitle = isApprover ? approverText.subtitle : reviewerText.subtitle;
 	const emptyText = isApprover ? approverText.empty : reviewerText.empty;
 
 	return (
 		<PageSectionLayout className="audit-page">
-			<PageHeader headerText={title} subtitleText={subtitle} />
+			<PageHeader
+				headerText={title}
+				navigation={{
+					variant: "breadcrumbs",
+					ariaLabel: "Review Queue Navigation",
+					breadcrumbs: [
+						{ label: "Home Screen", href: "/" },
+						{ label: "Review Queue" },
+					],
+					separator: "›",
+				}}
+			/>
 
-			<div className="audit-stack">
-				{!isApprover ? (
-					<FilterTabs<QueueTab>
-						items={TABS.map((value) => ({
-							value,
-							label: TAB_LABELS[value],
-							count: audits.isLoading ? undefined : inTab(value).length,
-						}))}
-						value={tab}
-						onChange={setTab}
-						ariaLabel={title}
-					/>
-				) : null}
-
+			<Card
+				variant="outlined"
+				padding="default"
+				title={
+					!isApprover ? (
+						<FilterTabs<QueueTab>
+							items={TABS.map((value) => ({
+								value,
+								label: TAB_LABELS[value],
+								count: audits.isLoading ? undefined : inTab(value).length,
+							}))}
+							value={tab}
+							onChange={setTab}
+							ariaLabel={title}
+							className="border-b-none px-0 py-0"
+						/>
+					) : null
+				}
+			>
 				<AuditList
 					key={mode + tab}
 					audits={isApprover ? audits.items : inTab(tab)}
@@ -126,7 +144,7 @@ export default function ReviewQueuePage({ mode }: ReviewQueuePageProps) {
 					showReviewer={isApprover}
 					emptyTitle={emptyText}
 				/>
-			</div>
+			</Card>
 		</PageSectionLayout>
 	);
 }

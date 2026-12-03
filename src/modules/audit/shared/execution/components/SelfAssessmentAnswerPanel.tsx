@@ -2,7 +2,7 @@
 //
 // Read-only view of the self-assessment answer (reviewer, admin, closed audits).
 
-import { EvidenceCaptureField } from "../../checklist/EvidenceCaptureField";
+import { EvidenceCaptureField } from "../../components/EvidenceCaptureField";
 import {
 	auditExecutionContent as content,
 	formatAuditMessage as format,
@@ -20,7 +20,9 @@ interface SelfAssessmentAnswerPanelProps {
 	item: AuditChecklistItem;
 }
 
-export default function SelfAssessmentAnswerPanel({ item }: SelfAssessmentAnswerPanelProps) {
+export default function SelfAssessmentAnswerPanel({
+	item,
+}: SelfAssessmentAnswerPanelProps) {
 	const photos = item.self.evidence.map(mapEvidenceToPhoto);
 
 	return (

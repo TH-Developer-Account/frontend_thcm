@@ -5,8 +5,13 @@
 // this component never computes business figures. A value that does not
 // exist yet is shown as an explicit state ("Not yet calculated"), never as 0.
 //
-//   <MetricGrid>
-//     <MetricCard label="Annual budget" value="₹ 48,00,000" />
+// Two looks, chosen per card with `variant` or for a whole grid on <MetricGrid>:
+//   "accent" (default)  white card with a coloured top border
+//   "soft"              tinted card, coloured label, icon in a round badge,
+//                       optional sparkline (`trend`)
+//
+//   <MetricGrid variant="soft">
+//     <MetricCard label="Annual budget" value="₹ 48,00,000" tone="info" />
 //     <MetricCard
 //       label="Available budget"
 //       value="₹ 6,20,000"
@@ -16,6 +21,8 @@
 //       description="Formula awaiting business confirmation." />
 //   </MetricGrid>
 import {
+	createContext,
+	useContext,
 	useId,
 	type ComponentType,
 	type ReactNode,
@@ -29,7 +36,25 @@ import {
 	type ReadOnlyEmptyReason,
 } from "../forms/ReadOnlyField";
 
-export type MetricTone = "default" | "brand" | "success" | "warning" | "danger";
+/**
+ * default  neutral grey          brand    brand colour
+ * success  green                 warning  amber
+ * danger   red                   info     blue
+ * pending  purple (awaiting)     blocked  slate grey
+ * teal     teal
+ */
+export type MetricTone =
+	| "default"
+	| "brand"
+	| "success"
+	| "warning"
+	| "danger"
+	| "pending"
+	| "info"
+	| "blocked"
+	| "teal";
+
+export type MetricVariant = "accent" | "soft";
 
 export type MetricDelta = {
 	/** Already formatted, e.g. "+4.2%" or "₹ 72,000". */
@@ -65,8 +90,15 @@ type MetricCardProps = {
 	/** One line of context under the value. */
 	description?: ReactNode;
 	tone?: MetricTone;
+	/** Look of the card. Falls back to the surrounding MetricGrid, then "accent". */
+	variant?: MetricVariant;
 	delta?: MetricDelta;
 	progress?: MetricProgress;
+	/**
+	 * Small trend line drawn in the corner (soft look only). Pass at least two
+	 * numbers, oldest first. Decorative: put the meaning in `description`.
+	 */
+	trend?: readonly number[];
 	Icon?: ComponentType<SVGProps<SVGSVGElement>>;
 	/** When there is no value: loading skeleton or an explicit reason. */
 	state?: ReadOnlyEmptyReason;
@@ -85,11 +117,26 @@ const joinClassNames = (
 
 const DELTA_ICON = { up: ArrowUpRight, down: ArrowDownRight, flat: ArrowRight };
 
+const VariantContext = createContext<MetricVariant>("accent");
+
 const progressTone = (progress: MetricProgress): "ok" | "warn" | "danger" => {
 	const ratio = progress.max > 0 ? progress.value / progress.max : 0;
 	if (ratio > (progress.dangerAt ?? 1)) return "danger";
 	if (ratio >= (progress.warnAt ?? 0.9)) return "warn";
 	return "ok";
+};
+
+/** Polyline points for a 100 x 24 box. Flat data draws a centre line. */
+const buildTrendPoints = (trend: readonly number[]): string => {
+	const min = Math.min(...trend);
+	const range = Math.max(...trend) - min;
+	const step = 100 / (trend.length - 1);
+	return trend
+		.map((n, i) => {
+			const y = range === 0 ? 12 : 22 - ((n - min) / range) * 20;
+			return `${(i * step).toFixed(2)},${y.toFixed(2)}`;
+		})
+		.join(" ");
 };
 
 export function MetricCard({
@@ -98,8 +145,10 @@ export function MetricCard({
 	unit,
 	description,
 	tone = "default",
+	variant,
 	delta,
 	progress,
+	trend,
 	Icon,
 	state,
 	size = "md",
@@ -109,6 +158,8 @@ export function MetricCard({
 }: MetricCardProps) {
 	const labelId = useId();
 	const valueId = useId();
+	const gridVariant = useContext(VariantContext);
+	const look = variant ?? gridVariant;
 	const hasValue =
 		!state && value !== null && value !== undefined && value !== "";
 	const emptyReason: ReadOnlyEmptyReason = state ?? "not-provided";
@@ -121,12 +172,15 @@ export function MetricCard({
 				Math.min(100, (progress.value / Math.max(progress.max, 1)) * 100),
 			)
 		: 0;
+	const showTrend = look === "soft" && hasValue && trend && trend.length >= 2;
 
 	return (
 		<div
 			className={joinClassNames(
 				"metric-card",
 				`metric-card-${tone}`,
+				look === "soft" && "metric-card-soft",
+				showTrend && "metric-card-has-trend",
 				size === "lg" && "metric-card-lg",
 				onClick && "is-interactive",
 				onClick && selected && "is-selected",
@@ -138,7 +192,11 @@ export function MetricCard({
 				<span id={labelId} className="metric-card-label">
 					{label}
 				</span>
-				{Icon ? <Icon className="metric-card-icon" aria-hidden="true" /> : null}
+				{Icon ? (
+					<span className="metric-card-icon-wrap">
+						<Icon className="metric-card-icon" aria-hidden="true" />
+					</span>
+				) : null}
 			</div>
 
 			<div id={valueId} className="metric-card-value-row">
@@ -199,6 +257,18 @@ export function MetricCard({
 				<p className="metric-card-description">{description}</p>
 			) : null}
 
+			{showTrend ? (
+				<svg
+					className="metric-card-trend"
+					viewBox="0 0 100 24"
+					preserveAspectRatio="none"
+					aria-hidden="true"
+					focusable="false"
+				>
+					<polyline points={buildTrendPoints(trend)} />
+				</svg>
+			) : null}
+
 			{onClick ? (
 				// Laid over the card so the card keeps its block markup.
 				<button
@@ -217,23 +287,28 @@ export function MetricCard({
 export function MetricGrid({
 	children,
 	columns = 4,
+	variant = "accent",
 	className,
 	"aria-label": ariaLabel,
 }: {
 	children: ReactNode;
 	columns?: 2 | 3 | 4;
+	/** Default look for every card in the grid. A card can still override it. */
+	variant?: MetricVariant;
 	className?: string;
 	"aria-label"?: string;
 }) {
 	return (
-		<div
-			className={joinClassNames("metric-grid", className)}
-			style={{ ["--metric-grid-cols" as string]: columns }}
-			role={ariaLabel ? "group" : undefined}
-			aria-label={ariaLabel}
-		>
-			{children}
-		</div>
+		<VariantContext.Provider value={variant}>
+			<div
+				className={joinClassNames("metric-grid", className)}
+				style={{ ["--metric-grid-cols" as string]: columns }}
+				role={ariaLabel ? "group" : undefined}
+				aria-label={ariaLabel}
+			>
+				{children}
+			</div>
+		</VariantContext.Provider>
 	);
 }
 

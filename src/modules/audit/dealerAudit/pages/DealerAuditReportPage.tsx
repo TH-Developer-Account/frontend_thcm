@@ -208,19 +208,31 @@ export default function DealerAuditReportPage() {
 										{text.section}
 									</th>
 									{showDealerColumn ? (
-										<th scope="col" className="px-2 py-2 text-right font-semibold">
+										<th
+											scope="col"
+											className="px-2 py-2 text-right font-semibold"
+										>
 											Dealer
 										</th>
 									) : null}
 									{showReviewerColumn ? (
-										<th scope="col" className="px-2 py-2 text-right font-semibold">
+										<th
+											scope="col"
+											className="px-2 py-2 text-right font-semibold"
+										>
 											Reviewer
 										</th>
 									) : null}
-									<th scope="col" className="px-2 py-2 text-right font-semibold">
+									<th
+										scope="col"
+										className="px-2 py-2 text-right font-semibold"
+									>
 										{showDealerColumn ? "Final" : text.score}
 									</th>
-									<th scope="col" className="px-3 py-2 text-right font-semibold">
+									<th
+										scope="col"
+										className="px-3 py-2 text-right font-semibold"
+									>
 										{text.percent}
 									</th>
 								</tr>

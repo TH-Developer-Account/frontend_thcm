@@ -1,17 +1,13 @@
 // modules/audit/dealerAudit/dashboard/components/AuditCalendar.tsx
 //
-// Month grid of audits by due date. Monday-first. Each day shows up to two
-// audit chips, then a "+N more" label. Chips are buttons that open the audit.
-// The month cursor starts at today's month and is owned by this component.
+// Compact month grid of audits by due date. Monday-first. A day with audits
+// shows coloured dots; clicking it lists that day's audits below the grid.
+// Today starts selected. The month cursor is owned by this component.
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useState } from "react";
 
 import { Alert } from "../../../../components/common/Alert";
-import {
-	formatCalendarDay,
-	toCalendarDay,
-} from "../../../../components/ui/dateRange";
 import { getAuditStatusLabel } from "../dealer-audit.status";
 import type { DealerAuditListItem } from "../dealer-audit.types";
 import {
@@ -28,7 +24,7 @@ import {
 	TONE_HEX,
 } from "./admin-dashboard.logic";
 
-const MAX_CHIPS_PER_DAY = 2;
+const MAX_DOTS_PER_DAY = 3;
 const LEGEND_ORDER: readonly DashboardTone[] = [
 	"notStarted",
 	"inProgress",
@@ -40,16 +36,23 @@ const LEGEND_ORDER: readonly DashboardTone[] = [
 ];
 
 const NAV_BUTTON =
-	"inline-flex size-9 items-center justify-center rounded-md border border-line-strong bg-surface text-fg-label hover:border-accent hover:text-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+	"inline-flex size-8 items-center justify-center rounded-md border border-line-strong bg-surface text-fg-label hover:border-accent hover:text-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 const TODAY_BUTTON =
-	"inline-flex min-h-9 items-center rounded-md border border-line-strong bg-surface px-3 text-sm font-semibold text-fg-label hover:border-accent hover:text-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
-const CHIP =
-	"mt-1 block w-full truncate rounded-sm px-1.5 py-0.5 text-left text-[11px] font-medium text-fg hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
+	"inline-flex h-8 items-center rounded-md border border-line-strong bg-surface px-2.5 text-xs font-semibold text-fg-label hover:border-accent hover:text-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+const DAY_BUTTON =
+	"flex w-full flex-col items-center gap-0.5 rounded-md py-1 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
+const AUDIT_ROW =
+	"flex w-full items-center justify-between gap-2 rounded-md border-l-[3px] px-2.5 py-2 text-left text-sm hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
 
-const chipStyle = (tone: DashboardTone): CSSProperties => ({
-	backgroundColor: `${TONE_HEX[tone]}1f`,
-	borderLeft: `3px solid ${TONE_HEX[tone]}`,
-});
+/** "Tue, 2 Dec" for a local YYYY-MM-DD key. Display only. */
+const dayLabel = (key: string): string => {
+	const [year, month, day] = key.split("-").map(Number);
+	return new Intl.DateTimeFormat(undefined, {
+		weekday: "short",
+		day: "numeric",
+		month: "short",
+	}).format(new Date(year, month - 1, day));
+};
 
 interface AuditCalendarProps {
 	audits: readonly DealerAuditListItem[];
@@ -79,6 +82,9 @@ export default function AuditCalendar({
 	const [cursor, setCursor] = useState<MonthCursor>(() =>
 		cursorForDate(new Date()),
 	);
+	const [selectedKey, setSelectedKey] = useState<string>(() =>
+		localDayKey(new Date()),
+	);
 
 	const now = new Date();
 	const todayKey = localDayKey(now);
@@ -92,6 +98,7 @@ export default function AuditCalendar({
 	const hasAuditsThisMonth = weeks.some((week) =>
 		week.some((day) => day.inMonth && (groups.get(day.key)?.length ?? 0) > 0),
 	);
+	const selectedAudits = groups.get(selectedKey) ?? [];
 
 	const shiftMonth = (delta: number): void =>
 		setCursor((current) => {
@@ -104,13 +111,16 @@ export default function AuditCalendar({
 			};
 		});
 
-	const goToToday = (): void => setCursor(cursorForDate(new Date()));
+	const goToToday = (): void => {
+		setCursor(cursorForDate(new Date()));
+		setSelectedKey(localDayKey(new Date()));
+	};
 
 	return (
-		<div className="flex flex-col gap-4">
-			<div className="flex flex-wrap items-center justify-between gap-3">
-				<h3 className="text-lg font-semibold text-fg">{monthTitle}</h3>
-				<div className="flex items-center gap-2">
+		<div className="flex flex-col gap-3">
+			<div className="flex items-center justify-between gap-2">
+				<h3 className="text-base font-semibold text-fg">{monthTitle}</h3>
+				<div className="flex items-center gap-1.5">
 					<button
 						type="button"
 						aria-label={content.calendar.previous}
@@ -148,108 +158,149 @@ export default function AuditCalendar({
 					{content.common.loading}
 				</p>
 			) : (
-				<div className="overflow-x-auto">
-					<table
-						aria-label={`${content.calendar.title}: ${monthTitle}`}
-						className="w-full min-w-[560px] table-fixed border-collapse text-left text-xs"
-					>
-						<thead>
-							<tr>
-								{content.calendar.weekdays.map((weekday) => (
-									<th
-										key={weekday}
-										scope="col"
-										className="border-b border-line px-1 py-2 text-center font-medium text-fg-secondary"
-									>
-										{weekday}
-									</th>
-								))}
-							</tr>
-						</thead>
-						<tbody>
-							{weeks.map((week) => (
-								<tr key={week[0].key}>
-									{week.map((day) => {
-										const dayAudits = day.inMonth
-											? (groups.get(day.key) ?? [])
-											: [];
-										const shown = dayAudits.slice(0, MAX_CHIPS_PER_DAY);
-										const hidden = dayAudits.length - shown.length;
-
-										return (
-											<td
-												key={day.key}
-												className={` h-20 border-b border-r border-line p-1 align-top ${
-													day.inMonth ? "bg-surface" : "bg-surface-muted"
-												}`}
-											>
-												<time
-													dateTime={day.key}
-													aria-current={day.isToday ? "date" : undefined}
-													className={
-														day.isToday
-															? "inline-flex size-6 items-center justify-center rounded-full bg-accent font-semibold text-fg-inverse"
-															: day.inMonth
-																? "inline-flex size-6 items-center justify-center font-medium text-fg"
-																: "inline-flex size-6 items-center justify-center text-fg-muted"
-													}
-												>
-													{day.dayOfMonth}
-												</time>
-
-												{shown.map((audit) => {
-													const tone = getStatusTone(audit, now);
-													const status = getAuditStatusLabel(audit.status);
-													const date = formatCalendarDay(
-														toCalendarDay(audit.dueAt),
-													);
-													return (
-														<button
-															key={audit.id}
-															type="button"
-															className={CHIP}
-															style={chipStyle(tone)}
-															aria-label={format(content.calendar.chipLabel, {
-																dealer: audit.dealerName,
-																status,
-																date,
-															})}
-															title={audit.dealerName}
-															onClick={() => onOpenAudit(audit)}
-														>
-															{audit.dealerCode ?? audit.dealerName}
-														</button>
-													);
-												})}
-
-												{hidden > 0 ? (
-													<span className="mt-1 block text-[11px] text-fg-secondary">
-														{format(content.calendar.more, { count: hidden })}
-													</span>
-												) : null}
-											</td>
-										);
-									})}
-								</tr>
+				<table
+					aria-label={`${content.calendar.title}: ${monthTitle}`}
+					className="w-full table-fixed border-collapse text-center text-sm"
+				>
+					<thead>
+						<tr>
+							{content.calendar.weekdays.map((weekday) => (
+								<th
+									key={weekday}
+									scope="col"
+									className="pb-1 text-xs font-medium text-fg-secondary"
+								>
+									{weekday}
+								</th>
 							))}
-						</tbody>
-					</table>
-				</div>
+						</tr>
+					</thead>
+					<tbody>
+						{weeks.map((week) => (
+							<tr key={week[0].key}>
+								{week.map((day) => {
+									const dayAudits = day.inMonth
+										? (groups.get(day.key) ?? [])
+										: [];
+									const dotTones = [
+										...new Set(
+											dayAudits.map((audit) => getStatusTone(audit, now)),
+										),
+									].slice(0, MAX_DOTS_PER_DAY);
+									const selected = day.key === selectedKey;
+
+									const numberClass = [
+										"flex size-8 items-center justify-center rounded-full text-sm",
+										day.isToday
+											? "bg-accent font-semibold text-fg-inverse"
+											: day.inMonth
+												? "font-medium text-fg"
+												: "text-fg-muted",
+										selected && !day.isToday ? "ring-2 ring-accent" : "",
+									].join(" ");
+
+									const inner = (
+										<>
+											<span
+												className={numberClass}
+												aria-current={day.isToday ? "date" : undefined}
+											>
+												{day.dayOfMonth}
+											</span>
+											<span className="flex h-1.5 items-center justify-center gap-0.5">
+												{dotTones.map((tone) => (
+													<span
+														key={tone}
+														aria-hidden="true"
+														className="size-1.5 rounded-full"
+														style={{ backgroundColor: TONE_HEX[tone] }}
+													/>
+												))}
+											</span>
+										</>
+									);
+
+									return (
+										<td key={day.key} className="p-0.5">
+											{dayAudits.length > 0 ? (
+												<button
+													type="button"
+													className={DAY_BUTTON}
+													aria-pressed={selected}
+													aria-label={format(content.calendar.dayAria, {
+														date: dayLabel(day.key),
+														count: dayAudits.length,
+													})}
+													onClick={() => setSelectedKey(day.key)}
+												>
+													{inner}
+												</button>
+											) : (
+												<div className="flex w-full flex-col items-center gap-0.5 py-1">
+													{inner}
+												</div>
+											)}
+										</td>
+									);
+								})}
+							</tr>
+						))}
+					</tbody>
+				</table>
 			)}
 
 			{!loading && !errorMessage && !hasAuditsThisMonth ? (
 				<p className="text-sm text-fg-secondary">{content.calendar.empty}</p>
 			) : null}
 
+			{!loading && !errorMessage ? (
+				<section className="border-t border-line pt-3">
+					<h4 className="text-sm font-semibold text-fg">
+						{dayLabel(selectedKey)}
+					</h4>
+					{selectedAudits.length === 0 ? (
+						<p className="mt-2 text-sm text-fg-secondary">
+							{content.calendar.dayEmpty}
+						</p>
+					) : (
+						<ul className="mt-2 flex flex-col gap-1.5">
+							{selectedAudits.map((audit) => {
+								const tone = getStatusTone(audit, now);
+								return (
+									<li key={audit.id}>
+										<button
+											type="button"
+											className={AUDIT_ROW}
+											style={{
+												borderLeftColor: TONE_HEX[tone],
+												backgroundColor: `${TONE_HEX[tone]}0d`,
+											}}
+											onClick={() => onOpenAudit(audit)}
+										>
+											<span className="truncate font-medium text-fg">
+												{audit.dealerName}
+											</span>
+											<span className="shrink-0 text-xs text-fg-secondary">
+												{getAuditStatusLabel(audit.status)}
+											</span>
+										</button>
+									</li>
+								);
+							})}
+						</ul>
+					)}
+				</section>
+			) : null}
+
 			<ul
 				aria-label={`${content.calendar.title} legend`}
-				className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-fg-secondary"
+				className="flex flex-wrap gap-x-3 gap-y-1.5 text-xs text-fg-secondary"
 			>
 				{LEGEND_ORDER.map((tone) => (
 					<li key={tone} className="inline-flex items-center gap-1.5">
 						<span
 							aria-hidden="true"
-							className="size-2.5 rounded-sm"
+							className="size-2 rounded-full"
 							style={{ backgroundColor: TONE_HEX[tone] }}
 						/>
 						{content.calendar.legend[tone]}

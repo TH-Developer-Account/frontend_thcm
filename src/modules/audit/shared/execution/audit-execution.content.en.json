@@ -138,33 +138,7 @@
 	"submissionSummary": {
 		"count": "{count} parameter(s) need attention. Select one to open it."
 	},
-	"history": {
-		"heading": "Audit trail",
-		"loading": "Loading history…",
-		"failed": "The audit trail could not be loaded.",
-		"retry": "Retry",
-		"empty": "No activity yet.",
-		"actions": {
-			"CREATED": "Audit created",
-			"ASSIGNED": "Reviewer assigned",
-			"REASSIGNED": "Reviewer reassigned",
-			"STARTED": "Self-assessment started",
-			"SUBMITTED": "Submitted",
-			"REVIEW_STARTED": "Review started",
-			"ITEM_REVIEWED": "Parameter reviewed",
-			"CLARIFICATION_RAISED": "Clarification requested",
-			"CLARIFICATION_RESPONDED": "Clarification answered",
-			"RESUBMITTED": "Resubmitted",
-			"REVIEW_SUBMITTED": "Review submitted",
-			"APPROVED": "Approved",
-			"REJECTED": "Rejected",
-			"AUTO_FINALIZED": "Finalised automatically (self-assessed score taken as final)",
-			"CLOSED": "Closed",
-			"RE_AUDIT_CREATED": "Re-audit created",
-			"EXPIRED": "Expired",
-			"CANCELLED": "Cancelled"
-		}
-	},
+
 	"itemList": {
 		"reviewerScorePrefix": "Reviewer",
 		"states": {

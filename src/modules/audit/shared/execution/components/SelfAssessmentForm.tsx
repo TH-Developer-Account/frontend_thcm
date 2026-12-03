@@ -6,8 +6,8 @@
 import { useId } from "react";
 
 import TextareaInput from "../../../../../components/forms/TextareaInput";
-import ScoreLevelSelector from "../../checklist/ScoreLevelSelector";
-import { EvidenceCaptureField } from "../../checklist/EvidenceCaptureField";
+import ScoreLevelSelector from "../../components/ScoreLevelSelector";
+import { EvidenceCaptureField } from "../../components/EvidenceCaptureField";
 import { AUDIT_EXECUTION_RULES } from "../audit-execution.config";
 import {
 	auditExecutionContent as content,

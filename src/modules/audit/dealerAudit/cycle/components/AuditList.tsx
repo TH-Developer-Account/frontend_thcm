@@ -122,8 +122,9 @@ export default function AuditList({
 
 	const shown = visible.slice(0, limit);
 	const sortValue =
-		SORT_OPTIONS.find((option) => option.value === (sorting[0]?.id ?? "priority")) ??
-		null;
+		SORT_OPTIONS.find(
+			(option) => option.value === (sorting[0]?.id ?? "priority"),
+		) ?? null;
 	const sortOptions =
 		defaultSort === "priority"
 			? SORT_OPTIONS
@@ -157,7 +158,9 @@ export default function AuditList({
 			cell: ({ row }) => (
 				<div className="whitespace-nowrap">
 					<p>{formatPeriodLabel(row.original.period)}</p>
-					<p className="text-xs text-fg-secondary">{row.original.auditNumber}</p>
+					<p className="text-xs text-fg-secondary">
+						{row.original.auditNumber}
+					</p>
 				</div>
 			),
 		},
@@ -206,7 +209,10 @@ export default function AuditList({
 			accessorKey: "dueAt",
 			header: "Due",
 			cell: ({ row }) => (
-				<AuditDueLabel status={row.original.status} dueAt={row.original.dueAt} />
+				<AuditDueLabel
+					status={row.original.status}
+					dueAt={row.original.dueAt}
+				/>
 			),
 		},
 		{
@@ -261,7 +267,7 @@ export default function AuditList({
 
 	return (
 		<div className="space-y-3">
-			<div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+			<div className="grid grid-cols-1 gap-3 md:grid-cols-3">
 				<SearchInput
 					value={search}
 					onChange={(value) => {
@@ -269,7 +275,7 @@ export default function AuditList({
 						setLimit(PAGE_STEP);
 					}}
 					placeholder="Search dealer, code, location, period or status"
-					containerClassName="sm:col-span-2"
+					containerClassName="md:col-span-2"
 				/>
 				<SelectInput
 					name="auditSort"
@@ -309,7 +315,7 @@ export default function AuditList({
 						/>
 					</div>
 					<ul
-						className="grid gap-4 md:grid-cols-2 lg:hidden"
+						className="grid gap-3 md:grid-cols-2 md:gap-4 lg:hidden"
 						aria-label={ariaLabel}
 					>
 						{shown.map((audit) => (

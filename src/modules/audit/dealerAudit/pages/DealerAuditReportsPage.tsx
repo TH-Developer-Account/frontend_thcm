@@ -2,22 +2,24 @@
 //
 // Every finished audit and its final score in one place, newest first, with
 // search and sorting. Open a report, or email it again to chosen people.
-// AuditReportList is also used by the dashboard.
+// AuditReportList is also used by the dashboard, so the page chrome (layout,
+// header, breadcrumbs, card) lives in the default export only.
 
 import { FileText, Mail } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import Button from "../../../../components/common/Button";
+import Card from "../../../../components/common/Card";
 import { PageHeader } from "../../../../components/ui/PageHeader";
 import PageSectionLayout from "../../../../layout/PageSectionLayout";
 import AuditList from "../cycle/components/AuditList";
-import { ResendReportDialog } from "../components/AuditWorkflowDialogs";
 import { dealerCycleContent as content } from "../cycle/dealer-cycle.content";
 import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes";
 import type { DealerAuditStatus } from "../dealer-audit.types";
 import { useDealerAuditSession } from "../hooks/useDealerAuditAccess";
 import { useAllDealerAudits } from "../hooks/useDealerAudits";
+import { ResendReportDialog } from "../components/AuditWorkflowDialogs";
 
 const text = content.reports;
 const REPORT_STATUSES: readonly DealerAuditStatus[] = [
@@ -80,10 +82,26 @@ export function AuditReportList() {
 export default function DealerAuditReportsPage() {
 	return (
 		<PageSectionLayout className="audit-page">
-			<PageHeader headerText={text.title} subtitleText={text.subtitle} />
-			<div className="audit-stack">
-				<AuditReportList />
-			</div>
+			<PageHeader
+				headerText={text.title}
+				// subtitleText={text.subtitle}
+				navigation={{
+					variant: "breadcrumbs",
+					ariaLabel: text.title,
+					breadcrumbs: [
+						{ label: "Home Screen", href: "/" },
+						{ label: "Dashboard", href: DEALER_AUDIT_ROUTES.dashboard },
+						{ label: text.title },
+					],
+					separator: "›",
+				}}
+			/>
+
+			<Card>
+				<div className="audit-stack">
+					<AuditReportList />
+				</div>
+			</Card>
 		</PageSectionLayout>
 	);
 }

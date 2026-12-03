@@ -8,13 +8,14 @@ import { Check, Copy, ExternalLink, MapPin } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { auditExecutionContent as content } from "../execution/audit-execution.content";
-import type { GeoCoordinates } from "./evidence.types";
+import type { GeoCoordinates } from "./EvidenceCaptureField";
 
 const text = content.evidence;
 
 export const formatCoordinates = (
 	location: Pick<GeoCoordinates, "latitude" | "longitude">,
-): string => `${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}`;
+): string =>
+	`${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}`;
 
 /** Google Maps search URL that drops a pin on the exact point. */
 export const buildGoogleMapsUrl = (
@@ -100,7 +101,9 @@ export default function GeoLocationLink({
 				) : (
 					<Copy className="size-3" aria-hidden="true" />
 				)}
-				<span aria-live="polite">{copied ? text.copied : text.copyCoordinates}</span>
+				<span aria-live="polite">
+					{copied ? text.copied : text.copyCoordinates}
+				</span>
 			</button>
 			{showTime ? (
 				<span className="text-fg-muted">

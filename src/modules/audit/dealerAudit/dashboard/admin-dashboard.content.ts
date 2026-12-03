@@ -34,7 +34,7 @@ export const formatDashboardText = (
 
 export const adminDashboardContent = {
 	header: {
-		title: "Dealer Audit — Admin Dashboard",
+		title: "Dashboard",
 		subtitle: "Every dealer's audit: what is due, pending and completed.",
 	},
 
@@ -59,6 +59,48 @@ export const adminDashboardContent = {
 		},
 	},
 
+	/** Titles and empty messages for the list under the metric cards. */
+	panels: {
+		upcoming: {
+			title: "Upcoming audits",
+			empty: "Nothing is due in the next 30 days.",
+		},
+		pending: {
+			title: "Pending action",
+			empty: "Nothing is waiting on a reviewer, the dealer or an approver.",
+		},
+		completed: {
+			title: "Completed audits",
+			empty: "No audits have been completed yet.",
+		},
+		overdue: {
+			title: "Overdue audits",
+			empty: "No audits are overdue.",
+		},
+	},
+
+	listTools: {
+		searchPlaceholder: "Search dealer, code, location or reviewer",
+		sortLabel: "Sort by",
+		sort: {
+			due: "Due date",
+			dealer: "Dealer name",
+			reviewer: "Reviewer",
+		},
+		noMatch: "No audits match your search.",
+		seeAll: "See all audits",
+		actionColumn: "Action",
+	},
+
+	rowActions: {
+		open: "Open",
+		remind: "Remind dealer",
+		assignReviewer: "Assign reviewer",
+		changeReviewer: "Change reviewer",
+		viewReport: "View report",
+		more: "More actions for {dealer}",
+	},
+
 	calendar: {
 		title: "Audit calendar",
 		previous: "Previous month",
@@ -68,6 +110,8 @@ export const adminDashboardContent = {
 		empty: "No audits are due this month.",
 		more: "+{count} more",
 		chipLabel: "{dealer}, {status}, due {date}",
+		dayAria: "{date}, {count} audits",
+		dayEmpty: "No audits are due on this day.",
 		legend: {
 			notStarted: "Not started",
 			inProgress: "In progress",
@@ -100,8 +144,9 @@ export const adminDashboardContent = {
 		average: "Average {score}",
 		centerLabel: "scored",
 		empty: "No audits have a final score yet.",
+		unscored: "Not scored yet",
 		labels: {
-			excellent: "90% and above",
+			excellent: "90%-100%",
 			good: "75–89%",
 			fair: "60–74%",
 			poor: "Below 60%",
@@ -126,8 +171,17 @@ export const adminDashboardContent = {
 	needsAction: {
 		title: "Needs action",
 		empty: "Nothing needs action right now.",
+		emptyHelp:
+			"Overdue, clarification, approval and review items show up here.",
 		showing: "Showing {shown} of {total}",
 		open: "Open {dealer} audit",
+	},
+
+	reviewerWorkload: {
+		title: "Reviewer workload",
+		empty: "No reviewers have open audits.",
+		unassigned: "Audits without a reviewer",
+		detail: "{inReview} in review · {overdue} overdue",
 	},
 
 	common: {

@@ -198,6 +198,8 @@ export interface BadgeProps {
 	withIcon?: boolean;
 	size?: "sm" | "md";
 	className?: string;
+	/** Specific icon. Replaces the tone icon and shows even without withIcon. */
+	icon?: LucideIcon;
 }
 
 export interface AvatarProps {
