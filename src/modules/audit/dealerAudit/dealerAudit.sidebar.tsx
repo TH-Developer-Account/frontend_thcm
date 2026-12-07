@@ -11,6 +11,7 @@ import {
 	Table,
 	UserCheck,
 	Activity,
+	MapPin,
 } from "lucide-react";
 
 import type { SidebarItem } from "../../../layout/layout.types";
@@ -72,6 +73,13 @@ const dealerAuditSidebar: DealerAuditSidebarItem[] = [
 		link: DEALER_AUDIT_ROUTES.approvals,
 		show: "canViewApprovals",
 		hideFor: ["admin"],
+	},
+	{
+		id: "geo-test",
+		label: "Geo Capture Test",
+		icon: <MapPin size={20} />,
+		link: DEALER_AUDIT_ROUTES.geoTest,
+		show: "canView",
 	},
 	{
 		id: "tracker",

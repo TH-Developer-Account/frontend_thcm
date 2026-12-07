@@ -21,7 +21,7 @@ export const DEALER_AUDIT_ROUTES = {
 	myAudits: `${DEALER_AUDIT_BASE_PATH}/my-audits`,
 	reviewQueue: `${DEALER_AUDIT_BASE_PATH}/review-queue`,
 	approvals: `${DEALER_AUDIT_BASE_PATH}/approvals`,
-
+	geoTest: `${DEALER_AUDIT_BASE_PATH}/geo-test`,
 	// Audit cycle (one launch = many dealer audits).
 	cycles: {
 		create: `${DEALER_AUDIT_BASE_PATH}/cycles/create`,

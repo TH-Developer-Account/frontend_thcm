@@ -17,16 +17,16 @@ import { useNavigate, useParams } from "react-router-dom";
 import {
 	ArrowLeft,
 	ClipboardClock,
-	FileCode,
-	FileDown,
-	FileSpreadsheet,
-	FileText,
+	// FileCode,
+	// FileDown,
+	// FileSpreadsheet,
+	// FileText,
 	History,
 	Pencil,
 } from "lucide-react";
-import ActionMenu, {
-	type ActionMenuItem,
-} from "../../../components/common/ActionMenu";
+// import ActionMenu, {
+// 	type ActionMenuItem,
+// } from "../../../components/common/ActionMenu";
 import { Alert } from "../../../components/common/Alert";
 import Button from "../../../components/common/Button";
 import Badge from "../../../components/common/Badge";
@@ -69,7 +69,7 @@ import MasterDataTab from "../tabs/MasterDataTab";
 import MaterialCostTrackerTab from "../tabs/MaterialCostTrackerTab";
 import OtherDataTab from "../tabs/OtherDataTab";
 import PurchasingDetailsTab from "../tabs/PurchasingDetailsTab";
-import { useCppExport } from "../hooks/useCppExport";
+// import { useCppExport } from "../hooks/useCppExport";
 
 const LISTING_URL = "/cpp/listing";
 /** The proposer can edit a draft, or a request sent back for clarification. */
@@ -160,7 +160,7 @@ const CppViewPage = () => {
 		useCppDetail(id);
 	const cpp = data as unknown as CppViewDetail | undefined;
 
-	const { exportAs, exportBusy } = useCppExport(id, cpp?.referenceNumber);
+	// const { exportAs, exportBusy } = useCppExport(id, cpp?.referenceNumber);
 
 	const approveStage = useApproveWorkflowStageMutation();
 	const clarifyStage = useClarifyWorkflowStageMutation();
@@ -239,36 +239,36 @@ const CppViewPage = () => {
 		? activeTab
 		: tabs[0].value;
 
-	const exportActions: ActionMenuItem<string>[] = [
-		{
-			id: "export-pdf",
-			label: exportBusy === "pdf" ? "Exporting…" : "PDF",
-			Icon: FileDown,
-			onClick: () => void exportAs("pdf"),
-			disabled: exportBusy !== null,
-		},
-		{
-			id: "export-excel",
-			label: exportBusy === "excel" ? "Exporting…" : "Excel",
-			Icon: FileSpreadsheet,
-			onClick: () => void exportAs("excel"),
-			disabled: exportBusy !== null,
-		},
-		{
-			id: "export-text",
-			label: exportBusy === "text" ? "Exporting…" : "ZINFOUPDATE_ME11",
-			Icon: FileText,
-			onClick: () => void exportAs("text"),
-			disabled: exportBusy !== null,
-		},
-		{
-			id: "export-changeinfo",
-			label: exportBusy === "changeinfo" ? "Exporting…" : "ZCHANGEINFO",
-			Icon: FileCode,
-			onClick: () => void exportAs("changeinfo"),
-			disabled: exportBusy !== null,
-		},
-	];
+	// const exportActions: ActionMenuItem<string>[] = [
+	// 	{
+	// 		id: "export-pdf",
+	// 		label: exportBusy === "pdf" ? "Exporting…" : "PDF",
+	// 		Icon: FileDown,
+	// 		onClick: () => void exportAs("pdf"),
+	// 		disabled: exportBusy !== null,
+	// 	},
+	// 	{
+	// 		id: "export-excel",
+	// 		label: exportBusy === "excel" ? "Exporting…" : "Excel",
+	// 		Icon: FileSpreadsheet,
+	// 		onClick: () => void exportAs("excel"),
+	// 		disabled: exportBusy !== null,
+	// 	},
+	// 	{
+	// 		id: "export-text",
+	// 		label: exportBusy === "text" ? "Exporting…" : "ZINFOUPDATE_ME11",
+	// 		Icon: FileText,
+	// 		onClick: () => void exportAs("text"),
+	// 		disabled: exportBusy !== null,
+	// 	},
+	// 	{
+	// 		id: "export-changeinfo",
+	// 		label: exportBusy === "changeinfo" ? "Exporting…" : "ZCHANGEINFO",
+	// 		Icon: FileCode,
+	// 		onClick: () => void exportAs("changeinfo"),
+	// 		disabled: exportBusy !== null,
+	// 	},
+	// ];
 
 	/* ------------------------- approve / clarify -------------------------- */
 
@@ -364,7 +364,7 @@ const CppViewPage = () => {
 							onClick={() => navigate(`/cpp/${cpp.id}/edit`)}
 						/>
 					) : null}
-					{cpp ? (
+					{/* {cpp ? (
 						<ActionMenu
 							size="sm"
 							row={cpp.id}
@@ -373,7 +373,7 @@ const CppViewPage = () => {
 							triggerLabel="Export"
 							triggerVariant="brand"
 						/>
-					) : null}
+					) : null} */}
 				</>
 			}
 		/>

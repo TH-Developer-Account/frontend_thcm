@@ -11,7 +11,7 @@
 import { ArrowLeft, ArrowRight, Rocket } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-
+import type { DealerPageQuery } from "../cycle/dealer-cycle.api";
 import { Alert } from "../../../../components/common/Alert";
 import Button from "../../../../components/common/Button";
 import Card from "../../../../components/common/Card";
@@ -125,10 +125,17 @@ export default function CreateAuditCyclePage() {
 			? `FY ${values.year}`
 			: `Q${values.quarter ?? ""}`;
 
+	const [dealerQuery, setDealerQuery] = useState<DealerPageQuery>({
+		page: 1,
+		search: "",
+		facility: "",
+		sortBy: "name",
+		sortOrder: "asc",
+	});
 	const candidates = useDealerCandidates({
 		enabled: stepIndex >= 1,
-		templateId: values.templateId,
 		period,
+		query: dealerQuery,
 	});
 	const dealerList = candidates.dealers;
 	const zoneByDealer = useMemo(
@@ -412,14 +419,19 @@ export default function CreateAuditCyclePage() {
 
 						{step === "DEALERS" ? (
 							<CycleDealersStep
-								dealers={dealerList}
+								dealers={candidates.pageDealers}
 								eligibility={candidates.eligibility}
 								selectedIds={effectiveValues.dealerIds}
 								error={errors.dealerIds}
 								isLoading={candidates.isLoading}
+								isFetching={candidates.isFetching}
 								isDisabled={launch.isPending}
 								periodType={values.periodType}
 								periodShort={periodShort}
+								query={dealerQuery}
+								totalItems={candidates.totalItems}
+								totalPages={candidates.totalPages}
+								onQueryChange={setDealerQuery}
 								onChange={(dealerIds) => patch({ dealerIds })}
 							/>
 						) : null}
