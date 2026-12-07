@@ -9,19 +9,19 @@ import { SearchInput } from "../../../../components/forms/SearchInput";
 import AuditTemplateSummaryPanel, {
 	type AuditTemplateSummaryRow,
 } from "./AuditTemplateSummaryPanel";
-import type { AuditTemplateLayout } from "./audit-template.schemas";
+import type { AuditTemplateLayout } from "./audit-template.schemas.ts";
 import type {
 	AuditTemplateBuilderValues,
 	AuditTemplateFieldConfig,
 	AuditTemplateParameterFormValues,
 	AuditTemplateSummary,
-} from "./audit.template.types";
+} from "./audit.template.types.ts";
 import {
 	deriveTemplateSummary,
 	getFieldOptionLabel,
 	getParameterMaxScore,
 	sortScoreLevels,
-} from "./audit-template.utils";
+} from "./audit-template.utils.ts";
 
 export type AuditTemplatePreviewVariant = "review" | "view";
 

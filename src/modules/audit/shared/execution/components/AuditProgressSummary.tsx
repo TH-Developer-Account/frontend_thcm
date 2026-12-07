@@ -6,9 +6,9 @@
 import {
 	auditExecutionContent as content,
 	formatAuditMessage as format,
-} from "../audit-execution.content";
-import { formatPercent } from "../audit-execution.format";
-import type { ChecklistProgress, ScoreTotals } from "../audit-execution.utils";
+} from "../audit-execution.content.ts";
+import { formatPercent } from "../audit-execution.format.ts";
+import type { ChecklistProgress, ScoreTotals } from "../audit-execution.utils.ts";
 
 const text = content.progress;
 

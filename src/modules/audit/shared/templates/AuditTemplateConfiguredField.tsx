@@ -12,7 +12,7 @@ import SelectInput from "../../../../components/forms/SelectInput";
 import type {
 	AuditTemplateFieldConfig,
 	AuditTemplateFieldOption,
-} from "./audit.template.types";
+} from "./audit.template.types.ts";
 
 type Props = {
 	config: AuditTemplateFieldConfig;

@@ -7,7 +7,7 @@
 //   • Previous / Next buttons always remain the accessible alternative
 
 import { useCallback, useRef, type TouchEvent } from "react";
-import { AUDIT_EXECUTION_RULES } from "../audit-execution.config";
+import { AUDIT_EXECUTION_RULES } from "../audit-execution.config.ts";
 
 export type SwipeDirection = "next" | "previous";
 

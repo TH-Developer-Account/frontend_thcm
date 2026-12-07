@@ -5,8 +5,8 @@
 import { CircleAlert, CircleCheck, LoaderCircle } from "lucide-react";
 
 import Button from "../../../../../components/common/Button";
-import { auditExecutionContent as content } from "../audit-execution.content";
-import type { SaveStatus } from "../audit-execution.types";
+import { auditExecutionContent as content } from "../audit-execution.content.ts";
+import type { SaveStatus } from "../audit-execution.types.ts";
 
 const text = content.save;
 

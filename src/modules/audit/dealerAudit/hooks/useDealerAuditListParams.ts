@@ -6,13 +6,13 @@
 import { useCallback, useMemo, useState } from "react";
 
 import { useDebounce } from "../../../../hooks/useDebounce";
-import { DEFAULT_AUDIT_LIST_PARAMS, normalizeAuditListParams } from "../dealer-audit.mappers";
+import { DEFAULT_AUDIT_LIST_PARAMS, normalizeAuditListParams } from "../utils/dealer-audit.mappers.ts";
 import type {
 	DealerAuditListParams,
 	DealerAuditQuarter,
 	DealerAuditSortField,
 	DealerAuditStatus,
-} from "../dealer-audit.types";
+} from "../types/dealer-audit.types.ts";
 
 const SEARCH_DEBOUNCE_MS = 400;
 

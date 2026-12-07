@@ -16,18 +16,18 @@ import { Alert } from "../../../../components/common/Alert";
 import DataTable from "../../../../components/ui/tables/DataTable/DataTable";
 import { PageHeader } from "../../../../components/ui/PageHeader";
 import PageSectionLayout from "../../../../layout/PageSectionLayout";
-import { dealerAuditContent as content } from "../dealer-audit.content";
-import { formatPercent } from "../../shared/execution/audit-execution.format";
-import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes";
-import { formatPeriodLabel, getSelectableYears } from "../dealer-audit.sla";
+import { dealerAuditContent as content } from "../content/dealer-audit.content.ts";
+import { formatPercent } from "../../shared/execution/audit-execution.format.ts";
+import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes.ts";
+import { formatPeriodLabel, getSelectableYears } from "../utils/dealer-audit.sla.ts";
 import {
 	AUDIT_STATUS_FILTER_ORDER,
 	getAuditStatusLabel,
-} from "../dealer-audit.status";
+} from "../utils/dealer-audit.status.ts";
 import type {
 	DealerAuditListItem,
 	DealerAuditQuarter,
-} from "../dealer-audit.types";
+} from "../types/dealer-audit.types.ts";
 import { AuditDueLabel } from "../components/AuditStatusBadge";
 import AuditStatusBadge from "../components/AuditStatusBadge";
 import { useDealerAuditList } from "../hooks/useDealerAudits";
@@ -327,9 +327,6 @@ export default function DealerAuditListPage() {
 								params.setSort(field, first.desc ? "desc" : "asc");
 							}}
 							getRowId={(row) => row.id}
-							onRowClick={(row) =>
-								navigate(DEALER_AUDIT_ROUTES.audits.detail(row.id))
-							}
 							emptyTitle={text.emptyTitle}
 							emptyDescription={text.emptyDescription}
 							ariaLabel={text.tableLabel}

@@ -13,23 +13,23 @@ import {
 	revokeFilePreview,
 } from "../../../../components/ui/FileUpload/fileUpload.helpers";
 import type { FileUploadValue } from "../../../../components/ui/FileUpload/fileUpload.types";
-import { getAuditActionErrorMessage } from "../audit-error.utils";
+import { getAuditActionErrorMessage } from "../audit-error.utils.ts";
 import AuditTemplateConfiguredField from "./AuditTemplateConfiguredField";
 import AuditTemplateScoringMatrix from "./AuditTemplateScoringMatrix";
 import {
 	PARAMETER_GUIDANCE_MAX_LENGTH,
 	PARAMETER_TITLE_MAX_LENGTH,
 	TEMPLATE_EVIDENCE_MAX_LIMIT,
-} from "./audit-template.constants";
+} from "./audit-template.constants.ts";
 import type {
 	AuditTemplateLayout,
 	AuditTemplatePhotoUploader,
 	AuditTemplateReferencePhoto,
-} from "./audit-template.schemas";
+} from "./audit-template.schemas.ts";
 import type {
 	AuditTemplateBuildFormValues,
 	AuditTemplateFieldConfig,
-} from "./audit.template.types";
+} from "./audit.template.types.ts";
 
 type Props = {
 	sectionIndex: number;

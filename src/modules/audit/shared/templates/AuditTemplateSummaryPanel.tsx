@@ -13,7 +13,7 @@
 import type { ReactNode } from "react";
 
 import Card from "../../../../components/common/Card";
-import type { AuditTemplateSummary } from "./audit.template.types";
+import type { AuditTemplateSummary } from "./audit.template.types.ts";
 
 export type AuditTemplateSummaryRow = {
 	label: string;

@@ -1423,12 +1423,6 @@
 	/* ---------- Responsive ---------- */
 
 	@media (max-width: 1023px) {
-		.ui-card-header {
-			align-items: stretch;
-			flex-direction: column;
-			padding-inline: var(--space-3);
-		}
-
 		.ui-card-secondary-header {
 			padding-inline: var(--space-3);
 		}
@@ -1447,6 +1441,11 @@
 	}
 
 	@media (max-width: 767px) {
+		.ui-card-header {
+			align-items: stretch;
+			flex-direction: column;
+			padding-inline: var(--space-3);
+		}
 		.ui-card {
 			border-radius: var(--radius-md);
 		}
@@ -8927,7 +8926,17 @@
 		font-weight: var(--font-weight-regular);
 		line-height: var(--line-height-normal);
 	}
+	/* Centred variant: CardEmpty align="center" */
+	.empty-block.empty-block-center {
+		flex-direction: column;
+		padding: var(--space-4) var(--space-3);
+		text-align: center;
+	}
 
+	.empty-block-center .empty-block-copy {
+		align-items: center;
+		text-align: center;
+	}
 	.block-loading {
 		display: flex;
 		min-height: 7rem;
@@ -9534,10 +9543,13 @@
 		}
 	}
 }
-
 /* =====================================================
    METRIC CARD  (components/ui/MetricCard.tsx)
    Label (secondary) → value (large, tabular) → delta / progress → context.
+
+   Tones set --metric-accent (strong colour). Both looks derive their tints
+   from it with color-mix, so a new tone is one line.
+   Looks: default "accent" (top border) and "soft" (tinted card + icon badge).
 ===================================================== */
 
 @layer components {
@@ -9581,6 +9593,8 @@
 		box-shadow: var(--card-shadow, none);
 	}
 
+	/* ---------------- Tones ---------------- */
+
 	.metric-card-brand {
 		--metric-accent: var(--color-brand);
 	}
@@ -9597,6 +9611,38 @@
 		--metric-accent: var(--feedback-error-fg);
 	}
 
+	.metric-card-info {
+		--metric-accent: var(--feedback-info-fg, #2563eb);
+	}
+
+	.metric-card-pending {
+		--metric-accent: var(--color-purple-fg, #7c3aed);
+	}
+
+	.metric-card-blocked {
+		--metric-accent: var(--color-text-secondary, #64748b);
+	}
+
+	.metric-card-teal {
+		--metric-accent: var(--color-teal-fg, #0d9488);
+	}
+
+	.metric-card-info {
+		--metric-accent: var(--feedback-info-fg);
+	}
+
+	.metric-card-pending {
+		--metric-accent: var(--color-metric-purple);
+	}
+
+	.metric-card-teal {
+		--metric-accent: var(--color-metric-teal);
+	}
+
+	.metric-card-blocked {
+		--metric-accent: var(--color-icon-secondary);
+	}
+
 	.metric-card-head {
 		display: flex;
 		align-items: flex-start;
@@ -9611,6 +9657,13 @@
 		line-height: var(--line-height-tight);
 	}
 
+	.metric-card-icon-wrap {
+		display: inline-flex;
+		flex: 0 0 auto;
+		align-items: center;
+		justify-content: center;
+	}
+
 	.metric-card-icon {
 		width: 1.125rem;
 		height: 1.125rem;
@@ -9620,6 +9673,12 @@
 
 	.metric-card-brand .metric-card-icon {
 		color: var(--color-icon-brand);
+	}
+
+	.metric-card-info .metric-card-icon,
+	.metric-card-pending .metric-card-icon,
+	.metric-card-teal .metric-card-icon {
+		color: var(--metric-accent);
 	}
 
 	.metric-card-value-row {
@@ -9750,13 +9809,190 @@
 		line-height: var(--line-height-normal);
 	}
 
+	.metric-card-success .metric-card-progress.is-ok .metric-card-progress-fill {
+		background-color: var(--color-success-solid);
+	}
+
+	.metric-card.is-interactive:hover {
+		background-color: var(--color-bg-muted);
+	}
+
+	.metric-card.is-interactive.is-selected {
+		background-color: var(--color-brand-subtle);
+		border-color: var(--color-brand);
+		box-shadow: none;
+	}
+
+	.metric-card.is-interactive.metric-card-danger .metric-card-value {
+		color: var(--feedback-error-fg);
+	}
+
+	.metric-card.is-interactive.metric-card-warning .metric-card-value {
+		color: var(--feedback-warning-fg);
+	}
+
+	.metric-card-action {
+		position: absolute;
+		inset: 0;
+		border: 0;
+		border-radius: inherit;
+		background: transparent;
+		cursor: pointer;
+	}
+
+	.metric-card-action:focus-visible {
+		outline: none;
+		box-shadow: var(--shadow-focus-strong);
+	}
+
+	/* =====================================================
+	   SOFT LOOK  (variant="soft")
+	   Tinted gradient card, coloured label, icon in a round badge,
+	   optional trend line bottom-right.
+	===================================================== */
+
+	.metric-card-soft {
+		--metric-tint: color-mix(
+			in srgb,
+			var(--metric-accent) 9%,
+			var(--color-bg-surface)
+		);
+		--metric-tint-strong: color-mix(
+			in srgb,
+			var(--metric-accent) 16%,
+			var(--color-bg-surface)
+		);
+		--metric-tint-line: color-mix(
+			in srgb,
+			var(--metric-accent) 22%,
+			var(--color-bg-surface)
+		);
+
+		/* Two columns: label + value on the left, big icon on the right,
+		   then delta / progress / description full width underneath. */
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		column-gap: var(--space-3);
+		row-gap: var(--space-1-5);
+		align-content: start;
+
+		overflow: hidden;
+		min-height: 6.5rem;
+		padding: var(--space-4);
+		border: var(--border-width-default) solid var(--metric-tint-line);
+		border-radius: var(--radius-lg);
+		background-image: linear-gradient(
+			135deg,
+			var(--metric-tint) 0%,
+			var(--color-bg-surface) 100%
+		);
+	}
+
+	/* Neutral tone: no colour to tint with, so stay plain. */
+	.metric-card-soft.metric-card-default {
+		--metric-accent: var(--color-text-secondary);
+	}
+
+	.metric-card-soft .metric-card-label {
+		color: var(--metric-accent);
+		font-weight: var(--font-weight-semibold);
+	}
+
+	/* The head row dissolves so label and icon become grid items. */
+	.metric-card-soft .metric-card-head {
+		display: contents;
+	}
+
+	.metric-card-soft .metric-card-label {
+		grid-column: 1;
+		grid-row: 1;
+		align-self: start;
+	}
+
+	.metric-card-soft .metric-card-value-row {
+		grid-column: 1;
+		grid-row: 2;
+		align-self: end;
+	}
+
+	.metric-card-soft .metric-card-icon-wrap {
+		grid-column: 2;
+		grid-row: 1 / span 2;
+		align-self: center;
+		width: 4rem;
+		height: 4rem;
+		border-radius: var(--radius-full);
+		background-color: var(--metric-tint-strong);
+	}
+
+	.metric-card-soft .metric-card-icon {
+		width: 2.5rem;
+		height: 2.5rem;
+		color: var(--metric-accent);
+	}
+
+	.metric-card-soft .metric-card-value {
+		font-size: var(--font-size-3xl);
+	}
+
+	.metric-card-soft .metric-card-delta,
+	.metric-card-soft .metric-card-progress {
+		grid-column: 1 / -1;
+	}
+
+	/* One line under the value, cut with an ellipsis if it is too long. */
+	.metric-card-soft .metric-card-description {
+		grid-column: 1 / -1;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	/* Leave room for the trend line in the corner. */
+	.metric-card-soft.metric-card-has-trend .metric-card-description {
+		max-width: 60%;
+	}
+
+	/* Clickable overlay must not become a grid item. */
+	.metric-card-soft .metric-card-action {
+		grid-column: auto;
+	}
+
+	.metric-card-trend {
+		position: absolute;
+		right: var(--space-3);
+		bottom: var(--space-3);
+		width: 38%;
+		height: 1.5rem;
+		overflow: visible;
+		pointer-events: none;
+	}
+
+	.metric-card-trend polyline {
+		fill: none;
+		stroke: var(--metric-accent);
+		stroke-width: 1.75;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		vector-effect: non-scaling-stroke;
+	}
+
+	.metric-card-soft.is-interactive:hover {
+		background-color: var(--metric-tint);
+	}
+
+	.metric-card-soft.is-interactive.is-selected {
+		background-color: var(--metric-tint);
+		border-color: var(--metric-accent);
+		box-shadow: none;
+	}
+
 	@media (prefers-reduced-motion: reduce) {
 		.metric-card-progress-fill {
 			transition: none;
 		}
 	}
 }
-
 /* =====================================================
    WORKFLOW STAGE LIST  (components/ui/WorkflowStageList.tsx)
    Vertical stages; current stage ringed in brand; approvers with

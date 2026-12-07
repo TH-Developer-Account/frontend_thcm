@@ -5,7 +5,7 @@
 import {
 	auditExecutionContent as content,
 	formatCount,
-} from "./audit-execution.content";
+} from "./audit-execution.content.ts";
 
 const LOCALE = "en-IN";
 
