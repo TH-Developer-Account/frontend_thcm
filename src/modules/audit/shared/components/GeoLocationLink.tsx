@@ -7,7 +7,7 @@
 import { Check, Copy, ExternalLink, MapPin } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { auditExecutionContent as content } from "../execution/audit-execution.content";
+import { auditExecutionContent as content } from "../execution/audit-execution.content.ts";
 import type { GeoCoordinates } from "./EvidenceCaptureField";
 
 const text = content.evidence;
@@ -67,7 +67,7 @@ export default function GeoLocationLink({
 
 	// 0,0 is what the server sends when no location was stored.
 	if (location.latitude === 0 && location.longitude === 0) {
-		return <p className="text-xs text-fg-muted">{text.locationMissing}</p>;
+		return <p className="text-sm text-fg-muted">{text.locationMissing}</p>;
 	}
 
 	const handleCopy = async () => {
@@ -79,27 +79,27 @@ export default function GeoLocationLink({
 	};
 
 	return (
-		<div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-fg-secondary">
-			<MapPin className="size-3.5 shrink-0" aria-hidden="true" />
+		<div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-fg-secondary">
+			<MapPin className="size-4 shrink-0" aria-hidden="true" />
 			<a
 				href={buildGoogleMapsUrl(location)}
 				target="_blank"
 				rel="noopener noreferrer"
-				className="inline-flex min-h-8 items-center gap-1 rounded-sm font-semibold tabular-nums text-accent-text underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+				className="inline-flex min-h-9 items-center gap-1 rounded-sm font-semibold tabular-nums text-accent-text underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
 			>
 				{coordinates}
-				<ExternalLink className="size-3" aria-hidden="true" />
+				<ExternalLink className="size-4" aria-hidden="true" />
 				<span className="sr-only">{text.openInMaps}</span>
 			</a>
 			<button
 				type="button"
 				onClick={handleCopy}
-				className="inline-flex min-h-8 items-center gap-1 rounded border border-line-strong bg-surface px-2 font-semibold text-fg-label hover:border-accent hover:text-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+				className="inline-flex min-h-9 items-center gap-1 rounded border border-line-strong bg-surface px-2.5 font-semibold text-fg-label hover:border-accent hover:text-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
 			>
 				{copied ? (
-					<Check className="size-3" aria-hidden="true" />
+					<Check className="size-4" aria-hidden="true" />
 				) : (
-					<Copy className="size-3" aria-hidden="true" />
+					<Copy className="size-4" aria-hidden="true" />
 				)}
 				<span aria-live="polite">
 					{copied ? text.copied : text.copyCoordinates}

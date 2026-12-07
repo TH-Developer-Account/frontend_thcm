@@ -26,41 +26,41 @@ import SelectInput from "../../../../components/forms/SelectInput";
 import { PageHeader } from "../../../../components/ui/PageHeader";
 import DataTable from "../../../../components/ui/tables/DataTable/DataTable";
 import PageSectionLayout from "../../../../layout/PageSectionLayout";
-import { getAuditActionErrorMessage } from "../../shared/audit-error.utils";
-import { dealerCycleApi } from "../cycle/dealer-cycle.api";
-import AuditSummaryCard from "../cycle/components/AuditSummaryCard";
+import { getAuditActionErrorMessage } from "../../shared/audit-error.utils.ts";
+import { dealerCycleApi } from "../api/dealer-cycle.api.ts";
+import AuditSummaryCard from "../components/AuditSummaryCard";
 import {
 	dealerCycleContent as content,
 	formatCycleMessage as format,
-} from "../cycle/dealer-cycle.content";
+} from "../content/dealer-cycle.content.ts";
 import {
 	buildAuditsCsv,
 	canRemindAudit,
 	isAuditOverdue,
-} from "../cycle/dealer-cycle.logic";
+} from "../utils/dealer-cycle.logic.ts";
 import {
 	useSendReminders,
 	useTrackerSummary,
-} from "../cycle/hooks/useDealerCycle";
+} from "../hooks/useDealerCycle";
 import { AuditDueLabel } from "../components/AuditStatusBadge";
 import AuditStatusBadge from "../components/AuditStatusBadge";
 import {
 	ConfirmActionDialog,
 	ReassignReviewerDialog,
 } from "../components/AuditWorkflowDialogs";
-import { dealerAuditContent } from "../dealer-audit.content";
-import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes";
-import { formatPeriodLabel, getSelectableYears } from "../dealer-audit.sla";
+import { dealerAuditContent } from "../content/dealer-audit.content.ts";
+import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes.ts";
+import { formatPeriodLabel, getSelectableYears } from "../utils/dealer-audit.sla.ts";
 import {
 	AUDIT_STATUS_FILTER_ORDER,
 	getAuditStatusLabel,
 	isReportAvailableStatus,
 	isTerminalAuditStatus,
-} from "../dealer-audit.status";
+} from "../utils/dealer-audit.status.ts";
 import type {
 	DealerAuditListItem,
 	DealerAuditQuarter,
-} from "../dealer-audit.types";
+} from "../types/dealer-audit.types.ts";
 import { useDealerAuditSession } from "../hooks/useDealerAuditAccess";
 import { useDealerAuditListParams } from "../hooks/useDealerAuditListParams";
 import { useReassignReviewer } from "../hooks/useDealerAuditMutations";

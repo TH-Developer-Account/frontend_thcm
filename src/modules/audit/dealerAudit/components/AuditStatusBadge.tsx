@@ -5,12 +5,12 @@
 
 import { Badge } from "../../../../components/common/Badge";
 import DueDateLabel from "../../shared/execution/components/DueDateLabel";
-import { computeSlaState, getCalendarDaysUntil } from "../dealer-audit.sla";
+import { computeSlaState, getCalendarDaysUntil } from "../utils/dealer-audit.sla.ts";
 import {
 	getAuditStatusBadgeVariant,
 	getAuditStatusLabel,
-} from "../dealer-audit.status";
-import type { DealerAuditStatus } from "../dealer-audit.types";
+} from "../utils/dealer-audit.status.ts";
+import type { DealerAuditStatus } from "../types/dealer-audit.types.ts";
 
 interface AuditStatusBadgeProps {
 	status: DealerAuditStatus;

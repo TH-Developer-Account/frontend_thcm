@@ -28,14 +28,14 @@ import {
 } from "../../../../components/ui/CardSkeleton";
 import { PageHeader } from "../../../../components/ui/PageHeader";
 import PageSectionLayout from "../../../../layout/PageSectionLayout";
-import { getAuditActionErrorMessage } from "../../shared/audit-error.utils";
+import { getAuditActionErrorMessage } from "../../shared/audit-error.utils.ts";
 import AuditConfirmModal from "../../shared/components/AuditConfirmModal";
 import AuditTemplatePreview from "../../shared/templates/AuditTemplatePreview";
 import {
 	getTemplateStatusBadgeVariant,
 	getTemplateStatusLabel,
-} from "../../shared/templates/audit-template.constants";
-import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes";
+} from "../../shared/templates/audit-template.constants.ts";
+import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes.ts";
 import { useDealerAuditAccess } from "../hooks/useDealerAuditAccess";
 import { useDealerChecklistTemplate } from "../hooks/useDealerChecklistTemplateEditor";
 import {
@@ -45,8 +45,8 @@ import {
 import {
 	DEALER_TEMPLATE_DETAIL_FIELDS,
 	DEALER_TEMPLATE_PARAMETER_FIELDS,
-} from "../templates/dealer-template.config";
-import { mapDealerTemplateToBuilderValues } from "../templates/dealer-template.mappers";
+} from "../config/dealer-template.config.ts";
+import { mapDealerTemplateToBuilderValues } from "../utils/dealer-template.mappers.ts";
 
 export default function DealerChecklistTemplateViewPage() {
 	const navigate = useNavigate();

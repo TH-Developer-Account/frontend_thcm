@@ -8,8 +8,8 @@ import { TriangleAlert } from "lucide-react";
 import {
 	auditExecutionContent as content,
 	formatAuditMessage as format,
-} from "../audit-execution.content";
-import type { AuditValidationResult } from "../audit-execution.validation";
+} from "../audit-execution.content.ts";
+import type { AuditValidationResult } from "../audit-execution.validation.ts";
 
 const text = content.submissionSummary;
 

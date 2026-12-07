@@ -17,7 +17,9 @@ import {
 	CheckCircle2,
 	Download,
 	Eye,
+	ExternalLink,
 	Loader2,
+	MapPin,
 	Plus,
 	RefreshCw,
 	Trash2,
@@ -28,15 +30,12 @@ import {
 
 import { Modal } from "../../../../components/common/Modal";
 import { validateUploadFile } from "../../../../components/ui/FileUpload/fileUpload.helpers";
-import { AUDIT_EXECUTION_RULES } from "../execution/audit-execution.config";
+import { AUDIT_EXECUTION_RULES } from "../execution/audit-execution.config.ts";
 import {
 	auditExecutionContent as content,
 	formatAuditMessage as format,
-} from "../execution/audit-execution.content";
-import GeoLocationLink, {
-	buildGoogleMapsUrl,
-	formatCoordinates,
-} from "../components/GeoLocationLink";
+} from "../execution/audit-execution.content.ts";
+import GeoLocationLink, { buildGoogleMapsUrl } from "./GeoLocationLink";
 
 import type { FileUploadValue } from "../../../../components/ui/FileUpload/fileUpload.types";
 
@@ -296,6 +295,13 @@ export interface EvidenceCaptureFieldProps {
 	compressionQuality?: number;
 	/** Template photo showing what is expected. */
 	referencePhotoUrl?: string | null;
+	/**
+	 * "tiles": reference photo and camera as two large side-by-side tiles.
+	 * "strip": photos in a row, ending in a dashed capture / reference tile.
+	 */
+	layout?: "default" | "tiles" | "strip";
+	/** Photos are uploaded later (on submit), so local ones are not "waiting". */
+	deferred?: boolean;
 }
 
 export const EvidenceCaptureField = React.memo(function EvidenceCaptureField({
@@ -312,7 +318,11 @@ export const EvidenceCaptureField = React.memo(function EvidenceCaptureField({
 	maxDimension = 1600,
 	compressionQuality = 0.75,
 	referencePhotoUrl,
+	layout = "default",
+	deferred = false,
 }: EvidenceCaptureFieldProps) {
+	const isTiles = layout === "tiles";
+	const isStrip = layout === "strip";
 	const inputRef = React.useRef<HTMLInputElement>(null);
 	const inputId = React.useId();
 	const errorId = `${inputId}-error`;
@@ -340,7 +350,8 @@ export const EvidenceCaptureField = React.memo(function EvidenceCaptureField({
 
 	const canAddMore = value.length < maxFiles;
 	const uploadedCount = value.filter(
-		(p) => p.uploadStatus === "UPLOADED",
+		(p) =>
+			p.uploadStatus === "UPLOADED" || (deferred && p.uploadStatus === "LOCAL"),
 	).length;
 	const canCapture = !disabled && !readOnly && canAddMore && !isCapturing;
 	const displayedError = error ?? captureError ?? undefined;
@@ -418,15 +429,17 @@ export const EvidenceCaptureField = React.memo(function EvidenceCaptureField({
 			{!isOnline ? (
 				<p className="mb-2 inline-flex items-center gap-1 text-xs font-medium text-caution-text">
 					<WifiOff className="size-3.5" aria-hidden="true" />
-					{text.offlineNotice}
+					{deferred ? text.offlineDeferred : text.offlineNotice}
 				</p>
 			) : null}
 
 			{!readOnly ? (
 				<>
-					<p className="mb-2 text-xs text-fg-secondary">
-						{text.permissionHint}
-					</p>
+					{!isStrip ? (
+						<p className="mb-2 text-xs text-fg-secondary">
+							{text.permissionHint}
+						</p>
+					) : null}
 					<input
 						id={inputId}
 						ref={inputRef}
@@ -442,52 +455,148 @@ export const EvidenceCaptureField = React.memo(function EvidenceCaptureField({
 				</>
 			) : null}
 
-			<div className="flex flex-wrap items-center gap-2">
-				{!readOnly ? (
-					<button
-						type="button"
-						onClick={openCamera}
-						disabled={!canCapture}
-						className="inline-flex min-h-11 items-center gap-2 rounded-md border border-line-strong bg-surface px-3 text-xs font-semibold text-fg-label transition-colors hover:border-accent hover:text-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50"
-					>
-						{isCapturing ? (
-							<Loader2 className="size-4 animate-spin" aria-hidden="true" />
-						) : value.length === 0 ? (
-							<Camera className="size-4" aria-hidden="true" />
-						) : (
-							<Plus className="size-4" aria-hidden="true" />
-						)}
-						{isCapturing
-							? text.processing
-							: value.length === 0
-								? text.takePhoto
-								: text.addPhoto}
-					</button>
-				) : null}
+			{isTiles ? (
+				<div className="audit-photo-tiles">
+					{referencePhotoUrl ? (
+						<button
+							type="button"
+							className="audit-photo-tile"
+							onClick={() => setShowReference(true)}
+							aria-label={text.viewReference}
+						>
+							<img src={referencePhotoUrl} alt="" loading="lazy" />
+							<span className="audit-photo-tile-caption">
+								<Eye className="size-3.5" aria-hidden="true" />
+								{text.referencePhoto}
+							</span>
+						</button>
+					) : null}
+					{!readOnly ? (
+						<button
+							type="button"
+							className="audit-photo-tile audit-photo-tile-capture"
+							onClick={openCamera}
+							disabled={!canCapture}
+						>
+							{isCapturing ? (
+								<Loader2 className="size-6 animate-spin" aria-hidden="true" />
+							) : (
+								<Camera className="size-6" aria-hidden="true" />
+							)}
+							<span className="text-sm font-semibold">
+								{isCapturing
+									? text.processing
+									: value.length === 0
+										? text.takePhoto
+										: text.addPhoto}
+							</span>
+							<span className="text-xs tabular-nums">
+								{format(text.counter, { count: uploadedCount, max: maxFiles })}
+								{required && uploadedCount < minFiles
+									? ` · ${format(text.minimumRequired, { min: minFiles })}`
+									: ""}
+							</span>
+						</button>
+					) : null}
+				</div>
+			) : isStrip ? null : (
+				<div className="flex flex-wrap items-center gap-2">
+					{!readOnly ? (
+						<button
+							type="button"
+							onClick={openCamera}
+							disabled={!canCapture}
+							className="inline-flex min-h-11 items-center gap-2 rounded-md border border-line-strong bg-surface px-3 text-xs font-semibold text-fg-label transition-colors hover:border-accent hover:text-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50"
+						>
+							{isCapturing ? (
+								<Loader2 className="size-4 animate-spin" aria-hidden="true" />
+							) : value.length === 0 ? (
+								<Camera className="size-4" aria-hidden="true" />
+							) : (
+								<Plus className="size-4" aria-hidden="true" />
+							)}
+							{isCapturing
+								? text.processing
+								: value.length === 0
+									? text.takePhoto
+									: text.addPhoto}
+						</button>
+					) : null}
 
-				<span className="text-xs font-medium tabular-nums text-fg-secondary">
-					{format(text.counter, { count: uploadedCount, max: maxFiles })}
-					{required && uploadedCount < minFiles
-						? ` · ${format(text.minimumRequired, { min: minFiles })}`
-						: ""}
-				</span>
-			</div>
+					<span className="text-xs font-medium tabular-nums text-fg-secondary">
+						{format(text.counter, { count: uploadedCount, max: maxFiles })}
+						{required && uploadedCount < minFiles
+							? ` · ${format(text.minimumRequired, { min: minFiles })}`
+							: ""}
+					</span>
+				</div>
+			)}
 
-			{value.length > 0 || referencePhotoUrl ? (
-				<ul className="mt-3 grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
+			{isStrip || value.length > 0 || (referencePhotoUrl && !isTiles) ? (
+				<ul
+					className={
+						isStrip
+							? "audit-photo-strip"
+							: "mt-3 grid grid-cols-2 gap-3 sm:flex sm:flex-wrap"
+					}
+				>
 					{value.map((photo) => (
 						<li key={photo.id}>
 							<PhotoCard
 								photo={photo}
 								readOnly={readOnly}
 								disabled={disabled}
+								deferred={deferred}
 								onPreview={() => setPreviewPhoto(photo)}
 								onRetry={() => onRetry(photo.id)}
 								onRemove={() => onRemove(photo.id)}
 							/>
 						</li>
 					))}
-					{referencePhotoUrl ? (
+					{isStrip ? (
+						<li>
+							<div className="audit-strip-tile">
+								{referencePhotoUrl ? (
+									<img src={referencePhotoUrl} alt="" loading="lazy" />
+								) : null}
+								<button
+									type="button"
+									className="audit-strip-capture"
+									onClick={openCamera}
+									disabled={!canCapture}
+								>
+									{isCapturing ? (
+										<Loader2
+											className="size-5 animate-spin"
+											aria-hidden="true"
+										/>
+									) : (
+										<Camera className="size-5" aria-hidden="true" />
+									)}
+									<span>
+										{isCapturing ? text.processing : text.tapToCapture}
+									</span>
+								</button>
+								{referencePhotoUrl ? (
+									<button
+										type="button"
+										className="audit-strip-reference"
+										onClick={() => setShowReference(true)}
+										aria-label={text.viewReference}
+									>
+										<Eye className="size-3" aria-hidden="true" />
+										{text.reference}
+									</button>
+								) : null}
+							</div>
+							{referencePhotoUrl ? (
+								<p className="mt-1 text-xs text-fg-secondary">
+									{text.expectedView}
+								</p>
+							) : null}
+						</li>
+					) : null}
+					{referencePhotoUrl && !isTiles && !isStrip ? (
 						<li>
 							<button
 								type="button"
@@ -511,6 +620,15 @@ export const EvidenceCaptureField = React.memo(function EvidenceCaptureField({
 						</li>
 					) : null}
 				</ul>
+			) : null}
+
+			{isStrip && !readOnly ? (
+				<p className="mt-2 text-xs text-fg-secondary">
+					{required && uploadedCount < minFiles
+						? `${format(text.minimumRequired, { min: minFiles })}. `
+						: ""}
+					{text.permissionHint}
+				</p>
 			) : null}
 
 			{displayedError ? (
@@ -575,6 +693,7 @@ interface PhotoCardProps {
 	photo: LivePhotoValue;
 	readOnly: boolean;
 	disabled: boolean;
+	deferred: boolean;
 	onPreview: () => void;
 	onRetry: () => void;
 	onRemove: () => void;
@@ -584,13 +703,15 @@ const PhotoCard = React.memo(function PhotoCard({
 	photo,
 	readOnly,
 	disabled,
+	deferred,
 	onPreview,
 	onRetry,
 	onRemove,
 }: PhotoCardProps) {
 	const isUploading = photo.uploadStatus === "UPLOADING";
 	const isFailed = photo.uploadStatus === "FAILED";
-	const isQueued = photo.uploadStatus === "LOCAL";
+	const isLocal = photo.uploadStatus === "LOCAL";
+	const isQueued = isLocal && !deferred;
 
 	return (
 		<div className="w-full sm:w-44">
@@ -642,7 +763,7 @@ const PhotoCard = React.memo(function PhotoCard({
 
 			{/* Status is always text + icon, never colour alone. */}
 			<p
-				className="mt-1 flex items-center gap-1 text-xs font-medium leading-tight"
+				className="mt-1 flex items-center gap-1.5 text-sm font-medium leading-tight"
 				aria-live="polite"
 			>
 				{isUploading ? (
@@ -672,28 +793,41 @@ const PhotoCard = React.memo(function PhotoCard({
 							className="size-3 text-positive-text"
 							aria-hidden="true"
 						/>
-						<span className="text-positive-text">{text.uploaded}</span>
+						<span className="text-positive-text">
+							{isLocal ? text.added : text.uploaded}
+						</span>
 					</>
 				)}
 			</p>
 
 			{hasLocation(photo.location) ? (
-				<div className="text-xs leading-snug text-fg-muted">
+				<div className="mt-1 space-y-1 text-sm leading-snug text-fg-secondary">
+					<p className="flex items-start gap-1.5 tabular-nums">
+						<MapPin
+							className="mt-0.5 size-4 shrink-0 text-fg-muted"
+							aria-hidden="true"
+						/>
+						<span className="break-words">
+							{text.latitude} {photo.location.latitude.toFixed(5)}
+							<br />
+							{text.longitude} {photo.location.longitude.toFixed(5)}
+						</span>
+					</p>
 					<a
 						href={buildGoogleMapsUrl(photo.location)}
 						target="_blank"
 						rel="noopener noreferrer"
-						className="inline-flex min-h-8 items-center font-semibold tabular-nums text-accent-text underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-focus"
+						className="inline-flex min-h-9 items-center gap-1.5 text-sm font-semibold text-accent-text underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-focus"
 					>
-						{formatCoordinates(photo.location)}
-						<span className="sr-only"> {text.openInMaps}</span>
+						{text.viewOnMap}
+						<ExternalLink className="size-4" aria-hidden="true" />
 					</a>
-					<span className="block tabular-nums">
-						{formatStampTime(photo.location.capturedAt)}
-					</span>
+					<p className="tabular-nums text-fg-muted">
+						{text.takenAt} {formatStampTime(photo.location.capturedAt)}
+					</p>
 				</div>
 			) : (
-				<p className="mt-0.5 text-xs text-fg-muted">{text.locationMissing}</p>
+				<p className="mt-1 text-sm text-fg-muted">{text.locationMissing}</p>
 			)}
 
 			{readOnly && photo.uploadStatus === "UPLOADED" ? (

@@ -5,23 +5,31 @@
 
 import {
 	Check,
+	ChevronRight,
 	CircleCheck,
 	CircleDashed,
 	MessageSquareWarning,
 } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
 
-import { auditExecutionContent as content } from "../audit-execution.content";
+import { Badge } from "../../../../../components/common/Badge";
+import Card from "../../../../../components/common/Card";
+import {
+	auditExecutionContent as content,
+	formatAuditMessage as format,
+} from "../audit-execution.content.ts";
 import type {
 	AuditChecklistItem,
 	AuditChecklistSection,
-} from "../audit-execution.types";
+} from "../audit-execution.types.ts";
 import {
 	formatScore,
 	getItemWorkState,
 	getSectionProgress,
+	hasScoreChanged,
+	isItemReviewed,
 	type ItemWorkState,
-} from "../audit-execution.utils";
+} from "../audit-execution.utils.ts";
 
 const text = content.itemList;
 
@@ -42,11 +50,128 @@ const STATE_CLASS: Record<ItemWorkState, string> = {
 	PENDING: "text-fg-muted",
 };
 
+/** A score coloured by where it falls on the parameter's own scale. */
+export function ScoreChip({
+	score,
+	min,
+	max,
+}: {
+	score: number | null;
+	min: number;
+	max: number;
+}) {
+	const ratio =
+		score === null ? null : max === min ? 1 : (score - min) / (max - min);
+	const tone =
+		ratio === null
+			? "border-line bg-surface-muted text-fg-secondary"
+			: ratio < 0.4
+				? "border-danger-line bg-danger-bg text-danger-text"
+				: ratio < 0.75
+					? "border-caution-line bg-caution-bg text-caution-text"
+					: "border-positive-line bg-positive-bg text-positive-text";
+	return (
+		<span
+			className={`inline-flex min-w-7 justify-center rounded-md border px-1.5 py-0.5 text-xs font-semibold tabular-nums ${tone}`}
+		>
+			{score ?? "—"}
+		</span>
+	);
+}
+
+export function ReviewDecisionBadge({ item }: { item: AuditChecklistItem }) {
+	const decision = item.review?.decision ?? "PENDING";
+	return (
+		<Badge
+			size="sm"
+			variant={
+				decision === "ACCEPTED"
+					? "success"
+					: decision === "CLARIFICATION_REQUIRED"
+						? "warning"
+						: "neutral"
+			}
+		>
+			{decision === "PENDING"
+				? text.decisionPending
+				: content.review.decisions[decision]}
+		</Badge>
+	);
+}
+
+interface ReviewRowProps {
+	item: AuditChecklistItem;
+	showReviewer: boolean;
+	scoreLabel: string;
+}
+
+function ReviewRow({ item, showReviewer, scoreLabel }: ReviewRowProps) {
+	const reviewed = showReviewer && isItemReviewed(item);
+	const reviewerScore = reviewed ? (item.review?.score ?? null) : null;
+	return (
+		<>
+			<span className="dealer-ws-number">{item.sequence}</span>
+			<span className="min-w-0 flex-1 space-y-1">
+				<span className="block break-words text-sm font-semibold text-fg">
+					{item.title}
+				</span>
+				<span className="flex flex-wrap items-center gap-1.5 text-xs text-fg-secondary">
+					{item.isScored ? (
+						<>
+							<span>{reviewed ? scoreLabel : text.dealerScored}</span>
+							<ScoreChip
+								score={item.self.score}
+								min={item.minScore}
+								max={item.maxScore}
+							/>
+							{reviewed ? (
+								<>
+									<span aria-hidden="true">→</span>
+									<ScoreChip
+										score={reviewerScore}
+										min={item.minScore}
+										max={item.maxScore}
+									/>
+									{hasScoreChanged(item.self.score, reviewerScore) ? (
+										<span>· {text.scoreChanged}</span>
+									) : null}
+								</>
+							) : null}
+						</>
+					) : null}
+					{showReviewer ? <ReviewDecisionBadge item={item} /> : null}
+				</span>
+			</span>
+			{reviewed ? (
+				<span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-positive text-white">
+					<Check className="size-4" aria-hidden="true" />
+					<span className="sr-only">{text.reviewed}</span>
+				</span>
+			) : (
+				<CircleDashed
+					className="size-6 shrink-0 text-fg-muted"
+					aria-label={text.notReviewed}
+				/>
+			)}
+			<ChevronRight
+				className="size-4 shrink-0 text-fg-muted"
+				aria-hidden="true"
+			/>
+		</>
+	);
+}
+
 interface ChecklistItemListProps {
 	sections: readonly AuditChecklistSection[];
 	/** Show the reviewer's score/decision beside the self-assessed one. */
 	showReviewer: boolean;
 	highlightedItemIds?: ReadonlySet<string>;
+	/** "review": collapsible section cards with dealer → reviewer scores. */
+	variant?: "default" | "review";
+	/** Review layout: whose score follows the dealer's. */
+	isOwnReview?: boolean;
+	/** Review layout: sections open on first render. Default: all. */
+	openSectionIds?: ReadonlySet<string>;
 	/** Renders a router link; keeps this component router-agnostic. */
 	renderLink: (
 		item: AuditChecklistItem,
@@ -59,10 +184,54 @@ export default function ChecklistItemList({
 	sections,
 	showReviewer,
 	highlightedItemIds,
+	variant = "default",
+	isOwnReview = true,
+	openSectionIds,
 	renderLink,
 }: ChecklistItemListProps) {
+	if (variant === "review") {
+		return (
+			<div className="space-y-3">
+				{sections.map((section) => (
+					<Card
+						key={section.id}
+						variant="outlined"
+						padding="none"
+						accordion
+						defaultExpanded={openSectionIds?.has(section.id) ?? true}
+						titleAs="h3"
+						title={section.name}
+						actions={
+							<span className="text-xs text-fg-secondary">
+								{format(text.sectionCount, { count: section.items.length })}
+							</span>
+						}
+					>
+						<ul>
+							{section.items.map((item) => (
+								<li key={item.id}>
+									{renderLink(
+										item,
+										"dealer-ws-row",
+										<ReviewRow
+											item={item}
+											showReviewer={showReviewer}
+											scoreLabel={
+												isOwnReview ? text.dealerToYou : text.dealerToReviewer
+											}
+										/>,
+									)}
+								</li>
+							))}
+						</ul>
+					</Card>
+				))}
+			</div>
+		);
+	}
+
 	return (
-		<div className="space-y-5">
+		<div className="space-y-3">
 			{sections.map((section) => {
 				const progress = getSectionProgress(section);
 				return (

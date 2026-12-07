@@ -6,11 +6,11 @@ import { EvidenceCaptureField } from "../../components/EvidenceCaptureField";
 import {
 	auditExecutionContent as content,
 	formatAuditMessage as format,
-} from "../audit-execution.content";
-import { formatAuditDateTime } from "../audit-execution.format";
-import { mapEvidenceToPhoto } from "../audit-execution.mappers";
-import type { AuditChecklistItem } from "../audit-execution.types";
-import { formatScore } from "../audit-execution.utils";
+} from "../audit-execution.content.ts";
+import { formatAuditDateTime } from "../audit-execution.format.ts";
+import { mapEvidenceToPhoto } from "../audit-execution.mappers.ts";
+import type { AuditChecklistItem } from "../audit-execution.types.ts";
+import { formatScore } from "../audit-execution.utils.ts";
 
 const text = content.answer;
 

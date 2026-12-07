@@ -18,37 +18,37 @@ import Card from "../../../../components/common/Card";
 import { StepProgress } from "../../../../components/ui/StepProgress";
 import PageNavigation from "../../../../components/ui/PageNavigation/PageNavigation";
 import PageSectionLayout from "../../../../layout/PageSectionLayout";
-import { getAuditActionErrorMessage } from "../../shared/audit-error.utils";
+import { getAuditActionErrorMessage } from "../../shared/audit-error.utils.ts";
 import {
 	CycleConfirmStep,
 	CycleDealersStep,
 	CycleDetailsStep,
 	CycleReviewersStep,
-} from "../cycle/components/CycleWizardSteps";
+} from "../components/CycleWizardSteps";
 import {
 	dealerCycleContent as content,
 	formatCycleMessage as format,
-} from "../cycle/dealer-cycle.content";
-import { autoAssignReviewers } from "../cycle/dealer-cycle.logic";
+} from "../content/dealer-cycle.content.ts";
+import { autoAssignReviewers } from "../utils/dealer-cycle.logic.ts";
 import {
 	findFirstInvalidStep,
 	validateCycleDealers,
 	validateCycleDetails,
 	validateCycleReviewers,
 	type CycleStepErrors,
-} from "../cycle/dealer-cycle.schemas";
+} from "../schemas/dealer-cycle.schemas.ts";
 import type {
 	CreateAuditCycleFormValues,
 	CycleWizardStepId,
 	ReviewerAssignSource,
-} from "../cycle/dealer-cycle.types";
+} from "../types/dealer-cycle.types.ts";
 import {
 	useDealerCandidates,
 	useLaunchAuditCycle,
 	useReviewerWorkload,
-} from "../cycle/hooks/useDealerCycle";
-import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes";
-import { getPeriodOf } from "../dealer-audit.sla";
+} from "../hooks/useDealerCycle";
+import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes.ts";
+import { getPeriodOf } from "../utils/dealer-audit.sla.ts";
 import { useDealerChecklistTemplates } from "../hooks/useDealerChecklistTemplates";
 
 const text = content.wizard;

@@ -14,14 +14,14 @@ import { useForm } from "react-hook-form";
 
 import Button from "../../../../../components/common/Button";
 import TextareaInput from "../../../../../components/forms/TextareaInput";
-import { AUDIT_EXECUTION_RULES } from "../audit-execution.config";
-import { auditExecutionContent as content } from "../audit-execution.content";
-import { formatAuditDateTime } from "../audit-execution.format";
+import { AUDIT_EXECUTION_RULES } from "../audit-execution.config.ts";
+import { auditExecutionContent as content } from "../audit-execution.content.ts";
+import { formatAuditDateTime } from "../audit-execution.format.ts";
 import {
 	clarificationResponseSchema,
 	type ClarificationResponseFormValues,
-} from "../audit-execution.validation";
-import type { AuditChecklistItem } from "../audit-execution.types";
+} from "../audit-execution.validation.ts";
+import type { AuditChecklistItem } from "../audit-execution.types.ts";
 
 const text = content.clarification;
 
@@ -34,6 +34,8 @@ interface ItemClarificationPanelProps {
 	errorMessage: string | null;
 	onRespond: (response: string) => Promise<void>;
 	onResetError: () => void;
+	/** Reply held by the module and sent on submit: no Send button here. */
+	draft?: { value: string; onChange: (value: string) => void };
 }
 
 export default function ItemClarificationPanel({
@@ -43,6 +45,7 @@ export default function ItemClarificationPanel({
 	errorMessage,
 	onRespond,
 	onResetError,
+	draft,
 }: ItemClarificationPanelProps) {
 	const clarification = item.clarification;
 	const {
@@ -74,7 +77,9 @@ export default function ItemClarificationPanel({
 			</h3>
 
 			<div className="text-sm text-fg">
-				<p className="whitespace-pre-wrap break-words">{clarification.remarks}</p>
+				<p className="whitespace-pre-wrap break-words">
+					{clarification.remarks}
+				</p>
 				<p className="mt-1 text-xs text-fg-secondary tabular-nums">
 					{formatAuditDateTime(clarification.raisedAt)}
 					{clarification.dueAt
@@ -94,8 +99,26 @@ export default function ItemClarificationPanel({
 				</div>
 			) : null}
 
-			{isOpen && canRespond ? (
-				<form noValidate onSubmit={(event) => void handleRespond(event)} data-no-swipe>
+			{isOpen && canRespond && draft ? (
+				<div data-no-swipe>
+					<TextareaInput
+						label={text.responseLabel}
+						placeholder={text.responsePlaceholder}
+						rows={3}
+						maxLength={AUDIT_EXECUTION_RULES.text.clarificationMaxLength}
+						value={draft.value}
+						onChange={(event) => draft.onChange(event.target.value)}
+					/>
+					<p className="mt-1 text-xs text-fg-secondary">{text.sentOnSubmit}</p>
+				</div>
+			) : null}
+
+			{isOpen && canRespond && !draft ? (
+				<form
+					noValidate
+					onSubmit={(event) => void handleRespond(event)}
+					data-no-swipe
+				>
 					<TextareaInput
 						label={text.responseLabel}
 						placeholder={text.responsePlaceholder}

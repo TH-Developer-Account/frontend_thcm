@@ -23,31 +23,31 @@ import PageSectionLayout from "../../../../layout/PageSectionLayout";
 import {
 	dealerAuditContent as content,
 	formatDealerAuditMessage as format,
-} from "../dealer-audit.content";
-import { getAuditActionErrorMessage } from "../../shared/audit-error.utils";
+} from "../content/dealer-audit.content.ts";
+import { getAuditActionErrorMessage } from "../../shared/audit-error.utils.ts";
 import {
 	formatAuditDateTime,
 	formatPercent,
-} from "../../shared/execution/audit-execution.format";
-import { flattenChecklistItems } from "../../shared/execution/audit-execution.utils";
+} from "../../shared/execution/audit-execution.format.ts";
+import { flattenChecklistItems } from "../../shared/execution/audit-execution.utils.ts";
 import {
 	PageError,
 	PageLoading,
 	PageNoAccess,
-} from "../cycle/components/AuditPageStates";
+} from "../components/AuditPageStates";
 import AuditStatusBadge from "../components/AuditStatusBadge";
 import {
 	DeficiencyList,
 	ScoreRing,
-} from "../cycle/components/AuditReviewSections";
+} from "../components/AuditReviewSections";
 import { ResendReportDialog } from "../components/AuditWorkflowDialogs";
-import { dealerCycleContent as cycleContent } from "../cycle/dealer-cycle.content";
-import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes";
-import { formatPeriodLabel } from "../dealer-audit.sla";
+import { dealerCycleContent as cycleContent } from "../content/dealer-cycle.content.ts";
+import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes.ts";
+import { formatPeriodLabel } from "../utils/dealer-audit.sla.ts";
 import {
 	DEALER_AUDIT_ACTION_MESSAGES,
 	isReportAvailableStatus,
-} from "../dealer-audit.status";
+} from "../utils/dealer-audit.status.ts";
 import { useAuditPermissions } from "../hooks/useDealerAuditAccess";
 import {
 	useDealerAudit,

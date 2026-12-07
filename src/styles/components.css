@@ -9627,6 +9627,22 @@
 		--metric-accent: var(--color-teal-fg, #0d9488);
 	}
 
+	.metric-card-info {
+		--metric-accent: var(--feedback-info-fg);
+	}
+
+	.metric-card-pending {
+		--metric-accent: var(--color-metric-purple);
+	}
+
+	.metric-card-teal {
+		--metric-accent: var(--color-metric-teal);
+	}
+
+	.metric-card-blocked {
+		--metric-accent: var(--color-icon-secondary);
+	}
+
 	.metric-card-head {
 		display: flex;
 		align-items: flex-start;

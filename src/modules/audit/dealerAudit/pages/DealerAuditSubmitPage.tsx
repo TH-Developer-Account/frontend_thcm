@@ -2,7 +2,8 @@
 //
 // The last step for a dealer: one page that says clearly whether everything is
 // complete, lists anything missing with a "Go to item" jump, and offers a single
-// Submit button. Validation uses server-confirmed checklist data only.
+// Submit button. Answers and photos are held until here: Submit sends them all,
+// then submits the audit (or the clarification replies).
 
 import { Send } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -14,27 +15,34 @@ import Card from "../../../../components/common/Card";
 import PageNavigation from "../../../../components/ui/PageNavigation/PageNavigation";
 import { PageHeader } from "../../../../components/ui/PageHeader";
 import PageSectionLayout from "../../../../layout/PageSectionLayout";
-import { getAuditActionErrorMessage } from "../../shared/audit-error.utils";
+import { getAuditActionErrorMessage } from "../../shared/audit-error.utils.ts";
 import {
 	flattenChecklistItems,
 	getSectionProgress,
-} from "../../shared/execution/audit-execution.utils";
+} from "../../shared/execution/audit-execution.utils.ts";
 import AuditSubmissionSummary from "../../shared/execution/components/AuditSubmissionSummary";
 import { ConfirmActionDialog } from "../components/AuditWorkflowDialogs";
+import { DiscardChangesDialog } from "../components/AuditWorkflowActions";
 import {
 	PageError,
 	PageLoading,
 	PageNoAccess,
-} from "../cycle/components/AuditPageStates";
+} from "../components/AuditPageStates";
 import {
 	dealerCycleContent as content,
 	formatCycleMessage as format,
-} from "../cycle/dealer-cycle.content";
-import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes";
-import { validateAuditForSubmission } from "../dealer-audit.schemas";
-import type { DealerAuditSection } from "../dealer-audit.types";
+} from "../content/dealer-cycle.content.ts";
+import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes.ts";
+import { validateAuditForSubmission } from "../schemas/dealer-audit.schemas.ts";
+import type { DealerAuditSection } from "../types/dealer-audit.types.ts";
 import { useAuditPermissions } from "../hooks/useDealerAuditAccess";
-import { useSubmitAudit } from "../hooks/useDealerAuditMutations";
+import { useSendDealerAnswers } from "../hooks/useDealerAuditMutations";
+import {
+	clearAuditDrafts,
+	hasDealerDrafts,
+	useDealerDraftSections,
+} from "../hooks/useChecklistItemDraft";
+import { isClarificationStatus } from "../utils/dealer-audit.status.ts";
 import {
 	useDealerAudit,
 	useDealerAuditChecklist,
@@ -43,7 +51,11 @@ import {
 const text = content.submit;
 
 /** What is about to be submitted, section by section. */
-function SectionSummary({ sections }: { sections: readonly DealerAuditSection[] }) {
+function SectionSummary({
+	sections,
+}: {
+	sections: readonly DealerAuditSection[];
+}) {
 	return (
 		<Card variant="outlined" title="Summary" padding="compact">
 			<ul className="divide-y divide-line">
@@ -75,7 +87,8 @@ function SectionSummary({ sections }: { sections: readonly DealerAuditSection[] 
 								</p>
 							</div>
 							<p className="shrink-0 text-sm tabular-nums text-fg-secondary">
-								Avg score <span className="font-semibold text-fg">{average}</span>
+								Avg score{" "}
+								<span className="font-semibold text-fg">{average}</span>
 							</p>
 						</li>
 					);
@@ -91,16 +104,15 @@ export default function DealerAuditSubmitPage() {
 	const auditQuery = useDealerAudit(auditId);
 	const checklistQuery = useDealerAuditChecklist(auditId);
 	const permissions = useAuditPermissions(auditQuery.data);
-	const submit = useSubmitAudit();
-	const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+	const send = useSendDealerAnswers();
+	const [dialog, setDialog] = useState<"submit" | "discard" | null>(null);
 
-	const items = useMemo(
-		() =>
-			checklistQuery.data
-				? flattenChecklistItems(checklistQuery.data.sections)
-				: [],
+	const serverSections = useMemo(
+		() => checklistQuery.data?.sections ?? [],
 		[checklistQuery.data],
 	);
+	const sections = useDealerDraftSections(auditId ?? "", serverSections);
+	const items = useMemo(() => flattenChecklistItems(sections), [sections]);
 	const audit = auditQuery.data;
 	const validation = useMemo(
 		() => (audit ? validateAuditForSubmission(items, audit.status) : null),
@@ -144,7 +156,12 @@ export default function DealerAuditSubmitPage() {
 			</PageSectionLayout>
 		);
 	}
-	if (!permissions.canSubmitSelfAssessment) {
+	// Our own submit moves the audit on; don't flash "no access" before leaving.
+	if (
+		!permissions.canSubmitSelfAssessment &&
+		!send.isPending &&
+		!send.isSuccess
+	) {
 		return (
 			<PageSectionLayout className="audit-page audit-page-narrow">
 				{back}
@@ -154,10 +171,18 @@ export default function DealerAuditSubmitPage() {
 	}
 
 	const handleSubmitSelfAssessment = async (): Promise<void> => {
-		await submit.mutateAsync({ auditId: audit.id, version: audit.version });
-		setIsConfirmOpen(false);
-		navigate(DEALER_AUDIT_ROUTES.audits.status(audit.id));
+		await send.mutateAsync(audit);
+		void navigate(DEALER_AUDIT_ROUTES.audits.status(audit.id));
 	};
+
+	const checklistPath = DEALER_AUDIT_ROUTES.execution.checklist(audit.id);
+	const cancel = (): void => {
+		if (hasDealerDrafts(audit.id)) setDialog("discard");
+		else void navigate(DEALER_AUDIT_ROUTES.myAudits);
+	};
+	const completed = items.filter((item) => item.self.isComplete).length;
+	const total = items.length;
+	const isClarifying = isClarificationStatus(audit.status);
 
 	const jumpToItem = (itemId: string): void => {
 		void navigate(DEALER_AUDIT_ROUTES.execution.item(audit.id, itemId));
@@ -175,21 +200,21 @@ export default function DealerAuditSubmitPage() {
 				<Card variant="outlined" padding="default">
 					<p className="text-sm font-medium tabular-nums text-fg">
 						{format(content.myAudits.progress, {
-							done: audit.completedItems,
-							total: audit.totalItems,
+							done: completed,
+							total,
 						})}
 					</p>
 					<div
 						className="mt-2 h-3 overflow-hidden rounded-full bg-line"
 						role="progressbar"
 						aria-valuemin={0}
-						aria-valuemax={audit.totalItems}
-						aria-valuenow={audit.completedItems}
+						aria-valuemax={total}
+						aria-valuenow={completed}
 					>
 						<div
 							className="h-full rounded-full bg-positive"
 							style={{
-								width: `${audit.totalItems > 0 ? Math.round((audit.completedItems / audit.totalItems) * 100) : 0}%`,
+								width: `${total > 0 ? Math.round((completed / total) * 100) : 0}%`,
 							}}
 						/>
 					</div>
@@ -205,41 +230,59 @@ export default function DealerAuditSubmitPage() {
 					/>
 				)}
 
-				<SectionSummary sections={checklistQuery.data?.sections ?? []} />
+				<SectionSummary sections={sections} />
 
-				<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+				<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end [&_button]:w-full sm:[&_button]:w-auto">
 					<Button
 						type="button"
-						text="Back to checklist"
-						fullWidth
+						text={content.stepper.cancel}
 						appearance="standard"
-						variant="outline"
-						size="xl"
-						onClick={() =>
-							void navigate(DEALER_AUDIT_ROUTES.execution.checklist(audit.id))
-						}
+						variant="secondary"
+						size="lg"
+						disabled={send.isPending}
+						onClick={cancel}
 					/>
 					<Button
 						type="button"
-						text={text.submit}
-						fullWidth
+						text={content.stepper.backToChecklist}
+						appearance="standard"
+						variant="outline"
+						size="lg"
+						disabled={send.isPending}
+						onClick={() => void navigate(checklistPath)}
+					/>
+					<Button
+						type="button"
+						text={isClarifying ? content.stepper.submitResponses : text.submit}
 						Icon={Send}
 						appearance="standard"
 						variant="brand"
-						size="xl"
-						disabled={!validation.valid}
-						onClick={() => setIsConfirmOpen(true)}
+						size="lg"
+						disabled={!validation.valid || send.isPending}
+						onClick={() => setDialog("submit")}
 					/>
 				</div>
 			</div>
 
 			<ConfirmActionDialog
-				open={isConfirmOpen}
+				open={dialog === "submit"}
 				title={text.confirmTitle}
-				description={text.confirmBody}
+				description={
+					send.progress
+						? format(content.stepper.sending, send.progress)
+						: text.confirmBody
+				}
 				confirmText={text.confirmAction}
-				onClose={() => setIsConfirmOpen(false)}
+				onClose={() => setDialog(null)}
 				onConfirm={handleSubmitSelfAssessment}
+			/>
+			<DiscardChangesDialog
+				open={dialog === "discard"}
+				onClose={() => setDialog(null)}
+				onDiscard={() => {
+					clearAuditDrafts(audit.id);
+					void navigate(DEALER_AUDIT_ROUTES.myAudits);
+				}}
 			/>
 		</PageSectionLayout>
 	);

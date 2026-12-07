@@ -1,38 +1,42 @@
 // modules/audit/dealerAudit/pages/DealerAuditStatusPage.tsx
 //
-// "Where is my audit?" — a four-step progress bar, one plain sentence about
-// what happens next, and the dealer / reviewer / final scoring matrix.
-// Dealers never see reviewer scores or the audit trail; reviewers,
-// approvers and admins do.
+// "Where is my audit?" — a timeline (vertical on phones, horizontal on wider
+// screens). While someone is working on it, a note says what happens next.
+// Once the report exists: section scores, the final score out of 5 and the
+// report download (header on wide screens, pinned to the bottom on phones).
+// Dealers never receive reviewer scores or workflow history from the server,
+// so those dates and that column only show for people who have them.
 
-import { FileText } from "lucide-react";
-import { useMemo } from "react";
+import { Check, Download } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 
+import { Alert } from "../../../../components/common/Alert";
 import Button from "../../../../components/common/Button";
 import Card from "../../../../components/common/Card";
 import { PageHeader } from "../../../../components/ui/PageHeader";
 import PageNavigation from "../../../../components/ui/PageNavigation/PageNavigation";
-import { StepProgress } from "../../../../components/ui/StepProgress";
 import PageSectionLayout from "../../../../layout/PageSectionLayout";
-import { getAuditActionErrorMessage } from "../../shared/audit-error.utils";
-import { flattenChecklistItems } from "../../shared/execution/audit-execution.utils";
+import { getAuditActionErrorMessage } from "../../shared/audit-error.utils.ts";
+import { formatAuditDate } from "../../shared/execution/audit-execution.format.ts";
+import { ScoreChip } from "../../shared/execution/components/ChecklistItemList";
+import { flattenChecklistItems } from "../../shared/execution/audit-execution.utils.ts";
 import AuditStatusBadge from "../components/AuditStatusBadge";
-import { PageError, PageLoading } from "../cycle/components/AuditPageStates";
+import { PageError, PageLoading } from "../components/AuditPageStates";
+import { ScoreRing } from "../components/AuditReviewSections";
 import {
-	ScoreChangeList,
-	ScoreOverview,
-	ScoreRing,
-} from "../cycle/components/AuditReviewSections";
-import { AuditLogSection } from "../../../../components/ui/audit";
-import { dealerCycleContent as content } from "../cycle/dealer-cycle.content";
-import { getAuditProgressStep } from "../cycle/dealer-cycle.logic";
-import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes";
-import { formatPeriodLabel } from "../dealer-audit.sla";
-import {
-	DEALER_AUDIT_ACTION_MESSAGES,
-	isReportAvailableStatus,
-} from "../dealer-audit.status";
+	dealerCycleContent as content,
+	formatCycleMessage as format,
+} from "../content/dealer-cycle.content.ts";
+import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes.ts";
+import { formatPeriodLabel } from "../utils/dealer-audit.sla.ts";
+import { isReportAvailableStatus } from "../utils/dealer-audit.status.ts";
+import type {
+	DealerAudit,
+	DealerAuditHistoryAction,
+	DealerAuditHistoryEntry,
+	DealerAuditReportSection,
+	DealerAuditStatus,
+} from "../types/dealer-audit.types.ts";
 import {
 	useAuditPermissions,
 	useDealerAuditSession,
@@ -40,9 +44,182 @@ import {
 import {
 	useDealerAudit,
 	useDealerAuditChecklist,
+	useDealerAuditHistory,
+	useDealerAuditReport,
 } from "../hooks/useDealerAudits";
 
 const text = content.status;
+
+/** Scores are shown on a 5-point scale. */
+const SCALE = 5;
+const toScale = (
+	value: number | null | undefined,
+	max: number,
+): number | null =>
+	value === null || value === undefined || max <= 0
+		? null
+		: Math.round((value / max) * SCALE * 10) / 10;
+
+/** Index of the timeline step the audit has reached; -1 = not submitted. */
+const reachedStep = (status: DealerAuditStatus): number => {
+	if (isReportAvailableStatus(status)) return 3;
+	switch (status) {
+		case "PENDING_APPROVAL":
+		case "REJECTED":
+			return 2;
+		case "UNDER_REVIEW":
+		case "CLARIFICATION_REQUIRED":
+		case "RECTIFICATION_IN_PROGRESS":
+			return 1;
+		case "SUBMITTED":
+		case "RESUBMITTED":
+			return 0;
+		default:
+			return -1;
+	}
+};
+
+const shortDate = (iso: string | null | undefined): string =>
+	iso
+		? new Date(iso).toLocaleDateString("en-IN", {
+				day: "2-digit",
+				month: "short",
+			})
+		: "";
+
+// ── Timeline ──────────────────────────────────────────────────────────
+
+function Timeline({
+	audit,
+	history,
+}: {
+	audit: DealerAudit;
+	history: readonly DealerAuditHistoryEntry[];
+}) {
+	const reached = reachedStep(audit.status);
+	const happenedAt = (action: DealerAuditHistoryAction) =>
+		history
+			.filter((entry) => entry.action === action)
+			.map((entry) => entry.occurredAt)
+			.sort()
+			.at(-1);
+	const reviewer = reached >= 1 ? audit.assignedReviewer?.name : undefined;
+
+	const steps = [
+		{ label: text.submitted, meta: [shortDate(audit.submittedAt)] },
+		{
+			label: text.underReview,
+			meta: [shortDate(happenedAt("REVIEW_STARTED")), reviewer],
+		},
+		{
+			label: text.pendingApproval,
+			meta: [shortDate(happenedAt("REVIEW_SUBMITTED"))],
+		},
+		{
+			label: text.approved,
+			meta: [shortDate(happenedAt("APPROVED") ?? audit.closedAt)],
+		},
+	];
+
+	return (
+		<ol className="flex flex-col md:flex-row" aria-label={text.stepsAria}>
+			{steps.map((step, index) => {
+				const isDone = index <= reached;
+				const isCurrent = index === reached;
+				const isLast = index === steps.length - 1;
+				return (
+					<li
+						key={step.label}
+						className="relative flex gap-3 pb-5 last:pb-0 md:flex-1 md:flex-col md:items-center md:gap-2 md:pb-0 md:text-center"
+						aria-current={isCurrent ? "step" : undefined}
+					>
+						{isLast ? null : (
+							<span
+								aria-hidden="true"
+								className={`absolute top-7 bottom-0 left-3.5 w-0.5 -translate-x-1/2 md:top-3.5 md:right-[calc(-50%+1.125rem)] md:bottom-auto md:left-[calc(50%+1.125rem)] md:h-0.5 md:w-auto md:translate-x-0 md:-translate-y-1/2 ${
+									index < reached ? "bg-brand" : "bg-line"
+								}`}
+							/>
+						)}
+						<span
+							aria-hidden="true"
+							className={`relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full border-2 ${
+								isDone
+									? "border-brand bg-brand text-white"
+									: "border-line bg-surface"
+							}`}
+						>
+							{isDone ? <Check className="size-4" /> : null}
+						</span>
+						<span className="min-w-0">
+							<span
+								className={`block text-sm font-semibold ${isCurrent ? "text-brand" : "text-fg"}`}
+							>
+								{step.label}
+							</span>
+							<span className="block text-xs text-fg-secondary">
+								{isDone ? step.meta.filter(Boolean).join(" · ") : text.waiting}
+							</span>
+						</span>
+					</li>
+				);
+			})}
+		</ol>
+	);
+}
+
+// ── Section scores ────────────────────────────────────────────────────
+
+function SectionScores({
+	sections,
+}: {
+	sections: readonly DealerAuditReportSection[];
+}) {
+	const hasDealer = sections.some((section) => section.dealerScore != null);
+	const hasReviewer = sections.some((section) => section.reviewerScore != null);
+	const columns = [
+		...(hasDealer ? [{ key: "dealerScore" as const, label: text.dealer }] : []),
+		...(hasReviewer
+			? [{ key: "reviewerScore" as const, label: text.reviewer }]
+			: []),
+		{ key: "score" as const, label: text.final },
+	];
+
+	return (
+		<Card variant="outlined" title={text.sectionScores} padding="compact">
+			<table className="audit-score-table">
+				<thead>
+					<tr>
+						<th scope="col">{text.section}</th>
+						{columns.map((column) => (
+							<th key={column.key} scope="col">
+								{column.label}
+							</th>
+						))}
+					</tr>
+				</thead>
+				<tbody>
+					{sections.map((section) => (
+						<tr key={section.sectionId}>
+							<th scope="row">{section.name}</th>
+							{columns.map((column) => (
+								<td key={column.key}>
+									<ScoreChip
+										score={toScale(section[column.key], section.maxScore)}
+										min={0}
+										max={SCALE}
+									/>
+								</td>
+							))}
+						</tr>
+					))}
+				</tbody>
+			</table>
+		</Card>
+	);
+}
+
+// ── Page ──────────────────────────────────────────────────────────────
 
 export default function DealerAuditStatusPage() {
 	const { auditId } = useParams();
@@ -51,41 +228,43 @@ export default function DealerAuditStatusPage() {
 	const audit = auditQuery.data;
 	const permissions = useAuditPermissions(audit);
 	const { role } = useDealerAuditSession();
+	const isDealer = role === "DEALER";
+
+	const hasReport = audit ? isReportAvailableStatus(audit.status) : false;
+	const reportQuery = useDealerAuditReport(
+		auditId,
+		hasReport && permissions.canDownloadReport,
+	);
+	const historyQuery = useDealerAuditHistory(
+		auditId,
+		permissions.canViewHistory,
+	);
+	// Reviewer remarks exist only in the checklist sent to internal users.
 	const checklistQuery = useDealerAuditChecklist(auditId);
 
-	const showReviewer = permissions.canViewReviewerAssessment;
-	const sections = checklistQuery.data?.sections;
-	const items = useMemo(
-		() => (sections ? flattenChecklistItems(sections) : []),
-		[sections],
-	);
-
-	const back = (
-		<PageNavigation
-			variant="button"
-			direction="back"
-			ariaLabel="Back"
-			to={
-				role === "DEALER"
-					? DEALER_AUDIT_ROUTES.myAudits
-					: role === "REVIEWER" || role === "REVIEWER_MANAGER"
-						? DEALER_AUDIT_ROUTES.reviewQueue
-						: DEALER_AUDIT_ROUTES.audits.list
-			}
-		/>
-	);
+	const navigation = {
+		variant: "button" as const,
+		direction: "back" as const,
+		ariaLabel: "Back",
+		to: isDealer
+			? DEALER_AUDIT_ROUTES.myAudits
+			: role === "REVIEWER" || role === "REVIEWER_MANAGER"
+				? DEALER_AUDIT_ROUTES.reviewQueue
+				: DEALER_AUDIT_ROUTES.audits.list,
+	};
 
 	if (auditQuery.isLoading) {
 		return (
-			<PageSectionLayout className="audit-page audit-page-narrow">
+			<PageSectionLayout className="audit-page">
 				<PageLoading />
 			</PageSectionLayout>
 		);
 	}
 	if (auditQuery.isError || !audit) {
 		return (
-			<PageSectionLayout className="audit-page audit-page-narrow">
-				{back}
+			<PageSectionLayout className="audit-page">
+				<PageNavigation {...navigation} />
+				<PageHeader headerText={text.title} />
 				<PageError
 					message={getAuditActionErrorMessage(auditQuery.error, "audit")}
 					onRetry={() => void auditQuery.refetch()}
@@ -94,94 +273,176 @@ export default function DealerAuditStatusPage() {
 		);
 	}
 
-	const step = getAuditProgressStep(audit.status);
-	const steps = text.steps.map((label, index) => ({ id: index + 1, label }));
+	const reached = reachedStep(audit.status);
+	const report = reportQuery.data;
+	const finalScore = hasReport
+		? toScale(audit.finalScore, audit.maxScore)
+		: null;
+
+	const remarks =
+		permissions.canViewReviewerAssessment && checklistQuery.data
+			? flattenChecklistItems(checklistQuery.data.sections).filter((item) =>
+					item.review?.remarks.trim(),
+				)
+			: [];
+
+	const downloadButton = (fullWidth: boolean) =>
+		report?.downloadUrl && permissions.canDownloadReport ? (
+			<Button
+				type="button"
+				text={text.download}
+				Icon={Download}
+				appearance="standard"
+				variant="brand"
+				size={fullWidth ? "lg" : "md"}
+				fullWidth={fullWidth}
+				onClick={() =>
+					window.open(report.downloadUrl ?? "", "_blank", "noopener,noreferrer")
+				}
+			/>
+		) : null;
+	const hasDownload = Boolean(downloadButton(false));
+
+	// What this person can still do from here.
+	const canFill = isDealer && permissions.canEditSelfAssessment;
+	const canReviewNow =
+		!isDealer &&
+		(audit.status === "UNDER_REVIEW" ||
+			audit.status === "SUBMITTED" ||
+			audit.status === "RESUBMITTED") &&
+		permissions.canReview;
+	const note =
+		isDealer && reached >= 0 && reached < 3 && !canFill
+			? audit.status === "REJECTED"
+				? text.next[audit.status]
+				: text.locked
+			: !hasReport
+				? text.next[audit.status]
+				: null;
 
 	return (
-		<PageSectionLayout className="audit-page audit-page-narrow">
-			{back}
+		<PageSectionLayout className="audit-page">
+			<PageNavigation {...navigation} />
 			<PageHeader
 				headerText={text.title}
-				subtitleText={`${audit.dealerName} · ${formatPeriodLabel(audit.period)}`}
+				subtitleText={`${[audit.dealerName, audit.location].filter(Boolean).join(", ")} · ${formatPeriodLabel(audit.period)}`}
+				headerChildren={
+					hasDownload ? (
+						<div className="hidden justify-end md:flex">
+							{downloadButton(false)}
+						</div>
+					) : undefined
+				}
 			/>
 
-			<div className="audit-stack">
-				<Card variant="outlined" padding="default">
-					<div className="flex flex-wrap items-center justify-between gap-3">
-						<div>
-							<p className="mb-1 text-xs font-medium text-fg-secondary">
-								{text.current}
-							</p>
-							<AuditStatusBadge status={audit.status} />
-						</div>
-						{isReportAvailableStatus(audit.status) &&
-						permissions.canDownloadReport ? (
-							<Button
-								type="button"
-								text={text.viewReport}
-								Icon={FileText}
-								appearance="standard"
-								variant="brand"
-								onClick={() =>
-									navigate(DEALER_AUDIT_ROUTES.audits.report(audit.id))
-								}
-							/>
-						) : null}
-					</div>
+			<div className={`audit-stack ${hasDownload ? "audit-status-pad" : ""}`}>
+				<div className="md:hidden">
+					<AuditStatusBadge status={audit.status} />
+				</div>
 
-					{step > 0 ? (
-						<div className="mt-4">
-							<StepProgress
-								steps={steps}
-								currentStep={step}
-								ariaLabel={text.stepsAria}
-							/>
-						</div>
-					) : null}
-
-					<div className="mt-4 rounded-lg border-l-4 border-accent bg-accent-subtle p-3">
-						<p className="text-xs font-semibold uppercase tracking-wide text-accent-text">
-							{text.nextStep}
-						</p>
-						<p className="mt-1 text-base text-fg">
-							{text.next[audit.status] ?? ""}
-						</p>
-					</div>
-				</Card>
-
-				{isReportAvailableStatus(audit.status) && audit.finalScore !== null ? (
-					<Card variant="outlined" title="Final score" padding="default">
-						<div className="flex justify-center">
-							<ScoreRing score={audit.finalScore} max={audit.maxScore} />
-						</div>
+				{reached >= 0 ? (
+					<Card variant="outlined" padding="default">
+						<Timeline audit={audit} history={historyQuery.data ?? []} />
 					</Card>
 				) : null}
 
-				{sections && sections.length > 0 ? (
-					<ScoreOverview
-						sections={sections}
-						title={text.scores}
-						showReviewer={showReviewer}
-						showFinal={isReportAvailableStatus(audit.status)}
+				{note ? <p className="audit-status-note">{note}</p> : null}
+
+				{canFill || canReviewNow ? (
+					<div className="flex justify-end">
+						<Button
+							type="button"
+							text={text.openChecklist}
+							appearance="standard"
+							variant="brand"
+							size="lg"
+							onClick={() =>
+								void navigate(DEALER_AUDIT_ROUTES.execution.checklist(audit.id))
+							}
+						/>
+					</div>
+				) : null}
+
+				{hasReport && reportQuery.isError ? (
+					<Alert
+						variant="error"
+						title={getAuditActionErrorMessage(reportQuery.error, "audit")}
+						primaryAction={{
+							label: content.common.retry,
+							onClick: () => void reportQuery.refetch(),
+						}}
 					/>
 				) : null}
 
-				{showReviewer && items.length > 0 ? (
-					<ScoreChangeList items={items} />
-				) : null}
+				{hasReport || remarks.length > 0 ? (
+					<div className={finalScore !== null ? "audit-status-columns" : ""}>
+						{finalScore !== null ? (
+							<Card
+								variant="outlined"
+								padding="default"
+								className="audit-status-final"
+							>
+								<div className="audit-status-score">
+									<ScoreRing
+										score={finalScore}
+										max={SCALE}
+										caption={format(text.outOf, { max: SCALE })}
+									/>
+									<div>
+										<p className="text-sm font-semibold text-fg">
+											{text.finalScore}
+										</p>
+										<p className="text-sm text-fg-secondary">
+											{text.rating}: {text.ratingPending}
+										</p>
+										{audit.closedAt ? (
+											<p className="text-xs text-fg-secondary">
+												{format(text.approvedOn, {
+													date: formatAuditDate(audit.closedAt),
+												})}
+											</p>
+										) : null}
+									</div>
+								</div>
+							</Card>
+						) : null}
 
-				{permissions.canViewHistory ? (
-					<Card variant="outlined" title={text.timeline} padding="compact">
-						<AuditLogSection
-							subjectType="DEALER_AUDIT_INSTANCE"
-							subjectId={audit.id}
-							entityName="dealer audit"
-							actionMessages={DEALER_AUDIT_ACTION_MESSAGES}
-							refreshKey={audit.status}
-						/>
-					</Card>
+						<div className="audit-stack min-w-0">
+							{report && report.sections.length > 0 ? (
+								<SectionScores sections={report.sections} />
+							) : null}
+							{remarks.length > 0 ? (
+								<Card
+									variant="outlined"
+									title={text.reviewerRemarks}
+									padding="compact"
+								>
+									<ul className="space-y-2 text-sm text-fg">
+										{remarks.map((item) => (
+											<li key={item.id} className="break-words">
+												<span className="font-semibold">
+													{item.sequence}. {item.title}:{" "}
+												</span>
+												<span className="whitespace-pre-wrap text-fg-secondary">
+													{item.review?.remarks}
+												</span>
+											</li>
+										))}
+									</ul>
+								</Card>
+							) : null}
+						</div>
+					</div>
 				) : null}
 			</div>
+
+			{hasDownload ? (
+				<div className="audit-sticky-footer md:hidden">
+					<div className="audit-sticky-footer-inner">
+						{downloadButton(true)}
+					</div>
+				</div>
+			) : null}
 		</PageSectionLayout>
 	);
 }

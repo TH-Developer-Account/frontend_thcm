@@ -59,7 +59,7 @@ const percent = (score: number | null, max: number): number =>
 const fill = (template: string, points: number): string =>
 	template.replace("{points}", String(points));
 
-function Delta({
+export function Delta({
 	from,
 	to,
 	labels,
@@ -101,7 +101,7 @@ function Delta({
 	);
 }
 
-function ScoreCell({
+export function ScoreCell({
 	score,
 	max,
 	labels,

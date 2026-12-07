@@ -30,6 +30,10 @@
 		"leaveWithUnsavedDraft": "You have unsaved changes on this parameter. Leave without saving?"
 	},
 	"evidence": {
+		"latitude": "Lat",
+		"longitude": "Long",
+		"takenAt": "Taken",
+		"viewOnMap": "View on map",
 		"download": "Download photo",
 		"referencePhoto": "Reference photo",
 		"viewReference": "View the reference photo",
@@ -44,6 +48,9 @@
 		"permissionHint": "Camera and location access are needed so each photo is verified with where and when it was taken.",
 		"processing": "Processing photo…",
 		"takePhoto": "Take photo",
+		"tapToCapture": "Tap to capture",
+		"reference": "Reference",
+		"expectedView": "Expected view",
 		"addPhoto": "Add another photo",
 		"counter": "{count}/{max} photos",
 		"minimumRequired": "minimum {min} required",
@@ -54,6 +61,8 @@
 		"uploading": "Uploading",
 		"failed": "Upload failed",
 		"queued": "Waiting to upload",
+		"added": "Added",
+		"offlineDeferred": "You are offline. Photos are kept here and sent when you submit.",
 		"uploaded": "Uploaded",
 		"retry": "Retry",
 		"openInMaps": "(opens in Google Maps)",
@@ -90,7 +99,10 @@
 		"scoreLabel": "Your score",
 		"scoreRange": "(min {min}, max {max})",
 		"remarksLabel": "Remarks",
-		"remarksPlaceholder": "Add anything the reviewer should know"
+		"remarksPlaceholder": "Add anything the reviewer should know",
+		"photoEvidence": "Photo evidence",
+		"photoCount": "{count} of {max}",
+		"scoringGuide": "Scoring guide"
 	},
 	"answer": {
 		"score": "Self-assessed score",
@@ -125,6 +137,7 @@
 		"scoreDropBlockedHint": "Too low. Mark for clarification instead."
 	},
 	"clarification": {
+		"sentOnSubmit": "Your response is sent when you press Submit.",
 		"heading": "Clarification",
 		"openHeading": "Clarification requested",
 		"respondedHeading": "Clarification answered",
@@ -141,6 +154,14 @@
 
 	"itemList": {
 		"reviewerScorePrefix": "Reviewer",
+		"dealerScored": "Dealer scored",
+		"dealerToYou": "Dealer → You",
+		"dealerToReviewer": "Dealer → Reviewer",
+		"scoreChanged": "score changed",
+		"decisionPending": "Pending",
+		"reviewed": "Reviewed",
+		"notReviewed": "Not reviewed",
+		"sectionCount": "{count} items",
 		"states": {
 			"CLARIFICATION_OPEN": "Clarification needed",
 			"CLARIFICATION_RESPONDED": "Clarification answered",

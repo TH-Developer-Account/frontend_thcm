@@ -9,6 +9,8 @@
 
 import {
 	BadgeCheck,
+	ChevronLeft,
+	ChevronRight,
 	ClipboardCheck,
 	FileText,
 	MessageSquareWarning,
@@ -18,19 +20,20 @@ import {
 	UserCog,
 	XCircle,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 
 import Button from "../../../../components/common/Button";
-import { dealerAuditContent as content } from "../dealer-audit.content";
-import type { DealerAuditPermissions } from "../dealer-audit.permissions";
-import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes";
-import { validateAuditForSubmission } from "../dealer-audit.schemas";
+import { dealerAuditContent as content } from "../content/dealer-audit.content.ts";
+import { dealerCycleContent } from "../content/dealer-cycle.content.ts";
+import type { DealerAuditPermissions } from "../utils/dealer-audit.permissions.ts";
+import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes.ts";
+import { validateAuditForSubmission } from "../schemas/dealer-audit.schemas.ts";
 import type {
 	DealerAudit,
 	DealerAuditChecklistItem,
-} from "../dealer-audit.types";
-import type { AuditValidationResult } from "../../shared/execution/audit-execution.validation";
+} from "../types/dealer-audit.types.ts";
+import type { AuditValidationResult } from "../../shared/execution/audit-execution.validation.ts";
 import {
 	useApproveAudit,
 	useGenerateReport,
@@ -42,6 +45,7 @@ import {
 	useStartReview,
 	useSubmitAudit,
 } from "../hooks/useDealerAuditMutations";
+import { reviewDrafts } from "../hooks/useReviewItemDraft";
 import AuditSubmissionSummary from "../../shared/execution/components/AuditSubmissionSummary";
 import {
 	ApproveAuditDialog,
@@ -78,6 +82,92 @@ interface AuditWorkflowActionsProps {
 	onOpenReport: () => void;
 	onJumpToItem: (itemId: string) => void;
 	onReAuditCreated: (auditId: string) => void;
+}
+
+const stepText = dealerCycleContent.stepper;
+
+/** Confirms "Cancel": unsent work is deleted. */
+export function DiscardChangesDialog({
+	open,
+	onClose,
+	onDiscard,
+}: {
+	open: boolean;
+	onClose: () => void;
+	onDiscard: () => void;
+}) {
+	return (
+		<ConfirmActionDialog
+			open={open}
+			title={stepText.discardTitle}
+			description={stepText.discardBody}
+			confirmText={stepText.discardConfirm}
+			variant="danger"
+			onClose={onClose}
+			onConfirm={async () => onDiscard()}
+		/>
+	);
+}
+
+interface ItemStepFooterProps {
+	/** null on the first parameter, where the button is Cancel. */
+	onPrevious: (() => void) | null;
+	/** null on the last parameter, where the button is Review & submit. */
+	onNext: (() => void) | null;
+	onCancel: () => void;
+	/** Omitted when there is nothing to submit (read-only). */
+	onReview?: () => void;
+	reviewLabel?: string;
+	/** Short note between the buttons (wide screens). */
+	hint?: ReactNode;
+}
+
+/** Footer used on every parameter screen, dealer and reviewer. */
+export function ItemStepFooter({
+	onPrevious,
+	onNext,
+	onCancel,
+	onReview,
+	reviewLabel = stepText.review,
+	hint,
+}: ItemStepFooterProps) {
+	return (
+		<div className="audit-step-footer">
+			<Button
+				type="button"
+				text={onPrevious ? stepText.previous : stepText.cancel}
+				Icon={onPrevious ? ChevronLeft : undefined}
+				appearance="standard"
+				variant="outline"
+				size="lg"
+				onClick={onPrevious ?? onCancel}
+			/>
+			<div className="audit-step-footer-hint">{hint}</div>
+			{onNext ? (
+				<Button
+					type="button"
+					text={stepText.next}
+					Icon={ChevronRight}
+					iconPosition="right"
+					appearance="standard"
+					variant="brand"
+					size="lg"
+					onClick={onNext}
+				/>
+			) : onReview ? (
+				<Button
+					type="button"
+					text={reviewLabel}
+					Icon={Send}
+					iconPosition="right"
+					appearance="standard"
+					variant="brand"
+					size="lg"
+					onClick={onReview}
+				/>
+			) : null}
+		</div>
+	);
 }
 
 /** Shown after the review is submitted: generate the report, then send it. */
@@ -155,6 +245,9 @@ export default function AuditWorkflowActions({
 	const { mutateAsync: reassignReviewer } = useReassignReviewer();
 	const { mutateAsync: reAudit } = useReAudit();
 
+	// Unsent scores must go out (from the review summary) before the report.
+	const isReviewSubmitted =
+		audit.reviewSubmitted && !reviewDrafts.has(audit.id);
 	const checklistItems = useMemo(() => items ?? [], [items]);
 	const hasChecklist = items !== undefined;
 
@@ -222,11 +315,11 @@ export default function AuditWorkflowActions({
 					/>
 				) : null}
 
-				{permissions.canSubmitReview && audit.reviewSubmitted ? (
+				{permissions.canSubmitReview && isReviewSubmitted ? (
 					<ReportApprovalButtons audit={audit} />
 				) : null}
 
-				{permissions.canSubmitReview && !audit.reviewSubmitted ? (
+				{permissions.canSubmitReview && !isReviewSubmitted ? (
 					<Button
 						type="button"
 						text="Review summary"

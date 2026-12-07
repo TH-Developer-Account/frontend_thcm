@@ -13,19 +13,19 @@ import { FilterTabs } from "../../../../components/ui/FilterTabs";
 import { MetricCard, MetricGrid } from "../../../../components/ui/MetricCard";
 import { PageHeader } from "../../../../components/ui/PageHeader";
 import PageSectionLayout from "../../../../layout/PageSectionLayout";
-import { formatPercent } from "../../shared/execution/audit-execution.format";
-import AuditList from "../cycle/components/AuditList";
+import { formatPercent } from "../../shared/execution/audit-execution.format.ts";
+import AuditList from "../components/AuditList";
 import {
 	computeTrackerSummary,
 	isAuditOverdue,
-} from "../cycle/dealer-cycle.logic";
-import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes";
-import { computeSlaState } from "../dealer-audit.sla";
-import type { DealerAuditListItem } from "../dealer-audit.types";
+} from "../utils/dealer-cycle.logic.ts";
+import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes.ts";
+import { computeSlaState } from "../utils/dealer-audit.sla.ts";
+import type { DealerAuditListItem } from "../types/dealer-audit.types.ts";
 import { useDealerAuditSession } from "../hooks/useDealerAuditAccess";
 import { useAllDealerAudits } from "../hooks/useDealerAudits";
 import AdminAuditDashboard from "./AdminAuditDashboard";
-import RoleAuditDashboard from "../dashboard/RoleAuditDashboard";
+import RoleAuditDashboard from "../components/RoleAuditDashboard";
 
 const COMPLETED: readonly string[] = [
 	"APPROVED",

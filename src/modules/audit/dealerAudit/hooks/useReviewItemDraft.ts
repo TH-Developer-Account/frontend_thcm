@@ -1,36 +1,24 @@
 // modules/audit/dealerAudit/hooks/useReviewItemDraft.ts
 //
-// Editable draft for ONE item's reviewer assessment. Reviews are decisions,
-// so there is no autosave: the reviewer saves explicitly. The draft survives
-// moving between items (memory only) and warns before it would be lost.
+// The reviewer's unsent assessment. Nothing is sent while scoring: decisions
+// are held here (memory only) and sent together by useSendReviewDrafts from
+// the review summary.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 
-import { auditExecutionContent as content } from "../../shared/execution/audit-execution.content";
-import { mapItemToReviewFormValues } from "../dealer-audit.mappers";
+import { mapItemToReviewFormValues } from "../utils/dealer-audit.mappers.ts";
 import {
 	collectReviewItemIssues,
 	type ReviewFieldName,
-} from "../../shared/execution/audit-execution.validation";
+} from "../../shared/execution/audit-execution.validation.ts";
 import type {
 	DealerAuditChecklistItem,
+	DealerAuditSection,
 	ReviewItemFormValues,
-} from "../dealer-audit.types";
-import { getAuditActionErrorMessage } from "../../shared/audit-error.utils";
-import type { SaveStatus } from "../../shared/execution/audit-execution.types";
-import { useReviewAuditItem } from "./useDealerAuditMutations";
+} from "../types/dealer-audit.types.ts";
+import { createDraftStore, draftKey } from "./useChecklistItemDraft";
 
-const reviewDraftStore = new Map<string, ReviewItemFormValues>();
-
-export const clearReviewDrafts = (auditId?: string): void => {
-	if (!auditId) {
-		reviewDraftStore.clear();
-		return;
-	}
-	for (const key of [...reviewDraftStore.keys()]) {
-		if (key.startsWith(`${auditId}:`)) reviewDraftStore.delete(key);
-	}
-};
+export const reviewDrafts = createDraftStore<ReviewItemFormValues>();
 
 export const isSameReviewValues = (
 	a: ReviewItemFormValues,
@@ -41,12 +29,49 @@ export const isSameReviewValues = (
 	a.decision === b.decision &&
 	a.scoreChangeReason === b.scoreChangeReason;
 
-export type ReviewFieldErrors = Partial<Record<ReviewFieldName, string>>;
-
-interface UseReviewItemDraftOptions {
-	auditId: string;
-	item: DealerAuditChecklistItem;
+/** Server checklist + unsent reviews. An unfinished one stays "pending". */
+function applyReviewDraft(
+	auditId: string,
+	item: DealerAuditChecklistItem,
+): DealerAuditChecklistItem {
+	const draft = reviewDrafts.get(draftKey(auditId, item.id));
+	if (!draft) return item;
+	const isComplete =
+		collectReviewItemIssues(item, item.self.score, draft, "complete").length ===
+		0;
+	return {
+		...item,
+		review: {
+			score: draft.score,
+			remarks: draft.remarks,
+			decision: isComplete ? draft.decision : "PENDING",
+			scoreChangeReason: draft.scoreChangeReason || null,
+			reviewedAt: item.review?.reviewedAt ?? null,
+		},
+	};
 }
+
+export function useReviewDraftSections(
+	auditId: string,
+	sections: readonly DealerAuditSection[],
+): DealerAuditSection[] {
+	const version = useSyncExternalStore(
+		reviewDrafts.subscribe,
+		reviewDrafts.getVersion,
+	);
+	return useMemo(
+		() =>
+			sections.map((section) => ({
+				...section,
+				items: section.items.map((item) => applyReviewDraft(auditId, item)),
+			})),
+		// The version says when the store changed.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+		[auditId, sections, version],
+	);
+}
+
+export type ReviewFieldErrors = Partial<Record<ReviewFieldName, string>>;
 
 export interface ReviewItemDraft {
 	values: ReviewItemFormValues;
@@ -56,51 +81,34 @@ export interface ReviewItemDraft {
 	setScoreChangeReason: (reason: string) => void;
 	errors: ReviewFieldErrors;
 	isDirty: boolean;
-	saveStatus: SaveStatus;
-	saveError: string | null;
-	isSaving: boolean;
-	/** Validates, then saves. false = invalid or the request failed. */
-	save: () => Promise<boolean>;
-	confirmLeave: () => Promise<boolean>;
-	discard: () => void;
+	/** false = the reviewer's changes are incomplete; shows what is missing. */
+	validate: () => boolean;
 }
 
 export function useReviewItemDraft({
 	auditId,
 	item,
-}: UseReviewItemDraftOptions): ReviewItemDraft {
-	const key = `${auditId}:${item.id}`;
+}: {
+	auditId: string;
+	/** The server copy, without drafts laid over it. */
+	item: DealerAuditChecklistItem;
+}): ReviewItemDraft {
+	const key = draftKey(auditId, item.id);
 	const baseline = useMemo(() => mapItemToReviewFormValues(item), [item]);
-
-	const [values, setValues] = useState<ReviewItemFormValues>(
-		() => reviewDraftStore.get(key) ?? baseline,
+	const stored = useSyncExternalStore(reviewDrafts.subscribe, () =>
+		reviewDrafts.get(key),
 	);
-	const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
-	const [saveError, setSaveError] = useState<string | null>(null);
-	const [hasAttemptedSave, setHasAttemptedSave] = useState(false);
+	const values = stored ?? baseline;
+	const [showMissing, setShowMissing] = useState(false);
 
-	const { mutateAsync: reviewItem } = useReviewAuditItem();
-
-	const isDirty = !isSameReviewValues(values, baseline);
-	const latest = useRef({ values, isDirty });
-	useEffect(() => {
-		latest.current = { values, isDirty };
-	}, [values, isDirty]);
-
-	useEffect(() => {
-		if (isDirty) reviewDraftStore.set(key, values);
-		else reviewDraftStore.delete(key);
-	}, [isDirty, key, values]);
-
-	useEffect(() => {
-		if (!isDirty) return;
-		const handler = (event: BeforeUnloadEvent) => {
-			event.preventDefault();
-			event.returnValue = "";
-		};
-		window.addEventListener("beforeunload", handler);
-		return () => window.removeEventListener("beforeunload", handler);
-	}, [isDirty]);
+	const update = useCallback(
+		(patch: Partial<ReviewItemFormValues>) => {
+			const next = { ...(reviewDrafts.get(key) ?? baseline), ...patch };
+			if (isSameReviewValues(next, baseline)) reviewDrafts.delete(key);
+			else reviewDrafts.set(key, next);
+		},
+		[baseline, key],
+	);
 
 	const errors = useMemo<ReviewFieldErrors>(() => {
 		const result: ReviewFieldErrors = {};
@@ -108,60 +116,22 @@ export function useReviewItemDraft({
 			item,
 			item.self.score,
 			values,
-			hasAttemptedSave ? "complete" : "draft",
+			showMissing ? "complete" : "draft",
 		)) {
 			if (!result[issue.field]) result[issue.field] = issue.message;
 		}
 		return result;
-	}, [hasAttemptedSave, item, values]);
+	}, [item, showMissing, values]);
 
-	const update = useCallback((patch: Partial<ReviewItemFormValues>) => {
-		setValues((current) => ({ ...current, ...patch }));
-		setSaveStatus((current) => (current === "saving" ? current : "idle"));
-	}, []);
-
-	const save = useCallback(async (): Promise<boolean> => {
-		const current = latest.current.values;
-		const issues = collectReviewItemIssues(
-			item,
-			item.self.score,
-			current,
-			"complete",
-		);
-		if (issues.length > 0) {
-			setHasAttemptedSave(true);
-			return false;
-		}
-		setSaveStatus("saving");
-		setSaveError(null);
-		try {
-			await reviewItem({
-				auditId,
-				itemId: item.id,
-				values: current,
-				selfScore: item.self.score,
-			});
-			setSaveStatus("saved");
-			return true;
-		} catch (error) {
-			setSaveStatus("failed");
-			setSaveError(getAuditActionErrorMessage(error, "review"));
-			return false;
-		}
-	}, [auditId, item, reviewItem]);
-
-	const confirmLeave = useCallback(async (): Promise<boolean> => {
-		if (!latest.current.isDirty) return true;
-		return window.confirm(content.item.leaveWithUnsavedDraft);
-	}, []);
-
-	const discard = useCallback(() => {
-		reviewDraftStore.delete(key);
-		setValues(baseline);
-		setSaveStatus("idle");
-		setSaveError(null);
-		setHasAttemptedSave(false);
-	}, [baseline, key]);
+	const validate = (): boolean => {
+		const current = reviewDrafts.get(key);
+		if (!current) return true;
+		const isValid =
+			collectReviewItemIssues(item, item.self.score, current, "complete")
+				.length === 0;
+		setShowMissing(!isValid);
+		return isValid;
+	};
 
 	return {
 		values,
@@ -171,19 +141,14 @@ export function useReviewItemDraft({
 			// Accepting the dealer's answer keeps their score unless changed.
 			update(
 				decision === "ACCEPTED" &&
-					latest.current.values.score === null &&
+					values.score === null &&
 					item.self.score !== null
 					? { decision, score: item.self.score }
 					: { decision },
 			),
 		setScoreChangeReason: (scoreChangeReason) => update({ scoreChangeReason }),
 		errors,
-		isDirty,
-		saveStatus,
-		saveError,
-		isSaving: saveStatus === "saving",
-		save,
-		confirmLeave,
-		discard,
+		isDirty: stored !== undefined,
+		validate,
 	};
 }

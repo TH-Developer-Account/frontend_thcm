@@ -1,6 +1,6 @@
 // modules/audit/dealerAudit/pages/MyAuditsPage.tsx
 //
-// The dealer's home screen: All / Active / Completed tabs, a table on desktop
+// The dealer's home screen: All / Active / In progress / Completed tabs, a table on desktop
 // and cards on phones, each audit with ONE obvious button for the next step
 // (Start / Continue / Review & submit / Fix flagged items / See status /
 // View report). Search and sort are built into the list.
@@ -20,21 +20,23 @@ import { useNavigate } from "react-router-dom";
 import { FilterTabs } from "../../../../components/ui/FilterTabs";
 import { PageHeader } from "../../../../components/ui/PageHeader";
 import PageSectionLayout from "../../../../layout/PageSectionLayout";
-import AuditList from "../cycle/components/AuditList";
-import type { AuditCardAction } from "../cycle/components/AuditSummaryCard";
-import { dealerCycleContent as content } from "../cycle/dealer-cycle.content";
+import AuditList from "../components/AuditList";
+import type { AuditCardAction } from "../components/AuditSummaryCard";
+import { dealerCycleContent as content } from "../content/dealer-cycle.content.ts";
 import {
 	getDealerPrimaryAction,
+	IN_PROGRESS_STATUSES,
 	sortAuditsForDealer,
 	type DealerPrimaryActionKey,
-} from "../cycle/dealer-cycle.logic";
-import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes";
-import type { DealerAuditListItem } from "../dealer-audit.types";
+} from "../utils/dealer-cycle.logic.ts";
+import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes.ts";
+import type { DealerAuditListItem } from "../types/dealer-audit.types.ts";
 import { useAllDealerAudits } from "../hooks/useDealerAudits";
+import { hasDealerDrafts } from "../hooks/useChecklistItemDraft";
 
 const text = content.myAudits;
 
-type MyAuditsTab = "ALL" | "ACTIVE" | "COMPLETED";
+type MyAuditsTab = "ALL" | "ACTIVE" | "IN_PROGRESS" | "COMPLETED";
 
 const isCompleted = (audit: DealerAuditListItem): boolean =>
 	getDealerPrimaryAction(audit) === "viewReport" ||
@@ -68,10 +70,23 @@ export default function MyAuditsPage() {
 	const navigate = useNavigate();
 	const audits = useAllDealerAudits();
 	const [tab, setTab] = useState<MyAuditsTab>("ALL");
-	const sorted = useMemo(() => sortAuditsForDealer(audits.items), [audits.items]);
+	const sorted = useMemo(
+		() => sortAuditsForDealer(audits.items),
+		[audits.items],
+	);
 	const completed = sorted.filter(isCompleted);
 	const active = sorted.filter((audit) => !isCompleted(audit));
-	const lists = { ALL: sorted, ACTIVE: active, COMPLETED: completed };
+	const inProgress = sorted.filter(
+		(audit) =>
+			IN_PROGRESS_STATUSES.DEALER.includes(audit.status) ||
+			(audit.status === "DRAFT" && hasDealerDrafts(audit.id)),
+	);
+	const lists = {
+		ALL: sorted,
+		ACTIVE: active,
+		IN_PROGRESS: inProgress,
+		COMPLETED: completed,
+	};
 
 	const buildAction = (audit: DealerAuditListItem): AuditCardAction => {
 		const key = getDealerPrimaryAction(audit);
@@ -91,6 +106,11 @@ export default function MyAuditsPage() {
 					items={[
 						{ value: "ALL", label: "All", count: sorted.length },
 						{ value: "ACTIVE", label: "Active", count: active.length },
+						{
+							value: "IN_PROGRESS",
+							label: "In progress",
+							count: inProgress.length,
+						},
 						{ value: "COMPLETED", label: "Completed", count: completed.length },
 					]}
 					value={tab}

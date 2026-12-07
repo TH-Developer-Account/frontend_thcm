@@ -26,11 +26,11 @@ import { formatDateTime } from "../../../../utils/format";
 import {
 	getTemplateStatusBadgeVariant,
 	getTemplateStatusLabel,
-} from "../templates/audit-template.constants";
+} from "../templates/audit-template.constants.ts";
 import type {
 	AuditTemplateListRow,
 	AuditTemplateSortField,
-} from "../templates/audit.template.types";
+} from "../templates/audit.template.types.ts";
 
 export interface AuditTemplateFieldColumn {
 	/** Key into AuditTemplateListRow.fieldLabels */

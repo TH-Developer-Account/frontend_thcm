@@ -7,17 +7,17 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { useDebounce } from "../../../../hooks/useDebounce";
-import { isSortableTemplateColumn } from "../../shared/checklist/checklistTemplate.columns";
+import { isSortableTemplateColumn } from "../../shared/checklist/checklistTemplate.columns.tsx";
 import type { TemplateStatusTab } from "../../shared/checklist/ChecklistLibrary";
-import type { TemplateLifecycleStatus } from "../../shared/templates/audit.template.types";
+import type { TemplateLifecycleStatus } from "../../shared/templates/audit.template.types.ts";
 import {
 	DEFAULT_DEALER_TEMPLATE_LIST_PARAMS,
 	mapFiltersToListParams,
-} from "../templates/dealer-template.mappers";
+} from "../utils/dealer-template.mappers.ts";
 import type {
 	DealerChecklistLibraryFilters,
 	DealerChecklistTemplateListParams,
-} from "../templates/dealer-template.types";
+} from "../types/dealer-template.types.ts";
 
 const SEARCH_DEBOUNCE_MS = 350;
 const STATUS_VALUES: readonly TemplateLifecycleStatus[] = [

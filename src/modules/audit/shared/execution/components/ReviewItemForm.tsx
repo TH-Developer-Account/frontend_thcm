@@ -19,21 +19,21 @@ import { useId, useState } from "react";
 
 import TextareaInput from "../../../../../components/forms/TextareaInput";
 import ScoreLevelSelector from "../../components/ScoreLevelSelector";
-import { AUDIT_EXECUTION_RULES } from "../audit-execution.config";
+import { AUDIT_EXECUTION_RULES } from "../audit-execution.config.ts";
 import {
 	auditExecutionContent as content,
 	formatAuditMessage as format,
-} from "../audit-execution.content";
+} from "../audit-execution.content.ts";
 import type {
 	AuditChecklistItem,
 	ReviewDraftController,
 	ReviewItemFormValues,
-} from "../audit-execution.types";
+} from "../audit-execution.types.ts";
 import {
 	getReviewerMinScore,
 	getScoreOptions,
 	hasScoreChanged,
-} from "../audit-execution.utils";
+} from "../audit-execution.utils.ts";
 
 const text = content.review;
 
@@ -63,12 +63,15 @@ interface ReviewItemFormProps {
 	item: AuditChecklistItem;
 	draft: ReviewDraftController;
 	editable: boolean;
+	/** Render only one half, so a screen can put them in separate cards. */
+	part?: "score" | "decision";
 }
 
 export default function ReviewItemForm({
 	item,
 	draft,
 	editable,
+	part,
 }: ReviewItemFormProps) {
 	const decisionErrorId = useId();
 	const [dropAttempted, setDropAttempted] = useState(false);
@@ -93,7 +96,7 @@ export default function ReviewItemForm({
 
 	return (
 		<div className="space-y-5">
-			{item.isScored ? (
+			{item.isScored && part !== "decision" ? (
 				<fieldset className="space-y-2">
 					<legend className="text-sm font-medium text-fg-label">
 						{text.scoreLabel}
@@ -170,7 +173,7 @@ export default function ReviewItemForm({
 				</fieldset>
 			) : null}
 
-			{scoreChanged ? (
+			{scoreChanged && part !== "score" ? (
 				<div data-no-swipe>
 					<TextareaInput
 						label={text.scoreChangeReasonLabel}
@@ -185,64 +188,71 @@ export default function ReviewItemForm({
 				</div>
 			) : null}
 
-			<fieldset className="space-y-2" data-no-swipe>
-				<legend className="text-sm font-medium text-fg-label">
-					{text.decisionLabel}
-				</legend>
-				<div
-					role="radiogroup"
-					aria-label={text.decisionLabel}
-					aria-invalid={draft.errors.decision ? true : undefined}
-					aria-describedby={draft.errors.decision ? decisionErrorId : undefined}
-					className="grid gap-2 sm:grid-cols-2"
-				>
-					{DECISIONS.map((decision) => {
-						const selected = draft.values.decision === decision;
-						const { Icon, selected: selectedClass } = DECISION_STYLES[decision];
-						return (
-							<button
-								key={decision}
-								type="button"
-								role="radio"
-								aria-checked={selected}
-								disabled={!editable}
-								onClick={() => draft.setDecision(decision)}
-								className={`inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-lg border-2 px-3 py-2 text-sm font-semibold shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60 ${
-									selected
-										? selectedClass
-										: "border-line-strong bg-surface text-fg-label hover:border-accent hover:text-accent-text"
-								}`}
-							>
-								<Icon className="size-4 shrink-0" aria-hidden="true" />
-								{text.decisions[decision]}
-							</button>
-						);
-					})}
-				</div>
-				{isSentForClarification && blockedScores.length === 0 ? (
-					<p className="text-xs text-fg-secondary" role="status">
-						{text.clarificationHint}
-					</p>
-				) : null}
-				{draft.errors.decision ? (
-					<p id={decisionErrorId} className="form-error-text" role="alert">
-						{draft.errors.decision}
-					</p>
-				) : null}
-			</fieldset>
+			{part !== "score" ? (
+				<>
+					<fieldset className="space-y-2" data-no-swipe>
+						<legend className="text-sm font-medium text-fg-label">
+							{text.decisionLabel}
+						</legend>
+						<div
+							role="radiogroup"
+							aria-label={text.decisionLabel}
+							aria-invalid={draft.errors.decision ? true : undefined}
+							aria-describedby={
+								draft.errors.decision ? decisionErrorId : undefined
+							}
+							className="grid gap-2 sm:grid-cols-2"
+						>
+							{DECISIONS.map((decision) => {
+								const selected = draft.values.decision === decision;
+								const { Icon, selected: selectedClass } =
+									DECISION_STYLES[decision];
+								return (
+									<button
+										key={decision}
+										type="button"
+										role="radio"
+										aria-checked={selected}
+										disabled={!editable}
+										onClick={() => draft.setDecision(decision)}
+										className={`inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-lg border-2 px-3 py-2 text-sm font-semibold shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60 ${
+											selected
+												? selectedClass
+												: "border-line-strong bg-surface text-fg-label hover:border-accent hover:text-accent-text"
+										}`}
+									>
+										<Icon className="size-4 shrink-0" aria-hidden="true" />
+										{text.decisions[decision]}
+									</button>
+								);
+							})}
+						</div>
+						{isSentForClarification && blockedScores.length === 0 ? (
+							<p className="text-xs text-fg-secondary" role="status">
+								{text.clarificationHint}
+							</p>
+						) : null}
+						{draft.errors.decision ? (
+							<p id={decisionErrorId} className="form-error-text" role="alert">
+								{draft.errors.decision}
+							</p>
+						) : null}
+					</fieldset>
 
-			<div data-no-swipe>
-				<TextareaInput
-					label={text.remarksLabel}
-					placeholder={text.remarksPlaceholder}
-					rows={3}
-					maxLength={AUDIT_EXECUTION_RULES.text.remarksMaxLength}
-					value={draft.values.remarks}
-					disabled={!editable}
-					error={draft.errors.remarks}
-					onChange={(event) => draft.setRemarks(event.target.value)}
-				/>
-			</div>
+					<div data-no-swipe>
+						<TextareaInput
+							label={text.remarksLabel}
+							placeholder={text.remarksPlaceholder}
+							rows={3}
+							maxLength={AUDIT_EXECUTION_RULES.text.remarksMaxLength}
+							value={draft.values.remarks}
+							disabled={!editable}
+							error={draft.errors.remarks}
+							onChange={(event) => draft.setRemarks(event.target.value)}
+						/>
+					</div>
+				</>
+			) : null}
 		</div>
 	);
 }

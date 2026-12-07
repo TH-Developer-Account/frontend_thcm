@@ -4,22 +4,22 @@
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
-import { DEALER_AUDIT_RULES } from "../dealer-audit.config";
-import { dealerAuditApi } from "../dealer-audit.api";
-import { dealerAuditKeys } from "../dealer-audit.queries";
-import { normalizeAuditListParams } from "../dealer-audit.mappers";
+import { DEALER_AUDIT_RULES } from "../config/dealer-audit.config.ts";
+import { dealerAuditApi } from "../api/dealer-audit.api.ts";
+import { dealerAuditKeys } from "../utils/dealer-audit.queries.ts";
+import { normalizeAuditListParams } from "../utils/dealer-audit.mappers.ts";
 import type {
 	DealerAuditListParams,
 	DealerAuditStatus,
-} from "../dealer-audit.types";
-import { getAuditActionErrorMessage } from "../../shared/audit-error.utils";
+} from "../types/dealer-audit.types.ts";
+import { getAuditActionErrorMessage } from "../../shared/audit-error.utils.ts";
 import { useMemo } from "react";
 import {
 	getAuditReminders,
 	type DealerAuditReminder,
 	type ReminderAudience,
 	type ReminderSubject,
-} from "../dealer-audit.sla";
+} from "../utils/dealer-audit.sla.ts";
 
 const MASTER_STALE_MS = DEALER_AUDIT_RULES.list.masterDataStaleTimeMs;
 

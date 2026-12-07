@@ -9,31 +9,42 @@ import {
 	useQueryClient,
 	type QueryClient,
 } from "@tanstack/react-query";
+import { useState } from "react";
 
 import { useToast } from "../../../../context/Auth/AuthContext";
-import { dealerAuditApi } from "../dealer-audit.api";
-import { dealerAuditContent as content } from "../dealer-audit.content";
+import { dealerAuditApi } from "../api/dealer-audit.api.ts";
+import { dealerAuditContent as content } from "../content/dealer-audit.content.ts";
 import {
 	adminDashboardAuditsKey,
 	dealerAuditKeys,
-} from "../dealer-audit.queries";
+} from "../utils/dealer-audit.queries.ts";
+import { isClarificationStatus } from "../utils/dealer-audit.status.ts";
+import { mapItemToFormValues } from "../utils/dealer-audit.mappers.ts";
+import { mapEvidenceToPhoto } from "../../shared/execution/audit-execution.mappers.ts";
+import { flattenChecklistItems } from "../../shared/execution/audit-execution.utils.ts";
+import {
+	collectReviewItemIssues,
+	collectSelfItemIssues,
+	toSelfSnapshot,
+} from "../../shared/execution/audit-execution.validation.ts";
+import {
+	dealerAnswerDrafts,
+	dealerResponseDrafts,
+	draftKey,
+} from "./useChecklistItemDraft";
+import { reviewDrafts } from "./useReviewItemDraft";
 import type {
 	AuditVersionVariables,
 	DealerAudit,
 	DealerAuditChecklist,
 	DealerAuditChecklistItem,
-	DeleteEvidenceVariables,
 	ReAuditVariables,
 	ReassignReviewerVariables,
 	RaiseClarificationVariables,
 	RejectAuditVariables,
-	RespondToClarificationVariables,
 	ApproveAuditVariables,
-	ReviewAuditItemVariables,
 	SaveAuditItemResult,
-	SaveAuditItemVariables,
-	UploadEvidenceVariables,
-} from "../dealer-audit.types";
+} from "../types/dealer-audit.types.ts";
 
 // ── Cache helpers ─────────────────────────────────────────────────────
 
@@ -119,60 +130,202 @@ function useSuccessToast() {
 		});
 }
 
-// ── Dealer: self-assessment ───────────────────────────────────────────
+// ── Sending what was held on screen ───────────────────────────────────
+// Nothing is sent while answering or scoring. These run the existing
+// per-parameter calls one after another when the user submits. Each draft is
+// dropped as soon as the server has it, so "Submit" again after a failure
+// carries on from where it stopped.
 
-export function useSaveAuditItem() {
+export type SendProgress = {
+	done: number;
+	total: number;
+};
+
+const checklistItemsFromCache = (queryClient: QueryClient, auditId: string) =>
+	flattenChecklistItems(
+		queryClient.getQueryData<DealerAuditChecklist>(
+			dealerAuditKeys.checklist(auditId),
+		)?.sections ?? [],
+	) as DealerAuditChecklistItem[];
+
+const patchItem = (
+	queryClient: QueryClient,
+	auditId: string,
+	itemId: string,
+	update: (item: DealerAuditChecklistItem) => DealerAuditChecklistItem,
+): void => {
+	queryClient.setQueryData<DealerAuditChecklist>(
+		dealerAuditKeys.checklist(auditId),
+		(current) =>
+			current ? mapChecklistItems(current, itemId, update) : current,
+	);
+};
+
+const refreshAudit = (queryClient: QueryClient, auditId: string): void => {
+	void queryClient.invalidateQueries({
+		queryKey: dealerAuditKeys.detail(auditId),
+	});
+	void queryClient.invalidateQueries({
+		queryKey: dealerAuditKeys.checklist(auditId),
+	});
+	void queryClient.invalidateQueries({ queryKey: dealerAuditKeys.lists() });
+};
+
+/** Removed photos first (frees room under the limit), then the new ones. */
+async function sendEvidence(
+	queryClient: QueryClient,
+	auditId: string,
+	item: DealerAuditChecklistItem,
+): Promise<void> {
+	const key = draftKey(auditId, item.id);
+	const draft = dealerAnswerDrafts.get(key);
+	if (!draft) return;
+	const kept = new Set(draft.evidence.map((photo) => photo.id));
+
+	for (const stored of item.self.evidence) {
+		if (kept.has(stored.id)) continue;
+		await dealerAuditApi.deleteEvidence({
+			auditId,
+			itemId: item.id,
+			evidenceId: stored.id,
+		});
+		patchItem(queryClient, auditId, item.id, (current) => ({
+			...current,
+			self: {
+				...current.self,
+				evidence: current.self.evidence.filter(
+					(entry) => entry.id !== stored.id,
+				),
+			},
+		}));
+	}
+
+	for (const photo of draft.evidence) {
+		if (photo.uploadStatus === "UPLOADED") continue;
+		const saved = await dealerAuditApi.uploadEvidence({
+			auditId,
+			itemId: item.id,
+			photo,
+		});
+		patchItem(queryClient, auditId, item.id, (current) => ({
+			...current,
+			self: { ...current.self, evidence: [...current.self.evidence, saved] },
+		}));
+		const latest = dealerAnswerDrafts.get(key) ?? draft;
+		dealerAnswerDrafts.set(key, {
+			...latest,
+			evidence: latest.evidence.map((entry) =>
+				entry.id === photo.id ? mapEvidenceToPhoto(saved) : entry,
+			),
+		});
+	}
+}
+
+/** Dealer: photos + answers, then submit (or the clarification replies). */
+export function useSendDealerAnswers() {
 	const queryClient = useQueryClient();
 	const toastSuccess = useSuccessToast();
+	const [progress, setProgress] = useState<SendProgress | null>(null);
 
-	return useMutation({
-		mutationFn: (variables: SaveAuditItemVariables) =>
-			dealerAuditApi.saveAuditItem(variables),
-		onSuccess: (result, variables) => {
-			patchChecklistFromSave(queryClient, variables.auditId, result);
-			// Autosave stays silent; only an explicit "mark complete" toasts.
-			if (variables.markComplete) toastSuccess(content.toasts.itemSaved);
-		},
-	});
-}
-
-export function useUploadEvidence() {
-	return useMutation({
-		mutationFn: (variables: UploadEvidenceVariables) =>
-			dealerAuditApi.uploadEvidence(variables),
-	});
-}
-
-export function useDeleteEvidence() {
-	const queryClient = useQueryClient();
-
-	return useMutation({
-		mutationFn: (variables: DeleteEvidenceVariables) =>
-			dealerAuditApi.deleteEvidence(variables),
-		onSuccess: (_result, variables) => {
-			// The server detaches the photo and un-confirms the item.
-			queryClient.setQueryData<DealerAuditChecklist>(
-				dealerAuditKeys.checklist(variables.auditId),
-				(current) =>
-					current
-						? mapChecklistItems(current, variables.itemId, (item) => ({
-								...item,
-								self: {
-									...item.self,
-									isComplete: false,
-									evidence: item.self.evidence.filter(
-										(evidence) => evidence.id !== variables.evidenceId,
-									),
-								},
-							}))
-						: current,
+	const mutation = useMutation({
+		mutationFn: async (audit: DealerAudit) => {
+			const auditId = audit.id;
+			const clarifying = isClarificationStatus(audit.status);
+			const pending = checklistItemsFromCache(queryClient, auditId).filter(
+				(item) => {
+					const key = draftKey(auditId, item.id);
+					return clarifying
+						? item.clarification?.status === "OPEN" &&
+								dealerResponseDrafts.get(key) !== undefined
+						: dealerAnswerDrafts.get(key) !== undefined;
+				},
 			);
-			void queryClient.invalidateQueries({
-				queryKey: dealerAuditKeys.detail(variables.auditId),
-				exact: true,
-			});
+
+			for (const [index, item] of pending.entries()) {
+				setProgress({ done: index + 1, total: pending.length });
+				const key = draftKey(auditId, item.id);
+				await sendEvidence(queryClient, auditId, item);
+
+				if (clarifying) {
+					const response = dealerResponseDrafts.get(key) ?? "";
+					const updated = await dealerAuditApi.respondToClarification({
+						auditId,
+						itemId: item.id,
+						response,
+					});
+					patchItem(queryClient, auditId, item.id, () => updated);
+					dealerResponseDrafts.delete(key);
+				} else {
+					const values =
+						dealerAnswerDrafts.get(key) ?? mapItemToFormValues(item);
+					const result = await dealerAuditApi.saveAuditItem({
+						auditId,
+						itemId: item.id,
+						values,
+						markComplete:
+							collectSelfItemIssues(item, toSelfSnapshot(values), "complete")
+								.length === 0,
+					});
+					patchChecklistFromSave(queryClient, auditId, result);
+				}
+				dealerAnswerDrafts.delete(key);
+			}
+
+			// The last clarification reply resubmits the audit on the server.
+			if (clarifying) return dealerAuditApi.getAudit(auditId);
+			return dealerAuditApi.submitAudit({ auditId, version: audit.version });
 		},
+		onSuccess: (audit) => {
+			applyAuditTransition(queryClient, audit);
+			toastSuccess(
+				audit.status === "CLARIFICATION_REQUIRED"
+					? content.toasts.clarificationResponded
+					: content.toasts.auditSubmitted,
+			);
+		},
+		onError: (_error, audit) => refreshAudit(queryClient, audit.id),
+		onSettled: () => setProgress(null),
 	});
+
+	return { ...mutation, progress };
+}
+
+/** Reviewer: sends every held decision. Resolves with how many were sent. */
+export function useSendReviewDrafts() {
+	const queryClient = useQueryClient();
+	const [progress, setProgress] = useState<SendProgress | null>(null);
+
+	const mutation = useMutation({
+		mutationFn: async (auditId: string): Promise<number> => {
+			const pending = checklistItemsFromCache(queryClient, auditId).flatMap(
+				(item) => {
+					const values = reviewDrafts.get(draftKey(auditId, item.id));
+					const isReady =
+						values &&
+						collectReviewItemIssues(item, item.self.score, values, "complete")
+							.length === 0;
+					return isReady ? [{ item, values }] : [];
+				},
+			);
+
+			for (const [index, { item, values }] of pending.entries()) {
+				setProgress({ done: index + 1, total: pending.length });
+				const result = await dealerAuditApi.reviewAuditItem({
+					auditId,
+					itemId: item.id,
+					values,
+					selfScore: item.self.score,
+				});
+				patchChecklistFromSave(queryClient, auditId, result);
+				reviewDrafts.delete(draftKey(auditId, item.id));
+			}
+			return pending.length;
+		},
+		onError: (_error, auditId) => refreshAudit(queryClient, auditId),
+		onSettled: () => setProgress(null),
+	});
+
+	return { ...mutation, progress };
 }
 
 export function useSubmitAudit() {
@@ -189,29 +342,6 @@ export function useSubmitAudit() {
 	});
 }
 
-export function useRespondToClarification() {
-	const queryClient = useQueryClient();
-	const toastSuccess = useSuccessToast();
-
-	return useMutation({
-		mutationFn: (variables: RespondToClarificationVariables) =>
-			dealerAuditApi.respondToClarification(variables),
-		onSuccess: (item, variables) => {
-			queryClient.setQueryData<DealerAuditChecklist>(
-				dealerAuditKeys.checklist(variables.auditId),
-				(current) =>
-					current ? mapChecklistItems(current, item.id, () => item) : current,
-			);
-			// Status and the open-clarification count changed server-side.
-			void queryClient.invalidateQueries({
-				queryKey: dealerAuditKeys.detail(variables.auditId),
-				exact: true,
-			});
-			toastSuccess(content.toasts.clarificationResponded);
-		},
-	});
-}
-
 // ── Reviewer ──────────────────────────────────────────────────────────
 
 export function useStartReview() {
@@ -223,21 +353,6 @@ export function useStartReview() {
 		onSuccess: (audit) => {
 			applyAuditTransition(queryClient, audit);
 			toastSuccess(content.toasts.reviewStarted);
-		},
-	});
-}
-
-export function useReviewAuditItem() {
-	const queryClient = useQueryClient();
-	const toastSuccess = useSuccessToast();
-
-	return useMutation({
-		mutationFn: (
-			variables: ReviewAuditItemVariables & { selfScore: number | null },
-		) => dealerAuditApi.reviewAuditItem(variables),
-		onSuccess: (result, variables) => {
-			patchChecklistFromSave(queryClient, variables.auditId, result);
-			toastSuccess(content.toasts.itemReviewed);
 		},
 	});
 }

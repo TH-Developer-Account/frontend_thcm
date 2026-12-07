@@ -35,21 +35,18 @@ import { MetricCard, MetricGrid } from "../../../../components/ui/MetricCard";
 import { PageHeader } from "../../../../components/ui/PageHeader";
 import DetailPageLayout from "../../../../layout/DetailPageLayout";
 import PageSectionLayout from "../../../../layout/PageSectionLayout";
-import { getAuditActionErrorMessage } from "../../shared/audit-error.utils";
-import { formatPercent } from "../../shared/execution/audit-execution.format";
-import { canRemindAudit } from "../cycle/dealer-cycle.logic";
-import {
-	useSendReminders,
-	useTrackerSummary,
-} from "../cycle/hooks/useDealerCycle";
-import AuditCalendar from "../dashboard/AuditCalendar";
+import { getAuditActionErrorMessage } from "../../shared/audit-error.utils.ts";
+import { formatPercent } from "../../shared/execution/audit-execution.format.ts";
+import { canRemindAudit } from "../utils/dealer-cycle.logic.ts";
+import { useSendReminders, useTrackerSummary } from "../hooks/useDealerCycle";
+import AuditCalendar from "../components/AuditCalendar";
 import DonutChart, {
 	type DonutSlice,
 } from "../../shared/components/DonutChart";
 import {
 	adminDashboardContent as content,
 	formatDashboardText as format,
-} from "../dashboard/admin-dashboard.content";
+} from "../content/admin-dashboard.content.ts";
 import {
 	buildScoreBands,
 	countUnscoredAudits,
@@ -66,29 +63,30 @@ import {
 	type DashboardPanel,
 	type PanelSort,
 	type ReviewerLoad,
-} from "../dashboard/admin-dashboard.logic";
+} from "../utils/admin-dashboard.logic.ts";
 import { Badge } from "../../../../components/common/Badge";
 import {
 	getAuditStatusBadgeVariant,
 	getAuditStatusLabel,
-} from "../dealer-audit.status";
+} from "../utils/dealer-audit.status.ts";
 import { ReassignReviewerDialog } from "../components/AuditWorkflowDialogs";
-import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes";
-import { formatPeriodLabel } from "../dealer-audit.sla";
+import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes.ts";
+import { formatPeriodLabel } from "../utils/dealer-audit.sla.ts";
 import {
 	isReportAvailableStatus,
 	isTerminalAuditStatus,
-} from "../dealer-audit.status";
+} from "../utils/dealer-audit.status.ts";
 import SimpleViewTable, {
 	type SimpleTableColumn,
 } from "../../../../components/ui/tables/SimpleViewTable";
-import type { DealerAuditListItem } from "../dealer-audit.types";
+import type { DealerAuditListItem } from "../types/dealer-audit.types.ts";
 import { useReassignReviewer } from "../hooks/useDealerAuditMutations";
 import { useAdminDashboardAudits } from "../hooks/useAdminDashboardAudits";
 import { useDealerAuditSession } from "../hooks/useDealerAuditAccess";
 import { AuditDueLabel } from "../components/AuditStatusBadge";
 
-const NEEDS_ACTION_ROWS = 8;
+/** Rows visible before the list scrolls. */
+const NEEDS_ACTION_VISIBLE = 4;
 const PANEL_PREVIEW_ROWS = 10;
 const DASH = content.common.dash;
 /** Right column width from 1024px up. Narrower than the layout default. */
@@ -662,8 +660,20 @@ export default function AdminAuditDashboard() {
 									/>
 								) : (
 									<>
-										<ul className="flex flex-col gap-2">
-											{needsAction.slice(0, NEEDS_ACTION_ROWS).map((audit) => {
+										<ul
+											className={`flex flex-col gap-2 ${
+												needsAction.length > NEEDS_ACTION_VISIBLE
+													? "max-h-[22rem] overflow-y-auto pr-1"
+													: ""
+											}`}
+											tabIndex={
+												needsAction.length > NEEDS_ACTION_VISIBLE
+													? 0
+													: undefined
+											}
+											aria-label={content.needsAction.title}
+										>
+											{needsAction.map((audit) => {
 												const tone = getRowTone(audit, now);
 												return (
 													<li
@@ -693,14 +703,6 @@ export default function AdminAuditDashboard() {
 												);
 											})}
 										</ul>
-										{needsAction.length > NEEDS_ACTION_ROWS ? (
-											<p className="pt-2 text-xs text-fg-secondary">
-												{format(content.needsAction.showing, {
-													shown: NEEDS_ACTION_ROWS,
-													total: needsAction.length,
-												})}
-											</p>
-										) : null}
 									</>
 								)}
 							</Card>

@@ -2,7 +2,7 @@ import { lazy, Suspense, type ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 
 import DealerAuditGuard from "../modules/audit/dealerAudit/pages/DealerAuditGuard";
-import type { DealerAuditPermissions } from "../modules/audit/dealerAudit/dealer-audit.permissions";
+import type { DealerAuditPermissions } from "../modules/audit/dealerAudit/utils/dealer-audit.permissions";
 import { DEALER_AUDIT_ROUTES } from "../modules/audit/dealerAudit";
 
 // Audit instances
@@ -115,11 +115,17 @@ export default function DealerAuditRoutes() {
 			/>
 			<Route
 				path={toRelativePath(DEALER_AUDIT_ROUTES.reviewQueue)}
-				element={guarded("canViewReviewQueue", <ReviewQueuePage mode="reviewer" />)}
+				element={guarded(
+					"canViewReviewQueue",
+					<ReviewQueuePage mode="reviewer" />,
+				)}
 			/>
 			<Route
 				path={toRelativePath(DEALER_AUDIT_ROUTES.approvals)}
-				element={guarded("canViewApprovals", <ReviewQueuePage mode="approver" />)}
+				element={guarded(
+					"canViewApprovals",
+					<ReviewQueuePage mode="approver" />,
+				)}
 			/>
 			<Route
 				path={toRelativePath(DEALER_AUDIT_ROUTES.cycles.create)}
@@ -199,7 +205,10 @@ export default function DealerAuditRoutes() {
 			/>
 			<Route
 				path={toRelativePath(DEALER_AUDIT_ROUTES.template.view(":templateId"))}
-				element={guarded("canViewChecklists", <DealerChecklistTemplateViewPage />)}
+				element={guarded(
+					"canViewChecklists",
+					<DealerChecklistTemplateViewPage />,
+				)}
 			/>
 			<Route
 				path={toRelativePath(DEALER_AUDIT_ROUTES.template.edit(":templateId"))}

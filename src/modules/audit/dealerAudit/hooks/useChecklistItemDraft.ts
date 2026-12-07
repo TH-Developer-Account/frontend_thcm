@@ -1,60 +1,91 @@
 // modules/audit/dealerAudit/hooks/useChecklistItemDraft.ts
 //
-// Editable draft for ONE checklist item (dealer self-assessment).
+// The dealer's unsent answers. Nothing is sent while answering: score,
+// remarks, photos and clarification replies are held here and sent together
+// by useSendDealerAnswers when the dealer presses Submit.
 //
+//  • Memory only — nothing audit-related is written to browser storage, so a
+//    refresh loses unsent work (the browser warns first).
 //  • The server copy (query cache) and the draft are kept apart; a refetch
-//    never overwrites what the user is typing.
-//  • Drafts survive navigating to another item (module-level Map, memory
-//    only — nothing audit-related is written to browser storage).
-//  • Autosave is debounced and only fires for valid, settled drafts.
-//  • "Save & complete" validates everything and is the only way an item
-//    becomes complete.
+//    never overwrites what the user typed.
+//  • useDealerDraftSections lays the drafts over the server checklist, so
+//    progress, totals and validation include unsent work.
 
-import {
-	useCallback,
-	useEffect,
-	useMemo,
-	useRef,
-	useState,
-	type Dispatch,
-	type SetStateAction,
-} from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 
-import { DEALER_AUDIT_RULES } from "../dealer-audit.config";
-import { auditExecutionContent as content } from "../../shared/execution/audit-execution.content";
-import {
-	mapItemToFormValues,
-} from "../dealer-audit.mappers";
+import { mapItemToFormValues } from "../utils/dealer-audit.mappers.ts";
 import {
 	collectSelfItemIssues,
 	toSelfSnapshot,
 	type ItemFieldName,
-} from "../../shared/execution/audit-execution.validation";
+} from "../../shared/execution/audit-execution.validation.ts";
 import type {
 	ChecklistItemFormValues,
 	DealerAuditChecklistItem,
-} from "../dealer-audit.types";
-import { getAuditActionErrorMessage } from "../../shared/audit-error.utils";
-import type { LivePhotoValue } from "../../shared/checklist/evidence.types";
-import type { SaveStatus } from "../../shared/execution/audit-execution.types";
-import { useSaveAuditItem } from "./useDealerAuditMutations";
+	DealerAuditSection,
+} from "../types/dealer-audit.types.ts";
+import type { LivePhotoValue } from "../../shared/components/EvidenceCaptureField.tsx";
 
+// ── Observable in-memory store (also used by the reviewer drafts) ─────
 
-/** In-memory only. Cleared on refresh by design (privacy: no storage). */
-const draftStore = new Map<string, ChecklistItemFormValues>();
+export function createDraftStore<T>() {
+	const drafts = new Map<string, T>();
+	const listeners = new Set<() => void>();
+	let version = 0;
+	const warn = (event: BeforeUnloadEvent) => {
+		event.preventDefault();
+		event.returnValue = "";
+	};
+	const emit = () => {
+		version += 1;
+		if (drafts.size > 0) window.addEventListener("beforeunload", warn);
+		else window.removeEventListener("beforeunload", warn);
+		listeners.forEach((listener) => listener());
+	};
 
-export const clearAuditDrafts = (auditId?: string): void => {
-	if (!auditId) {
-		draftStore.clear();
-		return;
-	}
-	for (const key of [...draftStore.keys()]) {
-		if (key.startsWith(`${auditId}:`)) draftStore.delete(key);
-	}
+	return {
+		get: (key: string): T | undefined => drafts.get(key),
+		set: (key: string, value: T) => {
+			drafts.set(key, value);
+			emit();
+		},
+		delete: (key: string) => {
+			if (drafts.delete(key)) emit();
+		},
+		clear: (auditId: string) => {
+			for (const key of [...drafts.keys()]) {
+				if (key.startsWith(`${auditId}:`)) drafts.delete(key);
+			}
+			emit();
+		},
+		has: (auditId: string): boolean =>
+			[...drafts.keys()].some((key) => key.startsWith(`${auditId}:`)),
+		subscribe: (listener: () => void) => {
+			listeners.add(listener);
+			return () => {
+				listeners.delete(listener);
+			};
+		},
+		getVersion: () => version,
+	};
+}
+
+export const draftKey = (auditId: string, itemId: string) =>
+	`${auditId}:${itemId}`;
+
+export const dealerAnswerDrafts = createDraftStore<ChecklistItemFormValues>();
+export const dealerResponseDrafts = createDraftStore<string>();
+
+export const hasDealerDrafts = (auditId: string): boolean =>
+	dealerAnswerDrafts.has(auditId) || dealerResponseDrafts.has(auditId);
+
+export const clearAuditDrafts = (auditId: string): void => {
+	dealerAnswerDrafts.clear(auditId);
+	dealerResponseDrafts.clear(auditId);
 };
 
 const evidenceSignature = (evidence: readonly LivePhotoValue[]): string =>
-	evidence.map((photo) => `${photo.id}:${photo.uploadStatus}`).join("|");
+	evidence.map((photo) => photo.id).join("|");
 
 export const isSameFormValues = (
 	a: ChecklistItemFormValues,
@@ -64,176 +95,158 @@ export const isSameFormValues = (
 	a.remarks === b.remarks &&
 	evidenceSignature(a.evidence) === evidenceSignature(b.evidence);
 
-export type ItemFieldErrors = Partial<Record<ItemFieldName, string>>;
+// ── Server checklist + unsent answers ─────────────────────────────────
 
-interface UseChecklistItemDraftOptions {
-	auditId: string;
-	item: DealerAuditChecklistItem;
-	editable: boolean;
+function applyDealerDraft(
+	auditId: string,
+	item: DealerAuditChecklistItem,
+): DealerAuditChecklistItem {
+	const key = draftKey(auditId, item.id);
+	const draft = dealerAnswerDrafts.get(key);
+	const response = dealerResponseDrafts.get(key);
+	let next = item;
+
+	if (draft) {
+		const answered = item.isScored
+			? draft.score !== null
+			: draft.remarks.trim() !== "";
+		next = {
+			...next,
+			self: {
+				...item.self,
+				score: draft.score,
+				remarks: draft.remarks,
+				evidence: draft.evidence.map((photo) => ({
+					id: photo.id,
+					url: photo.url,
+					thumbnailUrl: null,
+					fileName: photo.name,
+					sizeBytes: photo.size,
+					mimeType: photo.type,
+					capturedAt: photo.location?.capturedAt ?? "",
+					latitude: photo.location?.latitude ?? 0,
+					longitude: photo.location?.longitude ?? 0,
+					accuracyMeters: photo.location?.accuracy ?? null,
+				})),
+				isComplete:
+					answered &&
+					collectSelfItemIssues(item, toSelfSnapshot(draft), "complete", true)
+						.length === 0,
+			},
+		};
+	}
+	if (response !== undefined && next.clarification) {
+		next = { ...next, clarification: { ...next.clarification, response } };
+	}
+	return next;
 }
+
+export function useDealerDraftSections(
+	auditId: string,
+	sections: readonly DealerAuditSection[],
+): DealerAuditSection[] {
+	const answers = useSyncExternalStore(
+		dealerAnswerDrafts.subscribe,
+		dealerAnswerDrafts.getVersion,
+	);
+	const responses = useSyncExternalStore(
+		dealerResponseDrafts.subscribe,
+		dealerResponseDrafts.getVersion,
+	);
+	return useMemo(
+		() =>
+			sections.map((section) => ({
+				...section,
+				items: section.items.map((item) => applyDealerDraft(auditId, item)),
+			})),
+		// The versions say when the stores changed.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+		[auditId, sections, answers, responses],
+	);
+}
+
+/** The unsent reply to a clarification on one parameter. */
+export function useClarificationDraft(auditId: string, itemId: string) {
+	const key = draftKey(auditId, itemId);
+	const value = useSyncExternalStore(dealerResponseDrafts.subscribe, () =>
+		dealerResponseDrafts.get(key),
+	);
+	return {
+		value: value ?? "",
+		onChange: (next: string) =>
+			next.trim()
+				? dealerResponseDrafts.set(key, next)
+				: dealerResponseDrafts.delete(key),
+	};
+}
+
+// ── One parameter ─────────────────────────────────────────────────────
+
+export type ItemFieldErrors = Partial<Record<ItemFieldName, string>>;
 
 export interface ChecklistItemDraft {
 	values: ChecklistItemFormValues;
 	setScore: (score: number) => void;
 	setRemarks: (remarks: string) => void;
-	/** Functional update — safe for concurrent photo uploads. */
 	updateEvidence: (
 		updater: (previous: LivePhotoValue[]) => LivePhotoValue[],
 	) => void;
+	/** Only wrong values; what is missing is listed on the summary page. */
 	errors: ItemFieldErrors;
+	/** Changed on this device and not sent yet. */
 	isDirty: boolean;
-	isUploading: boolean;
-	saveStatus: SaveStatus;
-	saveError: string | null;
-	isSaving: boolean;
-	saveDraft: () => Promise<boolean>;
-	saveAndComplete: () => Promise<boolean>;
-	/** Saves a dirty draft before the user leaves; false = stay here. */
-	confirmLeave: () => Promise<boolean>;
-	discard: () => void;
 }
 
 export function useChecklistItemDraft({
 	auditId,
 	item,
-	editable,
-}: UseChecklistItemDraftOptions): ChecklistItemDraft {
-	const key = `${auditId}:${item.id}`;
+}: {
+	auditId: string;
+	/** The server copy, without drafts laid over it. */
+	item: DealerAuditChecklistItem;
+}): ChecklistItemDraft {
+	const key = draftKey(auditId, item.id);
 	const baseline = useMemo(() => mapItemToFormValues(item), [item]);
-
-	const [values, setValuesState] = useState<ChecklistItemFormValues>(
-		() => draftStore.get(key) ?? baseline,
+	const stored = useSyncExternalStore(dealerAnswerDrafts.subscribe, () =>
+		dealerAnswerDrafts.get(key),
 	);
-	const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
-	const [saveError, setSaveError] = useState<string | null>(null);
-	const [hasAttemptedComplete, setHasAttemptedComplete] = useState(false);
+	const values = stored ?? baseline;
 
-	const { mutateAsync: saveItem } = useSaveAuditItem();
-
-	const isDirty = !isSameFormValues(values, baseline);
-	const isUploading = values.evidence.some(
-		(photo) => photo.uploadStatus === "LOCAL" || photo.uploadStatus === "UPLOADING",
+	const update = useCallback(
+		(change: (current: ChecklistItemFormValues) => ChecklistItemFormValues) => {
+			const next = change(dealerAnswerDrafts.get(key) ?? baseline);
+			if (isSameFormValues(next, baseline)) dealerAnswerDrafts.delete(key);
+			else dealerAnswerDrafts.set(key, next);
+		},
+		[baseline, key],
 	);
-
-	// Latest values for async callbacks (no stale closures).
-	const latest = useRef({ values, isDirty, isUploading });
-	useEffect(() => {
-		latest.current = { values, isDirty, isUploading };
-	}, [values, isDirty, isUploading]);
-
-	// Any user edit clears a stale "saved"/"failed" indicator.
-	const setValues: Dispatch<SetStateAction<ChecklistItemFormValues>> =
-		useCallback((update) => {
-			setValuesState(update);
-			setSaveStatus((current) => (current === "saving" ? current : "idle"));
-		}, []);
-
-	// Keep the draft across item navigation; drop it once it matches the server.
-	useEffect(() => {
-		if (isDirty) draftStore.set(key, values);
-		else draftStore.delete(key);
-	}, [isDirty, key, values]);
 
 	const errors = useMemo<ItemFieldErrors>(() => {
-		const issues = collectSelfItemIssues(
+		const result: ItemFieldErrors = {};
+		for (const issue of collectSelfItemIssues(
 			item,
 			toSelfSnapshot(values),
-			hasAttemptedComplete ? "complete" : "draft",
-		);
-		const result: ItemFieldErrors = {};
-		for (const issue of issues) {
+			"draft",
+			true,
+		)) {
 			if (!result[issue.field]) result[issue.field] = issue.message;
 		}
 		return result;
-	}, [hasAttemptedComplete, item, values]);
-
-	const runSave = useCallback(
-		async (markComplete: boolean): Promise<boolean> => {
-			const current = latest.current.values;
-			const issues = collectSelfItemIssues(
-				item,
-				toSelfSnapshot(current),
-				markComplete ? "complete" : "draft",
-			);
-			if (issues.length > 0) {
-				if (markComplete) setHasAttemptedComplete(true);
-				return false;
-			}
-
-			setSaveStatus("saving");
-			setSaveError(null);
-			try {
-				await saveItem({ auditId, itemId: item.id, values: current, markComplete });
-				setSaveStatus("saved");
-				return true;
-			} catch (error) {
-				setSaveStatus("failed");
-				setSaveError(getAuditActionErrorMessage(error, "checklist item"));
-				return false;
-			}
-		},
-		[auditId, item, saveItem],
-	);
-
-	// Debounced autosave — valid, settled, dirty drafts only. A failed save
-	// is NOT retried automatically (that would loop); the user retries.
-	useEffect(() => {
-		if (!editable || !isDirty || isUploading) return;
-		if (saveStatus === "saving" || saveStatus === "failed") return;
-		if (collectSelfItemIssues(item, toSelfSnapshot(values), "draft").length > 0) {
-			return;
-		}
-		const timer = window.setTimeout(() => {
-			void runSave(false);
-		}, DEALER_AUDIT_RULES.autosaveDelayMs);
-		return () => window.clearTimeout(timer);
-	}, [editable, isDirty, isUploading, item, runSave, saveStatus, values]);
-
-	// Warn on refresh / tab close while there is unsaved work.
-	useEffect(() => {
-		if (!isDirty && !isUploading) return;
-		const handler = (event: BeforeUnloadEvent) => {
-			event.preventDefault();
-			event.returnValue = "";
-		};
-		window.addEventListener("beforeunload", handler);
-		return () => window.removeEventListener("beforeunload", handler);
-	}, [isDirty, isUploading]);
-
-	const confirmLeave = useCallback(async (): Promise<boolean> => {
-		const { isDirty: dirty, isUploading: uploading } = latest.current;
-		if (!dirty) return true;
-		if (uploading) return window.confirm(content.item.leaveWhileUploading);
-		if (await runSave(false)) return true;
-		return window.confirm(content.item.leaveWithUnsavedDraft);
-	}, [runSave]);
-
-	const discard = useCallback(() => {
-		draftStore.delete(key);
-		setValuesState(baseline);
-		setSaveStatus("idle");
-		setSaveError(null);
-		setHasAttemptedComplete(false);
-	}, [baseline, key]);
+	}, [item, values]);
 
 	return {
 		values,
-		setScore: (score) => setValues((current) => ({ ...current, score })),
-		setRemarks: (remarks) => setValues((current) => ({ ...current, remarks })),
-		updateEvidence: (updater) =>
-			setValues((current) => ({
-				...current,
-				evidence: updater(current.evidence),
-			})),
+		setScore: (score) => update((current) => ({ ...current, score })),
+		setRemarks: (remarks) => update((current) => ({ ...current, remarks })),
+		updateEvidence: useCallback(
+			(updater) =>
+				update((current) => ({
+					...current,
+					evidence: updater(current.evidence),
+				})),
+			[update],
+		),
 		errors,
-		isDirty,
-		isUploading,
-		saveStatus,
-		saveError,
-		isSaving: saveStatus === "saving",
-		saveDraft: () => runSave(false),
-		saveAndComplete: () => runSave(true),
-		confirmLeave,
-		discard,
+		isDirty: stored !== undefined,
 	};
 }

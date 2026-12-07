@@ -14,9 +14,9 @@ import PageSectionLayout from "../../../../../layout/PageSectionLayout";
 import {
 	auditExecutionContent as content,
 	formatAuditMessage as format,
-} from "../audit-execution.content";
-import type { AuditChecklistItem } from "../audit-execution.types";
-import type { ChecklistProgress } from "../audit-execution.utils";
+} from "../audit-execution.content.ts";
+import type { AuditChecklistItem } from "../audit-execution.types.ts";
+import type { ChecklistProgress } from "../audit-execution.utils.ts";
 import { useSwipeNavigation } from "../hooks/useSwipeNavigation";
 import AuditProgressSummary from "./AuditProgressSummary";
 

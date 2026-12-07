@@ -6,10 +6,10 @@
 
 import { useQuery } from "@tanstack/react-query";
 
-import { getAuditActionErrorMessage } from "../../shared/audit-error.utils";
-import { dealerCycleApi } from "../cycle/dealer-cycle.api";
-import { adminDashboardAuditsKey } from "../dealer-audit.queries";
-import type { DealerAuditListItem } from "../dealer-audit.types";
+import { getAuditActionErrorMessage } from "../../shared/audit-error.utils.ts";
+import { dealerCycleApi } from "../api/dealer-cycle.api.ts";
+import { adminDashboardAuditsKey } from "../utils/dealer-audit.queries.ts";
+import type { DealerAuditListItem } from "../types/dealer-audit.types.ts";
 
 const NO_ITEMS: DealerAuditListItem[] = [];
 

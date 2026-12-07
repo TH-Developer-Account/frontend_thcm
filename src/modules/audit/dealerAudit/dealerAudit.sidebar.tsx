@@ -5,7 +5,6 @@ import {
 	FileCheck2,
 	FilePlus,
 	Gavel,
-	Home,
 	LayoutDashboard,
 	ListChecks,
 	Rocket,
@@ -15,8 +14,8 @@ import {
 } from "lucide-react";
 
 import type { SidebarItem } from "../../../layout/layout.types";
-import type { DealerAuditPermissions } from "./dealer-audit.permissions";
-import { DEALER_AUDIT_ROUTES } from "./dealer-audit.routes";
+import type { DealerAuditPermissions } from "./utils/dealer-audit.permissions.ts";
+import { DEALER_AUDIT_ROUTES } from "./dealer-audit.routes.ts";
 import { useDealerAuditSession } from "./hooks/useDealerAuditAccess";
 
 type MenuRole = "admin" | "reviewer" | "approver" | "other";
