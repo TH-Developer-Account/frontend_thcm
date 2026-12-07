@@ -22,9 +22,7 @@ const DealerAuditChecklistItemPage = lazy(
 	() =>
 		import("../modules/audit/dealerAudit/pages/DealerAuditChecklistItemPage"),
 );
-const GeoCaptureTestPage = lazy(
-	() => import("../modules/audit/dealerAudit/pages/GeoCaptureTestPage"),
-);
+
 // Audit cycle, dealer, reviewer, approver and report screens
 const CreateAuditCyclePage = lazy(
 	() => import("../modules/audit/dealerAudit/pages/CreateAuditCyclePage"),
@@ -146,10 +144,6 @@ export default function DealerAuditRoutes() {
 				path={toRelativePath(DEALER_AUDIT_ROUTES.audits.create)}
 				element={guarded("canCreateAudit", <CreateAuditCyclePage />)}
 			/>{" "}
-			<Route
-				path={toRelativePath(DEALER_AUDIT_ROUTES.geoTest)}
-				element={guarded("canView", <GeoCaptureTestPage />)}
-			/>
 			<Route
 				path={toRelativePath(DEALER_AUDIT_ROUTES.audits.detail(":auditId"))}
 				element={guarded("canView", <DealerAuditDetailPage />)}

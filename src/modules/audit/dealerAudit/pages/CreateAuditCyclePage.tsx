@@ -11,7 +11,7 @@
 import { ArrowLeft, ArrowRight, Rocket } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import type { DealerPageQuery } from "../cycle/dealer-cycle.api";
+import type { DealerPageQuery } from "../api/dealer-cycle.api.ts";
 import { Alert } from "../../../../components/common/Alert";
 import Button from "../../../../components/common/Button";
 import Card from "../../../../components/common/Card";

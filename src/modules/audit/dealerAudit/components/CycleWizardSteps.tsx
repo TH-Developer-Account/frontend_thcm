@@ -40,6 +40,8 @@ import type {
 	DealerEligibility,
 	ReviewerAssignSource,
 } from "../types/dealer-cycle.types.ts";
+import { DEALER_PAGE_SIZE } from "../api/dealer-cycle.api.ts";
+import type { DealerPageQuery } from "../api/dealer-cycle.api.ts";
 
 const text = dealerCycleContent.wizard;
 
