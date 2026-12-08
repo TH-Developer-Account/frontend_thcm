@@ -19,14 +19,15 @@ import type { CrfCategory } from "./types";
 
 /**
  * The header tab bar shows one tab per CRF category plus — only when the
- * cart has a souvenir line — a Shipping tab. Shipping isn't a CrfCategory
- * (it has no line items of its own, just the dispatch form), so it can't go
- * through CrfCatalog's own <CrfCategoryTabs />, which is typed to CrfCategory
- * alone and shared with CrfCatalog's internal toolbar. Widening CrfCategory
- * itself to fit one extra header tab would ripple into schema.ts's
- * category-aware validation for no real benefit, so instead this file builds
- * its own (small, superset) tab list directly on top of the same TabsBar
- * primitive CrfCategoryTabs itself wraps.
+ * cart has a souvenir or printed-material line (requiresShipping, from
+ * useCrfForm) — a Shipping tab. Shipping isn't a CrfCategory (it has no line
+ * items of its own, just the dispatch form), so it can't go through
+ * CrfCatalog's own <CrfCategoryTabs />, which is typed to CrfCategory alone
+ * and shared with CrfCatalog's internal toolbar. Widening CrfCategory itself
+ * to fit one extra header tab would ripple into schema.ts's category-aware
+ * validation for no real benefit, so instead this file builds its own
+ * (small, superset) tab list directly on top of the same TabsBar primitive
+ * CrfCategoryTabs itself wraps.
  */
 type HeaderTabValue = CrfCategory | "SHIPPING";
 
@@ -68,7 +69,7 @@ export default function CrfForm(props: CrfFormCardProps) {
     goToShipping,
     stepIndex,
     isFirstStep,
-    hasSouvenirLines,
+    requiresShipping,
     onShippingStep,
     isFinalStep,
     dispatchValues,
@@ -113,7 +114,7 @@ export default function CrfForm(props: CrfFormCardProps) {
           ) : undefined,
       };
     }),
-    ...(hasSouvenirLines
+    ...(requiresShipping
       ? [{ value: "SHIPPING" as HeaderTabValue, label: "Shipping" }]
       : []),
   ];
@@ -155,11 +156,11 @@ export default function CrfForm(props: CrfFormCardProps) {
 	   primary action that names the next tab. Layout and breakpoints are in
 	   crfFooter.css (≥1025 one row, ≤1024 icon-only Back/Reset/Cancel,
 	   ≤768 short primary label, ≤640 two rows). The Shipping step (only
-	   present when hasSouvenirLines) is appended to the progress display
+	   present when requiresShipping) is appended to the progress display
 	   below but is never one of CrfCatalog's own `steps` — it has no line
 	   items of its own, just the dispatch form. */
 
-  const wizardSteps = hasSouvenirLines
+  const wizardSteps = requiresShipping
     ? [...steps, { title: "Shipping", value: "SHIPPING" as const }]
     : steps;
   const wizardStepIndex = onShippingStep ? wizardSteps.length - 1 : stepIndex;

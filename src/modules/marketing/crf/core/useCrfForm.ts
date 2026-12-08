@@ -6,14 +6,16 @@
 //   • "Save & Next" checks ONLY the active tab's lines and moves to the next
 //     tab. Nothing is sent to the API. An empty tab is allowed (a CRF does
 //     not need every category).
-//   • The Shipping step only exists when the cart has at least one SOUVENIR
-//     line (printed-material/artwork-only CRFs never place a Shopify order,
-//     so they have nothing to ship) — see hasSouvenirLines below. Reaching
-//     it from the last category tab, and submitting from it, both go
-//     through handleSaveAndNext / handleSubmit same as the category tabs;
-//     CrfForm tells the two apart only by which one isFinalStep points at.
+//   • The Shipping step only exists when the cart has at least one line that
+//     actually gets physically delivered somewhere — SOUVENIR (Shopify) or
+//     PRINTED_MATERIAL (sent to the dealer/venue by the marketing team).
+//     Artwork-only CRFs have nothing to ship (artworks are a digital
+//     deliverable) — see requiresShipping below. Reaching the Shipping step
+//     from the last category tab, and submitting from it, both go through
+//     handleSaveAndNext / handleSubmit same as the category tabs; CrfForm
+//     tells the two apart only by which one isFinalStep points at.
 //   • The last real step's save checks the whole CRF (at least one item,
-//     every line valid, and — only when hasSouvenirLines — the shipping
+//     every line valid, and — only when requiresShipping — the shipping
 //     form) and creates / updates it. If a line in another tab is invalid,
 //     the form jumps to that tab (and off the shipping step, if it was
 //     showing it). The parent's `onSuccess` then moves the flow on (e.g. to
@@ -29,9 +31,9 @@
 // form jumps to the Souvenirs tab instead of saving.
 //
 // Dispatch details (recipient + shipping address) used to be captured only
-// after EPC approval. They now have to exist by the time a souvenir line is
-// saved — see crf.services.ts's header comment on the backend for why — so
-// this hook owns a second, smaller form for them (the same
+// after EPC approval. They now have to exist by the time a souvenir or
+// printed-material line is saved — see crf.services.ts's header comment on
+// the backend for why — so this hook owns a second, smaller form for them (the same
 // values/errors/setField shape crf/order's useCrfOrder already uses, reused
 // via order/schema.ts's validateDispatchForm / getDispatchFormValuesFromCrf
 // rather than re-implemented here).
@@ -123,11 +125,12 @@ type UseCrfFormResult = {
   isLastStep: boolean;
 
   /* --------------------------- Shipping step ------------------------ */
-  /** Whether the cart currently has any SOUVENIR line — the Shipping step
-   *  only exists (and is only required) when this is true. */
-  hasSouvenirLines: boolean;
+  /** Whether the cart currently has any line that needs a shipping address
+   *  — SOUVENIR or PRINTED_MATERIAL (not ARTWORK, a digital deliverable).
+   *  The Shipping step only exists (and is only required) when this is true. */
+  requiresShipping: boolean;
   /** True once the user has moved past the last category tab onto the
-   *  Shipping step. Only ever true when hasSouvenirLines is. */
+   *  Shipping step. Only ever true when requiresShipping is. */
   onShippingStep: boolean;
   /** True when the primary footer button should submit (create/update the
    *  CRF) rather than advance to the next tab/step. */
@@ -144,13 +147,13 @@ type UseCrfFormResult = {
    *  alone, which would leave onShippingStep stuck true. */
   goToCategory: (category: CrfCategory) => void;
   /** Jumps straight to the Shipping step (e.g. clicking its tab directly).
-   *  No-op when hasSouvenirLines is false — the tab that calls this is
+   *  No-op when requiresShipping is false — the tab that calls this is
    *  itself only rendered when there's something to ship. */
   goToShipping: () => void;
   /** Back one tab/step (no validation). */
   handleBack: () => void;
   /** Validates the active tab, then goes to the next tab or (from the last
-   *  tab, when hasSouvenirLines) the Shipping step. */
+   *  tab, when requiresShipping) the Shipping step. */
   handleSaveAndNext: () => void;
   /** Final step: validates everything (incl. shipping, when required) and
    *  creates / updates the CRF. */
@@ -161,6 +164,16 @@ type UseCrfFormResult = {
 
 const STEPS = CRF_CATEGORIES;
 const SOUVENIR: CrfCategory = "SOUVENIR";
+const PRINTED_MATERIAL: CrfCategory = "PRINTED_MATERIAL";
+
+/** Categories that get physically delivered somewhere, and so need a
+ *  shipping address — everything except ARTWORK (a digital deliverable).
+ *  A plain `===` check (not `.includes`) because CrfLineItem.category is
+ *  `string | undefined`, which widens fine against a single CrfCategory
+ *  comparison but not against Array<CrfCategory>.includes()'s stricter
+ *  parameter type. */
+const isShippableCategory = (category: string | undefined): boolean =>
+  category === SOUVENIR || category === PRINTED_MATERIAL;
 
 export function useCrfForm({
   epcId,
@@ -246,20 +259,21 @@ export function useCrfForm({
 
   /* ----------------------------- Shipping step ---------------------------- */
 
-  const hasSouvenirLines = React.useMemo(
-    () => costItems.some((item) => item.category === SOUVENIR),
+  const requiresShipping = React.useMemo(
+    () => costItems.some((item) => isShippableCategory(item.category)),
     [costItems],
   );
 
   const [onShippingStep, setOnShippingStep] = React.useState(false);
-  const isFinalStep = onShippingStep || (isLastStep && !hasSouvenirLines);
+  const isFinalStep = onShippingStep || (isLastStep && !requiresShipping);
 
-  // Souvenir lines removed (e.g. Reset on the Souvenirs tab) while the user
-  // was already on the Shipping step — there's nothing to ship anymore, so
-  // drop back to the catalog rather than leaving an orphaned step showing.
+  // Every shippable line removed (e.g. Reset on the Souvenirs/Printed
+  // Materials tab) while the user was already on the Shipping step — there's
+  // nothing to ship anymore, so drop back to the catalog rather than leaving
+  // an orphaned step showing.
   React.useEffect(() => {
-    if (onShippingStep && !hasSouvenirLines) setOnShippingStep(false);
-  }, [hasSouvenirLines, onShippingStep]);
+    if (onShippingStep && !requiresShipping) setOnShippingStep(false);
+  }, [requiresShipping, onShippingStep]);
 
   const [dispatchValues, setDispatchValues] =
     React.useState<CrfDispatchFormValues>(() =>
@@ -335,8 +349,8 @@ export function useCrfForm({
   }, []);
 
   const goToShipping = React.useCallback(() => {
-    if (hasSouvenirLines) setOnShippingStep(true);
-  }, [hasSouvenirLines]);
+    if (requiresShipping) setOnShippingStep(true);
+  }, [requiresShipping]);
 
   const handleBack = React.useCallback(() => {
     if (onShippingStep) {
@@ -362,7 +376,7 @@ export function useCrfForm({
     }
 
     if (isLastStep) {
-      // isFinalStep is false here only because hasSouvenirLines is true —
+      // isFinalStep is false here only because requiresShipping is true —
       // move on to the Shipping step instead of the (nonexistent) next tab.
       setOnShippingStep(true);
       return;
@@ -470,9 +484,10 @@ export function useCrfForm({
     }
 
     // Shipping details are only collected/required when there's actually a
-    // souvenir line to ship — see this hook's header comment.
+    // souvenir or printed-material line to ship — see this hook's header
+    // comment.
     let dispatchDetails: DispatchDetailsInput | undefined;
-    if (hasSouvenirLines) {
+    if (requiresShipping) {
       const dispatchValidation = validateDispatchForm(dispatchValues);
       setDispatchErrors(dispatchValidation.errors);
       if (!dispatchValidation.success) {
@@ -539,7 +554,7 @@ export function useCrfForm({
     createCrfMutation,
     crfId,
     dispatchValues,
-    hasSouvenirLines,
+    requiresShipping,
     onSuccess,
     productsQuery.isError,
     showFixToast,
@@ -582,7 +597,7 @@ export function useCrfForm({
     isFirstStep,
     isLastStep,
 
-    hasSouvenirLines,
+    requiresShipping,
     onShippingStep,
     isFinalStep,
     dispatchValues,

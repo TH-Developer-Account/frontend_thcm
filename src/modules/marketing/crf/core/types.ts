@@ -491,11 +491,18 @@ export type CrfItemInput =
  * `dispatchDetails` is the recipient + shipping address, now capturable at
  * draft time (alongside the line items) instead of only after EPC approval
  * — see crf.services.ts's header comment on the backend for why. Required
- * by the backend only when `items` includes at least one SOUVENIR line and
- * the CRF doesn't already have dispatch details saved from an earlier save;
- * optional and freely overwritable otherwise, for as long as the CRF is
- * OPEN (useCrfForm's hasSouvenirLines / dispatch step enforces the same
- * rule client-side so the user never hits that 400 as a surprise).
+ * by the backend only when `items` includes at least one SOUVENIR or
+ * PRINTED_MATERIAL line and the CRF doesn't already have dispatch details
+ * saved from an earlier save; optional and freely overwritable otherwise,
+ * for as long as the CRF is OPEN (useCrfForm's requiresShipping / dispatch
+ * step enforces the same rule client-side so the user never hits that 400
+ * as a surprise).
+ *
+ * NOTE: as of this change, the backend side of that rule (crf.services.ts)
+ * has not yet been updated to include PRINTED_MATERIAL — only the frontend
+ * requirement has. Until the backend catches up, a printed-material-only
+ * CRF will have its shipping address collected and sent, but the backend
+ * won't yet enforce it as required if it's missing.
  */
 export type CrfPayload = {
   epcId: string;
