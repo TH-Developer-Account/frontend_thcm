@@ -74,6 +74,8 @@ export default function EpfForm(props: EpfFormCardProps) {
     submitting,
   } = useEpfForm(props);
 
+  console.log({ values });
+
   const cardTitle =
     title ??
     (isEditMode

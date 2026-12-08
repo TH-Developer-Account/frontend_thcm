@@ -3,7 +3,8 @@
 // forms: StepProgress + one Card per step with a Back / Next footer).
 //
 //   1  Handout Details  : purpose, required by, contact, deliver to,
-//                         fulfillment (hand delivery / ship), remarks
+//                         fulfillment (hand delivery / ship), remarks,
+//                         budget (only when the vertical has 2+ active ones)
 //   2  CRF Items        : souvenir catalog + "Request list" sidebar
 //   3  Review & Submit  : read-only summary + approval workflow, then submit
 //
@@ -14,7 +15,10 @@
 // Resubmit: the same page, opened as .../new?resubmitId=<id>. The clarified
 // request's own details + items are loaded and prefilled, and Submit posts
 // to /handouts/:id/resubmit instead of creating a new request — reusing the
-// whole wizard rather than building a second edit flow.
+// whole wizard rather than building a second edit flow. Budget is never part
+// of resubmit — form.budgetOptions is always [] in that mode (the query
+// behind it is disabled in useHandoutForm), so the field below just doesn't
+// render; nothing extra needed in this file for that.
 
 import { useEffect, useState, type ReactNode } from "react";
 import {
@@ -54,6 +58,12 @@ import "./handouts.css";
 const SOUVENIR_ONLY = CRF_CATEGORIES.filter(
   (category) => category.value === "SOUVENIR",
 );
+
+// Handouts reads its catalog from its own division-gated endpoint
+// (GET /handouts/catalog), never the CRF endpoint — CRF's is hardcoded
+// server-side to Map_products only. See CrfCatalog's catalogBasePath prop
+// and handoutShop.controller.ts for the backend side of the split.
+const HANDOUTS_CATALOG_BASE_PATH = "/handouts";
 
 const STEP = { DETAILS: 1, ITEMS: 2, REVIEW: 3 } as const;
 type Step = (typeof STEP)[keyof typeof STEP];
@@ -205,6 +215,7 @@ function NewHandoutPageBody({
         errors={errors}
         setField={setField}
         setAddressField={setAddressField}
+        budgetOptions={form.budgetOptions}
       />
     </Card>
   );
@@ -223,7 +234,7 @@ function NewHandoutPageBody({
         }
       >
         {/* The Request list replaces CrfCatalog's own cart, which
-		    handouts.css hides inside .handout-catalog. */}
+	    handouts.css hides inside .handout-catalog. */}
         <div className="handout-catalog">
           <CrfCatalog
             options={[]}
@@ -235,6 +246,7 @@ function NewHandoutPageBody({
             search={search}
             onSearchChange={setSearch}
             hideToolbar
+            catalogBasePath={HANDOUTS_CATALOG_BASE_PATH}
           />
         </div>
       </Card>
@@ -306,7 +318,11 @@ function NewHandoutPageBody({
           <section className="min-w-0">
             <FormHeader title="Handout Details" Icon={ClipboardList} />
             <div className="px-3">
-              <HandoutDetailsFields mode="view" values={values} />
+              <HandoutDetailsFields
+                mode="view"
+                values={values}
+                budgetOptions={form.budgetOptions}
+              />
             </div>
           </section>
 
