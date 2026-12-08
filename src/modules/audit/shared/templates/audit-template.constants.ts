@@ -2,7 +2,7 @@
 
 import type { FilterTabItem } from "../../../../components/ui/FilterTabs";
 import type { TemplateStatusTab } from "../checklist/ChecklistLibrary";
-import type { TemplateLifecycleStatus } from "./audit.template.types";
+import type { TemplateLifecycleStatus } from "./audit.template.types.ts";
 
 /** Allowed score range for any checklist parameter. */
 export const TEMPLATE_SCORE_MIN = 0;

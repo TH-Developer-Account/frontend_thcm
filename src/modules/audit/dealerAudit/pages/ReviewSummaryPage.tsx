@@ -1,42 +1,66 @@
 // modules/audit/dealerAudit/pages/ReviewSummaryPage.tsx
 //
-// Reviewer's last step before approval: every score change with its reason,
-// any items still waiting on the dealer, and a single "Send for approval".
-// Validation runs on server-confirmed checklist data.
+// Reviewer's last step: decision tiles, dealer vs reviewer by section and ONE
+// primary action. Items marked "Not accepted" go back to the dealer in a single
+// clarification; otherwise the audit is sent for approval.
+// Scores are held until here: the action sends them all first.
 
-import { Send } from "lucide-react";
+import { MessageSquareWarning, Send } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import { Alert } from "../../../../components/common/Alert";
 import Button from "../../../../components/common/Button";
-import Card from "../../../../components/common/Card";
+import { MetricCard, MetricGrid } from "../../../../components/ui/MetricCard";
 import { PageHeader } from "../../../../components/ui/PageHeader";
 import PageNavigation from "../../../../components/ui/PageNavigation/PageNavigation";
 import PageSectionLayout from "../../../../layout/PageSectionLayout";
-import { getAuditActionErrorMessage } from "../../shared/audit-error.utils";
-import { flattenChecklistItems } from "../../shared/execution/audit-execution.utils";
+import { getAuditActionErrorMessage } from "../../shared/audit-error.utils.ts";
+import { flattenChecklistItems } from "../../shared/execution/audit-execution.utils.ts";
 import AuditSubmissionSummary from "../../shared/execution/components/AuditSubmissionSummary";
-import { ConfirmActionDialog } from "../components/AuditWorkflowDialogs";
-import { ReportApprovalButtons } from "../components/AuditWorkflowActions";
+import {
+	DiscardChangesDialog,
+	ReportApprovalButtons,
+} from "../components/AuditWorkflowActions";
+import {
+	ConfirmActionDialog,
+	RaiseClarificationDialog,
+} from "../components/AuditWorkflowDialogs";
 import {
 	PageError,
 	PageLoading,
 	PageNoAccess,
-} from "../cycle/components/AuditPageStates";
+} from "../components/AuditPageStates";
+import { ScoreOverview } from "../components/AuditReviewSections";
 import {
-	ScoreChangeList,
-	ScoreOverview,
-} from "../cycle/components/AuditReviewSections";
-import { dealerCycleContent as content } from "../cycle/dealer-cycle.content";
-import { getClarificationCandidates } from "../cycle/dealer-cycle.logic";
-import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes";
-import { validateReviewForSubmission } from "../dealer-audit.schemas";
+	dealerCycleContent as content,
+	formatCycleMessage,
+} from "../content/dealer-cycle.content.ts";
+import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes.ts";
+import { validateReviewForSubmission } from "../schemas/dealer-audit.schemas.ts";
 import { useAuditPermissions } from "../hooks/useDealerAuditAccess";
-import { useSubmitReview } from "../hooks/useDealerAuditMutations";
-import { useDealerAudit, useDealerAuditChecklist } from "../hooks/useDealerAudits";
+import {
+	useGenerateReport,
+	useRaiseClarification,
+	useSendForApproval,
+	useSendReviewDrafts,
+	useSubmitReview,
+} from "../hooks/useDealerAuditMutations";
+import {
+	useDealerAudit,
+	useDealerAuditChecklist,
+} from "../hooks/useDealerAudits";
+import {
+	reviewDrafts,
+	useReviewDraftSections,
+} from "../hooks/useReviewItemDraft";
+import {
+	getClarificationCandidates,
+	getDeficiencies,
+} from "../utils/dealer-cycle.logic.ts";
+import { formatPeriodLabel } from "../utils/dealer-audit.sla.ts";
 
-const text = content.reviewSummary;
+const text = content.reviewScreens;
 
 export default function ReviewSummaryPage() {
 	const { auditId } = useParams();
@@ -46,35 +70,69 @@ export default function ReviewSummaryPage() {
 	const audit = auditQuery.data;
 	const permissions = useAuditPermissions(audit);
 	const submitReview = useSubmitReview();
-	const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+	const generateReport = useGenerateReport();
+	const sendForApproval = useSendForApproval();
+	const raiseClarification = useRaiseClarification();
+	const sendDrafts = useSendReviewDrafts();
+	const [dialog, setDialog] = useState<
+		"approval" | "clarification" | "discard" | null
+	>(null);
 
-	const sections = checklistQuery.data?.sections;
-	const items = useMemo(() => (sections ? flattenChecklistItems(sections) : []), [sections]);
+	const serverSections = useMemo(
+		() => checklistQuery.data?.sections ?? [],
+		[checklistQuery.data],
+	);
+	const sections = useReviewDraftSections(auditId ?? "", serverSections);
+	const items = useMemo(() => flattenChecklistItems(sections), [sections]);
 	const validation = useMemo(() => validateReviewForSubmission(items), [items]);
-	const clarifications = useMemo(() => getClarificationCandidates(items), [items]);
+	const clarifications = useMemo(
+		() => getClarificationCandidates(items),
+		[items],
+	);
 
-	const back = (
-		<PageNavigation
-			variant="button"
-			direction="back"
-			ariaLabel="Back"
-			to={auditId ? DEALER_AUDIT_ROUTES.audits.detail(auditId) : DEALER_AUDIT_ROUTES.reviewQueue}
-		/>
+	const listPath = auditId
+		? DEALER_AUDIT_ROUTES.execution.checklist(auditId)
+		: DEALER_AUDIT_ROUTES.reviewQueue;
+	const header = (
+		<>
+			<PageNavigation
+				variant="button"
+				direction="back"
+				ariaLabel={text.back}
+				to={listPath}
+			/>
+			<PageHeader
+				headerText={text.summary}
+				subtitleText={
+					audit
+						? `${[audit.dealerName, audit.location].filter(Boolean).join(", ")} · ${formatPeriodLabel(audit.period)}`
+						: undefined
+				}
+			/>
+		</>
 	);
 
 	if (auditQuery.isLoading || checklistQuery.isLoading) {
 		return (
-			<PageSectionLayout className="audit-page audit-page-narrow">
+			<PageSectionLayout className="audit-page">
 				<PageLoading />
 			</PageSectionLayout>
 		);
 	}
-	if (auditQuery.isError || checklistQuery.isError || !audit || !sections) {
+	if (
+		auditQuery.isError ||
+		checklistQuery.isError ||
+		!audit ||
+		!checklistQuery.data
+	) {
 		return (
-			<PageSectionLayout className="audit-page audit-page-narrow">
-				{back}
+			<PageSectionLayout className="audit-page">
+				{header}
 				<PageError
-					message={getAuditActionErrorMessage(auditQuery.error ?? checklistQuery.error, "audit")}
+					message={getAuditActionErrorMessage(
+						auditQuery.error ?? checklistQuery.error,
+						"audit",
+					)}
 					onRetry={() => {
 						void auditQuery.refetch();
 						void checklistQuery.refetch();
@@ -83,102 +141,207 @@ export default function ReviewSummaryPage() {
 			</PageSectionLayout>
 		);
 	}
-	if (!permissions.canSubmitReview) {
+	// Our own action moves the audit on; don't flash "no access" before leaving.
+	const isLeaving = sendForApproval.isSuccess || raiseClarification.isSuccess;
+	if (!permissions.canReview && !permissions.canSubmitReview && !isLeaving) {
 		return (
-			<PageSectionLayout className="audit-page audit-page-narrow">
-				{back}
+			<PageSectionLayout className="audit-page">
+				{header}
 				<PageNoAccess />
 			</PageSectionLayout>
 		);
 	}
 
-	const handleSubmitReview = async (): Promise<void> => {
-		await submitReview.mutateAsync({ auditId: audit.id, version: audit.version });
-		/* stay on this page */
+	// Unsent changes mean the review has to be submitted (again).
+	const isSubmitted = audit.reviewSubmitted && !reviewDrafts.has(audit.id);
+	const isBusy =
+		sendDrafts.isPending ||
+		submitReview.isPending ||
+		generateReport.isPending ||
+		sendForApproval.isPending ||
+		raiseClarification.isPending;
+	const needsClarification =
+		!isSubmitted &&
+		permissions.canRaiseClarification &&
+		clarifications.length > 0;
+	const accepted = items.filter(
+		(item) => item.review?.decision === "ACCEPTED",
+	).length;
+	const clarificationRemarks = clarifications
+		.filter((item) => item.review?.remarks)
+		.map((item) => `${item.sequence}. ${item.review?.remarks}`)
+		.join("\n");
+
+	// One tap: submit the review, build the report and send it. If a later step
+	// fails, the page shows the report buttons so it can be finished from there.
+	const handleSendForApproval = async (): Promise<void> => {
+		const sent = await sendDrafts.mutateAsync(audit.id);
+		// Already submitted when a later step failed and the user retries.
+		if (sent > 0 || !audit.reviewSubmitted) {
+			await submitReview.mutateAsync({
+				auditId: audit.id,
+				version: audit.version,
+			});
+		}
+		await generateReport.mutateAsync(audit.id);
+		await sendForApproval.mutateAsync(audit.id);
+		void navigate(DEALER_AUDIT_ROUTES.reviewQueue);
 	};
 
 	return (
-		<PageSectionLayout className="audit-page audit-page-narrow">
-			{back}
-			<PageHeader
-				headerText={text.title}
-				subtitleText={`${audit.dealerName} · ${text.subtitle}`}
-			/>
+		<PageSectionLayout className="audit-page">
+			{header}
 
 			<div className="audit-stack">
-				{!validation.valid ? (
+				<MetricGrid aria-label={text.summary}>
+					<MetricCard
+						label={text.accepted}
+						value={String(accepted)}
+						tone="success"
+					/>
+					<MetricCard
+						label={text.notAccepted}
+						value={String(clarifications.length)}
+						tone="warning"
+					/>
+					<MetricCard
+						label={text.deficient}
+						value={String(getDeficiencies(items).length)}
+						tone="danger"
+					/>
+				</MetricGrid>
+
+				{!validation.valid && !needsClarification ? (
 					<AuditSubmissionSummary
 						result={validation}
-						heading={text.title}
+						heading="Finish these items first"
 						onJumpToItem={(itemId) =>
 							navigate(DEALER_AUDIT_ROUTES.execution.item(audit.id, itemId))
 						}
 					/>
 				) : null}
 
-				{audit.openClarificationCount > 0 ? (
-					<Alert variant="warning" title={text.openClarifications} />
-				) : null}
-
 				<ScoreOverview
 					sections={sections}
-					title={content.status.scores}
+					title={text.comparison}
 					showReviewer
-					showFinal
+					showFinal={false}
 				/>
 
-				<ScoreChangeList items={items} title={text.scoreChanges} />
+				{needsClarification ? (
+					<Alert
+						type="banner"
+						variant="warning"
+						title={formatCycleMessage(text.willClarify, {
+							count: clarifications.length,
+						})}
+					/>
+				) : audit.openClarificationCount > 0 ? (
+					<Alert
+						type="banner"
+						variant="warning"
+						title={content.reviewSummary.openClarifications}
+					/>
+				) : (
+					<Alert type="banner" variant="info" title={text.willApprove} />
+				)}
 
-				{clarifications.length > 0 ? (
-					<Card variant="outlined" title={text.clarifications} padding="compact">
-						<ul className="list-disc space-y-1 pl-5 text-sm">
-							{clarifications.map((item) => (
-								<li key={item.id} className="break-words">
-									{item.sequence}. {item.title}
-								</li>
-							))}
-						</ul>
-					</Card>
-				) : null}
-
-				{audit.reviewSubmitted ? (
-					<div className="flex flex-wrap gap-2">
+				<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end [&_button]:w-full sm:[&_button]:w-auto">
+					<Button
+						type="button"
+						text={content.stepper.cancel}
+						appearance="standard"
+						variant="secondary"
+						size="lg"
+						disabled={isBusy}
+						onClick={() =>
+							reviewDrafts.has(audit.id)
+								? setDialog("discard")
+								: void navigate(DEALER_AUDIT_ROUTES.reviewQueue)
+						}
+					/>
+					<Button
+						type="button"
+						text={content.stepper.backToChecklist}
+						appearance="standard"
+						variant="outline"
+						size="lg"
+						disabled={isBusy}
+						onClick={() => void navigate(listPath)}
+					/>
+					{needsClarification ? (
+						<Button
+							type="button"
+							text={text.raise}
+							Icon={MessageSquareWarning}
+							appearance="standard"
+							variant="brand"
+							size="lg"
+							disabled={isBusy}
+							onClick={() => setDialog("clarification")}
+						/>
+					) : isSubmitted ? (
 						<ReportApprovalButtons
 							audit={audit}
 							onSent={() => navigate(DEALER_AUDIT_ROUTES.reviewQueue)}
 						/>
+					) : (
 						<Button
 							type="button"
-							text="View report"
+							text={text.sendForApproval}
+							Icon={Send}
 							appearance="standard"
-							variant="outline"
-							onClick={() =>
-								navigate(DEALER_AUDIT_ROUTES.audits.report(audit.id))
+							variant="brand"
+							size="lg"
+							disabled={
+								isBusy ||
+								!permissions.canSubmitReview ||
+								!validation.valid ||
+								audit.openClarificationCount > 0
 							}
+							onClick={() => setDialog("approval")}
 						/>
-					</div>
-				) : (
-					<Button
-						type="button"
-						text={text.submit}
-						Icon={Send}
-						appearance="standard"
-						variant="brand"
-						size="xl"
-						fullWidth
-						disabled={!validation.valid || audit.openClarificationCount > 0}
-						onClick={() => setIsConfirmOpen(true)}
-					/>
-				)}
+					)}
+				</div>
 			</div>
 
 			<ConfirmActionDialog
-				open={isConfirmOpen}
-				title={text.confirmTitle}
-				description={text.confirmBody}
-				confirmText={text.confirmAction}
-				onClose={() => setIsConfirmOpen(false)}
-				onConfirm={handleSubmitReview}
+				open={dialog === "approval"}
+				title="Send for approval?"
+				description={
+					sendDrafts.progress
+						? formatCycleMessage(content.stepper.sending, sendDrafts.progress)
+						: "The report is generated and sent to the approver. You cannot change scores while it is with them."
+				}
+				confirmText={text.sendForApproval}
+				onClose={() => setDialog(null)}
+				onConfirm={handleSendForApproval}
+			/>
+			{/* Stays open with the text kept if the request fails. */}
+			<RaiseClarificationDialog
+				open={dialog === "clarification"}
+				items={items}
+				initialRemarks={clarificationRemarks}
+				onClose={() => setDialog(null)}
+				onSubmit={async (values) => {
+					await sendDrafts.mutateAsync(audit.id);
+					await raiseClarification.mutateAsync({
+						auditId: audit.id,
+						version: audit.version,
+						itemIds: values.itemIds,
+						remarks: values.remarks,
+					});
+					void navigate(DEALER_AUDIT_ROUTES.reviewQueue);
+				}}
+			/>
+
+			<DiscardChangesDialog
+				open={dialog === "discard"}
+				onClose={() => setDialog(null)}
+				onDiscard={() => {
+					reviewDrafts.clear(audit.id);
+					void navigate(DEALER_AUDIT_ROUTES.reviewQueue);
+				}}
 			/>
 		</PageSectionLayout>
 	);

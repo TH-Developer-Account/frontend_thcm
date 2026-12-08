@@ -8,11 +8,11 @@ import AuditTemplateConfiguredField from "./AuditTemplateConfiguredField";
 import {
 	TEMPLATE_DESCRIPTION_MAX_LENGTH,
 	TEMPLATE_NAME_MAX_LENGTH,
-} from "./audit-template.constants";
+} from "./audit-template.constants.ts";
 import type {
 	AuditTemplateDetailsFormValues,
 	AuditTemplateFieldConfig,
-} from "./audit.template.types";
+} from "./audit.template.types.ts";
 
 type Props = {
 	form: UseFormReturn<AuditTemplateDetailsFormValues>;

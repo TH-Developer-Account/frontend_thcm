@@ -61,7 +61,10 @@ const SUMMARY_FIELDS = [
 	{ name: "suppliers.existing.name", label: "Existing supplier name" },
 	{ name: "suppliers.recommended.name", label: "Recommended supplier name" },
 	{ name: "suppliers.recommended.code", label: "Recommended vendor code" },
-	{ name: "attachments.partSummary", label: "Summary sheet (part info)" },
+	{
+		name: "attachments.partSummary",
+		label: "Part Pricing Details",
+	},
 	{
 		name: "approvalValues.partValuePart",
 		label: "Part for highest part value",

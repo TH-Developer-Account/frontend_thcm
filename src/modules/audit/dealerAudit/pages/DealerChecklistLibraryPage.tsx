@@ -5,14 +5,14 @@ import type { OnChangeFn, SortingState } from "@tanstack/react-table";
 
 import type { FilterSection } from "../../../../components/common/FilterDropdown";
 import AuditConfirmModal from "../../shared/components/AuditConfirmModal";
-import { getAuditActionErrorMessage } from "../../shared/audit-error.utils";
+import { getAuditActionErrorMessage } from "../../shared/audit-error.utils.ts";
 import ChecklistLibrary from "../../shared/checklist/ChecklistLibrary";
 import {
 	createAuditTemplateColumns,
 	isSortableTemplateColumn,
-} from "../../shared/checklist/checklistTemplate.columns";
-import type { AuditTemplateListRow } from "../../shared/templates/audit.template.types";
-import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes";
+} from "../../shared/checklist/checklistTemplate.columns.tsx";
+import type { AuditTemplateListRow } from "../../shared/templates/audit.template.types.ts";
+import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes.ts";
 import { useDealerAuditAccess } from "../hooks/useDealerAuditAccess";
 import { useDealerChecklistLibraryParams } from "../hooks/useDealerChecklistLibraryParams";
 import {
@@ -24,8 +24,8 @@ import {
 import {
 	DEALER_DETAIL_FIELD_KEYS,
 	DEALER_FACILITY_TYPE_OPTIONS,
-} from "../templates/dealer-template.config";
-import type { DealerChecklistLibraryFilters } from "../templates/dealer-template.types";
+} from "../config/dealer-template.config.ts";
+import type { DealerChecklistLibraryFilters } from "../types/dealer-template.types.ts";
 
 const FILTER_SECTIONS: readonly FilterSection<DealerChecklistLibraryFilters>[] =
 	[
@@ -162,9 +162,6 @@ export default function DealerChecklistLibraryPage() {
 				totalItems={templates.totalItems}
 				onPageChange={libraryParams.setPageIndex}
 				onPageSizeChange={libraryParams.setPageSize}
-				onRowClick={(row) =>
-					navigate(DEALER_AUDIT_ROUTES.template.view(row.id))
-				}
 			/>
 
 			{/* Delete — drafts only (the server also refuses templates used by audits). */}

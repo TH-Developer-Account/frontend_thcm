@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 
-import { dealerAuditContent as content } from "../dealer-audit.content";
-import type { DealerAuditPermissions } from "../dealer-audit.permissions";
+import { dealerAuditContent as content } from "../content/dealer-audit.content.ts";
+import type { DealerAuditPermissions } from "../utils/dealer-audit.permissions.ts";
 import { useDealerAuditSession } from "../hooks/useDealerAuditAccess";
 
 const text = content.ui.guard;

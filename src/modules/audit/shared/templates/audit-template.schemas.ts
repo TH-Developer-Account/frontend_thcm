@@ -21,8 +21,8 @@ import {
 	TEMPLATE_NAME_MAX_LENGTH,
 	TEMPLATE_SCORE_MAX,
 	TEMPLATE_SCORE_MIN,
-} from "./audit-template.constants";
-import type { AuditTemplateFieldConfig } from "./audit.template.types";
+} from "./audit-template.constants.ts";
+import type { AuditTemplateFieldConfig } from "./audit.template.types.ts";
 
 /**
  * "sections" — checklist is grouped into named sections (Factory Audit).

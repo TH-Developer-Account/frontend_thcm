@@ -27,16 +27,16 @@ import {
 	getAuditActionErrorMessage,
 	getHttpStatus,
 	type ServerFieldError,
-} from "../../shared/audit-error.utils";
-import type { AuditTemplateBuilderValues } from "../../shared/templates/audit.template.types";
-import { dealerAuditKeys } from "../dealer-audit.queries";
-import { dealerTemplateApi } from "../templates/dealer-template.api";
+} from "../../shared/audit-error.utils.ts";
+import type { AuditTemplateBuilderValues } from "../../shared/templates/audit.template.types.ts";
+import { dealerAuditKeys } from "../utils/dealer-audit.queries.ts";
+import { dealerTemplateApi } from "../api/dealer-template.api.ts";
 import {
 	mapBuilderValuesToCreateDealerTemplatePayload,
 	mapBuilderValuesToUpdateDealerTemplatePayload,
 	mapDealerTemplateToBuilderValues,
-} from "../templates/dealer-template.mappers";
-import type { DealerChecklistTemplate } from "../templates/dealer-template.types";
+} from "../utils/dealer-template.mappers.ts";
+import type { DealerChecklistTemplate } from "../types/dealer-template.types.ts";
 
 const TEMPLATE_SUBJECT = "template";
 

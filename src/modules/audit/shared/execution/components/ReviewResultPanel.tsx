@@ -3,10 +3,10 @@
 // Read-only reviewer result. Only rendered when the viewer may see the
 // reviewer assessment (permissions.canViewReviewerAssessment).
 
-import { auditExecutionContent as content } from "../audit-execution.content";
-import { formatAuditDateTime } from "../audit-execution.format";
-import type { AuditChecklistItem } from "../audit-execution.types";
-import { formatScore } from "../audit-execution.utils";
+import { auditExecutionContent as content } from "../audit-execution.content.ts";
+import { formatAuditDateTime } from "../audit-execution.format.ts";
+import type { AuditChecklistItem } from "../audit-execution.types.ts";
+import { formatScore } from "../audit-execution.utils.ts";
 
 const text = content.review;
 

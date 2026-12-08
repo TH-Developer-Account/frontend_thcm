@@ -1,53 +1,64 @@
 // modules/audit/dealerAudit/pages/ApprovalPage.tsx
 //
-// Approver sign-off. Uses the shared ApprovalActionsBar so the reason is
-// ALWAYS mandatory:
-//   Approve              → approveAudit(remarks = reason)
-//   Return to reviewer   → opens the clarification dialog pre-filled with the reason
-//   Reject (separate)    → RejectAuditDialog (irreversible, kept apart)
-// The page shows the final score matrix, every score the reviewer lowered
-// and the deficiencies, so the decision is made on facts.
+// Approver sign-off: where the audit is, the figures the decision rests on,
+// and one decision card (approve or reject). Remarks are required to reject;
+// rejecting is irreversible, so both choices are confirmed.
 
-import { XCircle } from "lucide-react";
+import { Check } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import Button from "../../../../components/common/Button";
-import PageNavigation from "../../../../components/ui/PageNavigation/PageNavigation";
+import Card from "../../../../components/common/Card";
+import Radio from "../../../../components/forms/Radio";
+import TextareaInput from "../../../../components/forms/TextareaInput";
+import { AuditLogSection } from "../../../../components/ui/audit";
+import { MetricCard, MetricGrid } from "../../../../components/ui/MetricCard";
+import { PageHeader } from "../../../../components/ui/PageHeader";
+import { StepProgress } from "../../../../components/ui/StepProgress";
 import PageSectionLayout from "../../../../layout/PageSectionLayout";
-import ApprovalActionsBar from "../../../../components/ui/ApprovalActionsBar";
-import { getAuditActionErrorMessage } from "../../shared/audit-error.utils";
-import { flattenChecklistItems } from "../../shared/execution/audit-execution.utils";
+import { getAuditActionErrorMessage } from "../../shared/audit-error.utils.ts";
+import { AUDIT_EXECUTION_RULES } from "../../shared/execution/audit-execution.config.ts";
 import {
-	RaiseClarificationDialog,
-	RejectAuditDialog,
-} from "../components/AuditWorkflowDialogs";
+	calculateFinalTotals,
+	flattenChecklistItems,
+	getReviewProgress,
+} from "../../shared/execution/audit-execution.utils.ts";
+import AuditReminderBanner from "../../shared/execution/components/AuditReminderBanner";
+import { ConfirmActionDialog } from "../components/AuditWorkflowDialogs";
 import {
 	PageError,
 	PageLoading,
 	PageNoAccess,
-} from "../cycle/components/AuditPageStates";
+} from "../components/AuditPageStates";
 import {
 	DeficiencyList,
 	ScoreChangeList,
 	ScoreOverview,
-} from "../cycle/components/AuditReviewSections";
-import { dealerCycleContent as content } from "../cycle/dealer-cycle.content";
-import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes";
-import { formatPeriodLabel } from "../dealer-audit.sla";
+} from "../components/AuditReviewSections";
+import {
+	dealerCycleContent as content,
+	formatCycleMessage,
+} from "../content/dealer-cycle.content.ts";
+import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes.ts";
 import { useAuditPermissions } from "../hooks/useDealerAuditAccess";
 import {
 	useApproveAudit,
-	useRaiseClarification,
 	useRejectAudit,
 } from "../hooks/useDealerAuditMutations";
 import {
+	useAuditReminders,
 	useDealerAudit,
 	useDealerAuditChecklist,
 } from "../hooks/useDealerAudits";
+import { getDeficiencies } from "../utils/dealer-cycle.logic.ts";
+import { formatPeriodLabel } from "../utils/dealer-audit.sla.ts";
+import { DEALER_AUDIT_ACTION_MESSAGES } from "../utils/dealer-audit.status.ts";
 
-const text = content.approval;
-const MIN_REASON = 3;
+const text = content.reviewScreens;
+const MIN_REASON = AUDIT_EXECUTION_RULES.text.reasonMinLength;
+
+type Decision = "APPROVE" | "REJECT";
 
 export default function ApprovalPage() {
 	const { auditId } = useParams();
@@ -56,14 +67,17 @@ export default function ApprovalPage() {
 	const checklistQuery = useDealerAuditChecklist(auditId);
 	const audit = auditQuery.data;
 	const permissions = useAuditPermissions(audit);
+	const reminders = useAuditReminders(audit, "INTERNAL").filter((reminder) =>
+		reminder.id.startsWith("period-"),
+	);
 
 	const approve = useApproveAudit();
-	const raiseClarification = useRaiseClarification();
 	const reject = useRejectAudit();
 
-	const [isReturnOpen, setIsReturnOpen] = useState(false);
-	const [isRejectOpen, setIsRejectOpen] = useState(false);
-	const [returnReason, setReturnReason] = useState("");
+	const [decision, setDecision] = useState<Decision>("APPROVE");
+	const [remarks, setRemarks] = useState("");
+	const [error, setError] = useState<string | null>(null);
+	const [isConfirming, setIsConfirming] = useState(false);
 
 	const sections = checklistQuery.data?.sections;
 	const items = useMemo(
@@ -71,26 +85,37 @@ export default function ApprovalPage() {
 		[sections],
 	);
 
-	const back = (
-		<PageNavigation
-			variant="button"
-			direction="back"
-			ariaLabel="Back"
-			to={DEALER_AUDIT_ROUTES.approvals}
+	const goBackToQueue = (): void => {
+		void navigate(DEALER_AUDIT_ROUTES.approvals);
+	};
+	const header = (
+		<PageHeader
+			headerText={text.approveTitle}
+			subtitleText={
+				audit
+					? `${[audit.dealerName, audit.location].filter(Boolean).join(", ")} · ${formatPeriodLabel(audit.period)}`
+					: undefined
+			}
+			navigation={{
+				variant: "button",
+				direction: "back",
+				ariaLabel: text.back,
+				to: DEALER_AUDIT_ROUTES.approvals,
+			}}
 		/>
 	);
 
 	if (auditQuery.isLoading || checklistQuery.isLoading) {
 		return (
-			<PageSectionLayout className="audit-page audit-page-narrow">
+			<PageSectionLayout className="audit-page">
 				<PageLoading />
 			</PageSectionLayout>
 		);
 	}
 	if (auditQuery.isError || checklistQuery.isError || !audit || !sections) {
 		return (
-			<PageSectionLayout className="audit-page audit-page-narrow">
-				{back}
+			<PageSectionLayout className="audit-page">
+				{header}
 				<PageError
 					message={getAuditActionErrorMessage(
 						auditQuery.error ?? checklistQuery.error,
@@ -104,116 +129,178 @@ export default function ApprovalPage() {
 			</PageSectionLayout>
 		);
 	}
-	if (!permissions.canApprove) {
+	// Our own decision moves the audit on; don't flash "no access" before leaving.
+	if (!permissions.canApprove && !approve.isSuccess && !reject.isSuccess) {
 		return (
-			<PageSectionLayout className="audit-page audit-page-narrow">
-				{back}
+			<PageSectionLayout className="audit-page">
+				{header}
 				<PageNoAccess />
 			</PageSectionLayout>
 		);
 	}
 
-	const goBackToQueue = (): void => {
-		void navigate(DEALER_AUDIT_ROUTES.approvals);
-	};
+	const isReject = decision === "REJECT";
+	const progress = getReviewProgress(items);
+	const totals = calculateFinalTotals(items);
 
-	// The error is shown from approve.error; swallowing it here keeps the
-	// bar from throwing an unhandled rejection and keeps the typed reason.
-	const handleApprove = async (reason: string): Promise<void> => {
-		try {
-			await approve.mutateAsync({
-				auditId: audit.id,
-				version: audit.version,
-				remarks: reason,
-			});
-			goBackToQueue();
-		} catch {
-			/* surfaced via approve.error */
+	const requestConfirm = (): void => {
+		if (isReject && remarks.trim().length < MIN_REASON) {
+			setError(formatCycleMessage(text.remarksRequired, { min: MIN_REASON }));
+			return;
 		}
+		setError(null);
+		setIsConfirming(true);
 	};
 
-	const handleReturn = (reason: string): void => {
-		setReturnReason(reason);
-		setIsReturnOpen(true);
+	// A failure keeps the dialog open and the typed remarks.
+	const submit = async (): Promise<void> => {
+		const common = { auditId: audit.id, version: audit.version };
+		if (isReject) {
+			await reject.mutateAsync({ ...common, reason: remarks.trim() });
+		} else {
+			await approve.mutateAsync({ ...common, remarks: remarks.trim() });
+		}
+		goBackToQueue();
 	};
+
+	const actions = (
+		<div className="flex w-full justify-between gap-2">
+			<Button
+				type="button"
+				text={text.cancel}
+				appearance="standard"
+				variant="outline"
+				onClick={goBackToQueue}
+			/>
+			<Button
+				type="button"
+				text={text.confirm}
+				Icon={Check}
+				appearance="standard"
+				variant={isReject ? "danger" : "brand"}
+				onClick={requestConfirm}
+			/>
+		</div>
+	);
 
 	return (
-		<PageSectionLayout className="audit-page audit-page-narrow">
-			<div className="audit-stack">
-				<ApprovalActionsBar
-					layout="card"
-					eyebrow={`${audit.auditNumber} · ${formatPeriodLabel(audit.period)}`}
-					title={`${text.title}: ${audit.dealerName}`}
-					subtitle={text.subtitle}
-					onBack={goBackToQueue}
-					canApprove={permissions.canApprove}
-					canClarify={permissions.canRaiseClarification}
-					approveRequiresReason
-					loading={approve.isPending}
-					minReasonLength={MIN_REASON}
-					onApprove={handleApprove}
-					onClarify={handleReturn}
-					approveLabel={text.approve}
-					clarifyLabel={text.returnToReviewer}
-					reasonLabel={text.reasonLabel}
-					reasonPlaceholder={text.reasonRequired}
-				/>
+		<PageSectionLayout className="audit-page">
+			{header}
 
-				{approve.error ? (
-					<p className="form-error-text" role="alert">
-						{getAuditActionErrorMessage(approve.error, "approval")}
-					</p>
-				) : null}
+			<div className="audit-stack audit-stack-pad-footer sm:pb-0">
+				<Card variant="outlined" padding="compact">
+					<StepProgress
+						ariaLabel={text.approveTitle}
+						currentStep={2}
+						steps={[
+							{ id: 1, label: text.steps.submitted },
+							{ id: 2, label: text.steps.approval },
+							{ id: 3, label: text.steps.report },
+						]}
+					/>
+				</Card>
 
-				<ScoreOverview
-					sections={sections}
-					title={content.status.scores}
-					showReviewer
-					showFinal
-				/>
-				<ScoreChangeList items={items} />
-				<DeficiencyList items={items} showReviewerNote showEvidence />
+				<AuditReminderBanner reminders={reminders} />
 
-				{permissions.canReject ? (
-					<div className="flex justify-end border-t border-(--color-border-default) pt-4">
-						<Button
-							type="button"
-							text={text.reject}
-							Icon={XCircle}
-							appearance="standard"
-							variant="danger-soft"
-							onClick={() => setIsRejectOpen(true)}
+				<div className="audit-review-columns is-aside">
+					<div className="audit-review-column">
+						<MetricGrid aria-label={text.approveTitle}>
+							<MetricCard
+								label={text.itemsReviewed}
+								value={`${progress.completed} / ${progress.total}`}
+							/>
+							<MetricCard
+								label={text.deficient}
+								value={String(getDeficiencies(items).length)}
+								tone="warning"
+							/>
+							<MetricCard
+								label={text.openClarifications}
+								value={String(audit.openClarificationCount)}
+							/>
+							<MetricCard
+								label={text.finalPreview}
+								value={`${totals.obtained} / ${totals.max}`}
+								tone="brand"
+							/>
+						</MetricGrid>
+
+						<ScoreOverview
+							sections={sections}
+							title={text.sectionScores}
+							showReviewer
+							showFinal
 						/>
+						<DeficiencyList items={items} showReviewerNote showEvidence />
+						<ScoreChangeList items={items} />
+
+						{permissions.canViewHistory ? (
+							<Card
+								variant="outlined"
+								accordion
+								defaultExpanded={false}
+								title={content.reports.auditTrail}
+								padding="compact"
+							>
+								<AuditLogSection
+									subjectType="DEALER_AUDIT_INSTANCE"
+									subjectId={audit.id}
+									entityName="dealer audit"
+									actionMessages={DEALER_AUDIT_ACTION_MESSAGES}
+									refreshKey={audit.status}
+								/>
+							</Card>
+						) : null}
 					</div>
-				) : null}
+
+					<div className="audit-review-column">
+						<Card variant="outlined" title={text.yourDecision}>
+							<div className="space-y-3">
+								<Radio
+									name="approvalDecision"
+									selectedValue={decision}
+									options={[
+										{ value: "APPROVE", label: text.approveOption },
+										...(permissions.canReject
+											? [{ value: "REJECT", label: text.rejectOption }]
+											: []),
+									]}
+									onChange={(value) => {
+										setDecision(value as Decision);
+										setError(null);
+									}}
+								/>
+								<TextareaInput
+									label={text.approvalRemarks}
+									placeholder={text.approvalPlaceholder}
+									rows={3}
+									maxLength={AUDIT_EXECUTION_RULES.text.reasonMaxLength}
+									value={remarks}
+									error={error ?? undefined}
+									onChange={(event) => {
+										setRemarks(event.target.value);
+										setError(null);
+									}}
+								/>
+								<div className="hidden sm:block">{actions}</div>
+							</div>
+						</Card>
+					</div>
+				</div>
 			</div>
 
-			<RaiseClarificationDialog
-				open={isReturnOpen}
-				items={items}
-				initialRemarks={returnReason}
-				onClose={() => setIsReturnOpen(false)}
-				onSubmit={async (values) => {
-					await raiseClarification.mutateAsync({
-						auditId: audit.id,
-						version: audit.version,
-						itemIds: values.itemIds,
-						remarks: values.remarks,
-					});
-					goBackToQueue();
-				}}
-			/>
-			<RejectAuditDialog
-				open={isRejectOpen}
-				onClose={() => setIsRejectOpen(false)}
-				onSubmit={async (values) => {
-					await reject.mutateAsync({
-						auditId: audit.id,
-						version: audit.version,
-						reason: values.reason,
-					});
-					goBackToQueue();
-				}}
+			<div className="audit-sticky-footer sm:hidden">
+				<div className="audit-sticky-footer-inner">{actions}</div>
+			</div>
+
+			<ConfirmActionDialog
+				open={isConfirming}
+				title={`${isReject ? text.rejectOption : text.approveOption}?`}
+				description={isReject ? text.rejectConfirm : text.approveConfirm}
+				confirmText={text.confirm}
+				variant={isReject ? "danger" : "brand"}
+				onClose={() => setIsConfirming(false)}
+				onConfirm={submit}
 			/>
 		</PageSectionLayout>
 	);

@@ -13,12 +13,12 @@ import type {
 	auditTemplateParameterSchema,
 	auditTemplateScoreLevelSchema,
 	auditTemplateSectionSchema,
-} from "./audit-template.schemas";
+} from "./audit-template.schemas.ts";
 
 export type {
 	AuditModuleCapabilities,
 	AuditModuleKey,
-} from "../shared.audit.types";
+} from "../shared.audit.types.ts";
 
 // ── Lifecycle ─────────────────────────────────────────────────────────
 

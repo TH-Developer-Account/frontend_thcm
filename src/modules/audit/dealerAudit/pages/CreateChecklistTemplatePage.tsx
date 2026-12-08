@@ -19,13 +19,13 @@ import {
 import { PageHeader } from "../../../../components/ui/PageHeader";
 import PageSectionLayout from "../../../../layout/PageSectionLayout";
 import AuditTemplateBuilder from "../../shared/templates/AuditTemplateBuilder";
-import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes";
+import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes.ts";
 import { useDealerChecklistTemplateEditor } from "../hooks/useDealerChecklistTemplateEditor";
 import {
 	DEALER_TEMPLATE_DETAIL_FIELDS,
 	DEALER_TEMPLATE_PARAMETER_FIELDS,
-} from "../templates/dealer-template.config";
-import { mapServerErrorsToFormErrors } from "../templates/dealer-template.mappers";
+} from "../config/dealer-template.config.ts";
+import { mapServerErrorsToFormErrors } from "../utils/dealer-template.mappers.ts";
 
 export default function CreateChecklistTemplatePage() {
 	const navigate = useNavigate();

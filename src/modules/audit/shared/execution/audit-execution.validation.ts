@@ -11,19 +11,19 @@
 // audit-execution.content.en.json.
 
 import { z } from "zod";
-import type { LivePhotoValue } from "../checklist/evidence.types";
-import type { ReviewerItemDecision } from "../shared.audit.types";
-import { AUDIT_EXECUTION_RULES } from "./audit-execution.config";
+import type { LivePhotoValue } from "../../shared/components/EvidenceCaptureField.tsx";
+import type { ReviewerItemDecision } from "../shared.audit.types.ts";
+import { AUDIT_EXECUTION_RULES } from "./audit-execution.config.ts";
 import {
 	auditExecutionContent as content,
 	formatAuditMessage as format,
-} from "./audit-execution.content";
-import type { AuditChecklistItem } from "./audit-execution.types";
+} from "./audit-execution.content.ts";
+import type { AuditChecklistItem } from "./audit-execution.types.ts";
 import {
 	getRequiredEvidenceCount,
 	hasScoreChanged,
 	isScoreAllowed,
-} from "./audit-execution.utils";
+} from "./audit-execution.utils.ts";
 
 const msg = content.validation;
 const { text } = AUDIT_EXECUTION_RULES;
@@ -88,6 +88,8 @@ export function collectSelfItemIssues(
 	rules: ItemRules,
 	snapshot: SelfItemSnapshot,
 	mode: ValidationMode,
+	/** Photos upload on submit, so a captured (local) photo already counts. */
+	deferredUpload = false,
 ): FieldIssue<ItemFieldName>[] {
 	const issues: FieldIssue<ItemFieldName>[] = [];
 	const complete = mode === "complete";
@@ -119,10 +121,13 @@ export function collectSelfItemIssues(
 		});
 	}
 
-	// Evidence — only photos the server confirmed count.
-	const uploaded = snapshot.evidence.filter((e) => e.status === "UPLOADED");
+	// Evidence — server-confirmed photos count (and local ones when deferred).
+	const uploaded = snapshot.evidence.filter(
+		(e) => e.status === "UPLOADED" || (deferredUpload && e.status === "LOCAL"),
+	);
 	const hasPending = snapshot.evidence.some(
-		(e) => e.status === "LOCAL" || e.status === "UPLOADING",
+		(e) =>
+			e.status === "UPLOADING" || (!deferredUpload && e.status === "LOCAL"),
 	);
 	const hasFailed = snapshot.evidence.some((e) => e.status === "FAILED");
 
@@ -198,7 +203,6 @@ const REVIEW_DECISIONS = [
 	"PENDING",
 	"ACCEPTED",
 	"CLARIFICATION_REQUIRED",
-	"DEFICIENT",
 	// Accepted by the type, rejected below: N/A is not allowed — score 0.
 	"NOT_APPLICABLE",
 ] as const;
@@ -246,13 +250,16 @@ export function collectReviewItemIssues(
 			message: format(msg.remarksTooLong, { max: text.remarksMaxLength }),
 		});
 	}
-	// A deficiency must be explained.
+	// The dealer has to know what to clarify.
 	if (
 		complete &&
-		values.decision === "DEFICIENT" &&
+		values.decision === "CLARIFICATION_REQUIRED" &&
 		values.remarks.trim().length < text.reasonMinLength
 	) {
-		issues.push({ field: "remarks", message: msg.reviewerRemarksRequired });
+		issues.push({
+			field: "remarks",
+			message: msg.clarificationRemarksRequired,
+		});
 	}
 
 	// Changing the self-assessed score must be justified.
@@ -343,7 +350,13 @@ export function validateItemsForSelfSubmission(
 
 	for (const item of items) {
 		if (clarificationOnly) {
-			if (item.clarification?.status !== "OPEN") continue;
+			// An unsent reply counts: it goes out with the submission.
+			if (
+				item.clarification?.status !== "OPEN" ||
+				item.clarification.response?.trim()
+			) {
+				continue;
+			}
 			issues.push({
 				itemId: item.id,
 				sequence: item.sequence,

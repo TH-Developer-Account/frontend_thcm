@@ -28,7 +28,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import Button from "../../../../components/common/Button";
 import Card from "../../../../components/common/Card";
 import { StepProgress } from "../../../../components/ui/StepProgress";
-import type { ServerFieldError } from "../audit-error.utils";
+import type { ServerFieldError } from "../audit-error.utils.ts";
 import AuditConfirmModal from "../components/AuditConfirmModal";
 import AuditTemplateBuildStep from "./AuditTemplateBuildStep";
 import AuditTemplateDetailsStep from "./AuditTemplateDetailsStep";
@@ -38,14 +38,14 @@ import {
 	createAuditTemplateDetailsSchema,
 	type AuditTemplateLayout,
 	type AuditTemplatePhotoUploader,
-} from "./audit-template.schemas";
+} from "./audit-template.schemas.ts";
 import type {
 	AuditTemplateBuildFormValues,
 	AuditTemplateBuilderValues,
 	AuditTemplateDetailsFormValues,
 	AuditTemplateFieldConfig,
-} from "./audit.template.types";
-import { createEmptyBuilderValues } from "./audit-template.utils";
+} from "./audit.template.types.ts";
+import { createEmptyBuilderValues } from "./audit-template.utils.ts";
 
 // ── Steps ─────────────────────────────────────────────────────────────
 

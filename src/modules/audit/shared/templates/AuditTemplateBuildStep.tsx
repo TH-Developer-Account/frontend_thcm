@@ -12,15 +12,15 @@ import AuditTemplateSectionCard from "./AuditTemplateSectionCard";
 import type {
 	AuditTemplateLayout,
 	AuditTemplatePhotoUploader,
-} from "./audit-template.schemas";
+} from "./audit-template.schemas.ts";
 import type {
 	AuditTemplateBuildFormValues,
 	AuditTemplateFieldConfig,
-} from "./audit.template.types";
+} from "./audit.template.types.ts";
 import {
 	createEmptySection,
 	getArrayErrorMessage,
-} from "./audit-template.utils";
+} from "./audit-template.utils.ts";
 
 type Props = {
 	form: UseFormReturn<AuditTemplateBuildFormValues>;

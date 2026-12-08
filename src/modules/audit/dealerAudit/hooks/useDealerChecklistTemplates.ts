@@ -7,17 +7,17 @@ import {
 } from "@tanstack/react-query";
 
 import { useToast } from "../../../../context/Auth/AuthContext";
-import { getAuditActionErrorMessage } from "../../shared/audit-error.utils";
-import { dealerAuditKeys } from "../dealer-audit.queries";
-import { dealerTemplateApi } from "../templates/dealer-template.api";
+import { getAuditActionErrorMessage } from "../../shared/audit-error.utils.ts";
+import { dealerAuditKeys } from "../utils/dealer-audit.queries.ts";
+import { dealerTemplateApi } from "../api/dealer-template.api.ts";
 import {
 	mapDealerTemplateListItemToRow,
 	normalizeDealerTemplateListParams,
-} from "../templates/dealer-template.mappers";
+} from "../utils/dealer-template.mappers.ts";
 import type {
 	DealerChecklistTemplate,
 	DealerChecklistTemplateListParams,
-} from "../templates/dealer-template.types";
+} from "../types/dealer-template.types.ts";
 
 /** Server-side paginated / sorted / filtered template list. */
 export function useDealerChecklistTemplates(

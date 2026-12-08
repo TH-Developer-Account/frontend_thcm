@@ -4,8 +4,8 @@
 // quarter-end auto-finalisation job belong to the backend.
 
 import { Alert } from "../../../../../components/common/Alert";
-import { auditExecutionContent as content } from "../audit-execution.content";
-import type { AuditReminder, ReminderSeverity } from "../audit-execution.types";
+import { auditExecutionContent as content } from "../audit-execution.content.ts";
+import type { AuditReminder, ReminderSeverity } from "../audit-execution.types.ts";
 
 const ALERT_VARIANT = {
 	info: "info",

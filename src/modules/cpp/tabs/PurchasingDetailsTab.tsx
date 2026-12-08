@@ -1,5 +1,5 @@
 // tabs/PurchasingDetailsTab.tsx — wizard step 2.
-// Suppliers, the summary sheet (part info) and the approval values.
+// Suppliers, the parts pricing details (part info) and the approval values.
 //
 // Approval values are picked as RANGES from the approval matrix (utils/cpp.bands.ts):
 //   - "Highest value per part" (sheets 1, 5) or "Highest price variation %" (sheet 2)
@@ -183,9 +183,9 @@ const ApprovalValuesFields = () => {
 	);
 };
 
-/* ---------------------------- summary sheet --------------------------------- */
+/* ---------------------------- parts pricing details --------------------------------- */
 
-/** Summary sheet (part info): status, download, and the format / upload modal. */
+/** Part Pricing Details: status, download, and the format / upload modal. */
 const PartSummaryField = () => {
 	const { control } = useFormContext<CppFormValues>();
 	const readOnly = useCppReadOnly();
@@ -217,7 +217,7 @@ const PartSummaryField = () => {
 			>
 				<div className="flex min-w-0 flex-col gap-0.5">
 					<span className="text-sm font-semibold text-slate-900">
-						Summary sheet (part info)
+						Part Pricing Details
 						{readOnly ? null : <span className="form-required"> *</span>}
 					</span>
 					<span className="break-all text-xs text-slate-500">{status}</span>
@@ -243,7 +243,7 @@ const PartSummaryField = () => {
 					) : null}
 					<Button
 						type="button"
-						text={readOnly ? "View format" : "Summary / part info"}
+						text={readOnly ? "View format" : "Parts pricing details"}
 						size="sm"
 						appearance="standard"
 						variant="outline"
