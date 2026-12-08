@@ -4,9 +4,11 @@
 //
 // Part rows come from the uploaded parts pricing details (values.summaryParts, read by the
 // server). As on the paper form, at most 5 parts are listed; the rest are in the sheet.
-// Layout is compact: the attribute boxes (models, plants, price type, pricing
-// condition, For Plants / For Spares) run in one row, so the justification and
-// material cost tracker no longer sit next to a tall empty column.
+// Layout is compact: models / price type, plants and pricing condition share one
+// row; For Plants, For Spares, volumes and mandatory check list the next. The
+// tables that grow (amortisation, per machine impact, material cost tracker, other
+// data) share the row after that: it has a fixed height and each table scrolls.
+// The justification runs full width below, followed by the approval row.
 //
 // The exported PDF (backend cppAssembler.ts / cppDocDefinition.ts) reads the same
 // saved values and uses the same Checked / Recommended / Approved By rules.
@@ -137,6 +139,35 @@ const Box = ({
 	<div className={`cpp-pdf-box ${className}`.trim()}>
 		{caption ? <div className="cpp-pdf-caption">{caption}</div> : null}
 		{children}
+	</div>
+);
+
+/** A box for a table that can grow: shows the row count and scrolls under a fixed header. */
+const ScrollBox = ({
+	caption,
+	rowCount,
+	className,
+	children,
+}: {
+	caption: string;
+	rowCount: number;
+	className: string;
+	children: ReactNode;
+}) => (
+	<div className={`cpp-pdf-box ${className}`}>
+		<div className="cpp-pdf-caption">
+			{caption}
+			{rowCount > 0 ? ` · ${rowCount} row${rowCount === 1 ? "" : "s"}` : ""}
+		</div>
+		{/* Focusable so the rows can also be scrolled from the keyboard. */}
+		<div
+			className="cpp-pdf-scroll"
+			role="region"
+			aria-label={caption}
+			tabIndex={0}
+		>
+			{children}
+		</div>
 	</div>
 );
 
@@ -383,58 +414,72 @@ const CppPdfView = ({
 				</Box>
 			</div>
 
-			{/* ── Amortisation · per machine · volumes · other data ── */}
-			<div className="cpp-pdf-row cpp-pdf-row-mid">
-				<Box caption="In case of Amortisation Only" className="cpp-pdf-amort">
+			{/* ── Models / price type · applicable plants · pricing condition ── */}
+			<div className="cpp-pdf-row cpp-pdf-row-attrs">
+				<div className="cpp-pdf-stack">
+					<Box caption="Models">
+						<div className="cpp-pdf-value">
+							{models.length ? models.join(", ") : DASH}
+						</div>
+					</Box>
+					<Box caption="Price Type">
+						<div className="cpp-pdf-value">{text(values.priceType)}</div>
+					</Box>
+				</div>
+				<Box caption="Applicable Plant(s) (Y/N)">
 					<table className="cpp-pdf-table">
-						<thead>
-							<tr>
-								<th>Part No</th>
-								<th>Price incl. Amort.</th>
-								<th>Cutoff Date</th>
-								<th>Amort. Qty.</th>
-								<th>Price After Amort.</th>
-							</tr>
-						</thead>
 						<tbody>
-							{(amortisation.length ? amortisation : [null]).map(
-								(row, index) => (
-									<tr key={index}>
-										<td>{text(row?.partNo)}</td>
-										<td>{amount(row?.priceInclAmort)}</td>
-										<td>{dateOf(row?.cutoffDate)}</td>
-										<td>{text(row?.amortQty)}</td>
-										<td>{amount(row?.priceAfterAmort)}</td>
-									</tr>
-								),
-							)}
-						</tbody>
-					</table>
-				</Box>
-
-				<Box caption="Per Machine Impact" className="cpp-pdf-permachine">
-					<table className="cpp-pdf-table">
-						<thead>
-							<tr>
-								<th>Plant</th>
-								<th>Model</th>
-								<th>Impact in Rs. (With Amort.)</th>
-								<th>Impact in Rs. (W/O Amort.)</th>
-							</tr>
-						</thead>
-						<tbody>
-							{(perMachine.length ? perMachine : [null]).map((row, index) => (
-								<tr key={index}>
-									<td>{text(row?.plant)}</td>
-									<td>{text(row?.model)}</td>
-									<td>{amount(row?.withAmort)}</td>
-									<td>{amount(row?.withoutAmort)}</td>
+							{plantDetails.map((plant) => (
+								<tr key={plant.code}>
+									<td>{text(plant.name)}</td>
+									<td>{text(plant.code)}</td>
+									<td>{plant.applicable ? "Yes" : "No"}</td>
 								</tr>
 							))}
 						</tbody>
 					</table>
 				</Box>
+				<Box caption="Pricing Condition">
+					<table className="cpp-pdf-table">
+						<tbody>
+							{PRICING_OPTIONS.map((option) => (
+								<tr key={option.code}>
+									<td>{option.code}</td>
+									<td>
+										{option.label}
+										{option.code === selectedPricing ? " ✓" : ""}
+									</td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</Box>
+			</div>
 
+			{/* ── For Plants · For Spares · volumes · check list ── */}
+			<div className="cpp-pdf-row cpp-pdf-row-details">
+				<Box caption="For Plants">
+					<div className="cpp-pdf-kv">
+						<span>Inco Terms</span>
+						<span>{text(plantRow?.incoTerms)}</span>
+						<span>Purch. Grp.</span>
+						<span>{text(plantRow?.purchasingGroup)}</span>
+						<span>Tax Code</span>
+						<span>{text(plantRow?.taxCode)}</span>
+						<span>Store Loc.</span>
+						<span>{text(plantRow?.storeLocation)}</span>
+					</div>
+				</Box>
+				<Box caption="For Spares">
+					<div className="cpp-pdf-kv">
+						<span>Inco Terms</span>
+						<span>{text(spareRow?.incoTerms)}</span>
+						<span>P&amp;F (%)</span>
+						<span>{text(spareRow?.pfPct)}</span>
+						<span>Tax Code</span>
+						<span>{text(spareRow?.taxCode)}</span>
+					</div>
+				</Box>
 				<Box
 					caption="Volumes Taken For Calculation"
 					className="cpp-pdf-volumes"
@@ -478,104 +523,91 @@ const CppPdfView = ({
 						</tbody>
 					</table>
 				</Box>
-
-				<Box caption="Other Data" className="cpp-pdf-otherdata">
+				<Box caption="Mandatory Check List" className="cpp-pdf-checklist">
 					<table className="cpp-pdf-table">
 						<thead>
 							<tr>
-								<th colSpan={3}>Price in Other Plant Location (if any)</th>
-							</tr>
-							<tr>
-								<th>Plant</th>
-								<th>Part Number</th>
-								<th>Price</th>
+								<th>Check</th>
+								<th>Yes / No / NA</th>
 							</tr>
 						</thead>
 						<tbody>
-							{(plantPrices.length ? plantPrices : [null]).map((row, index) => (
+							{CHECKLIST_ROWS.map((item) => (
+								<tr key={item.key}>
+									<td>{item.label}</td>
+									<td>{text(checklist[item.key])}</td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</Box>
+			</div>
+
+			{/* ── Growing tables: amortisation · per machine · cost tracker · other data ── */}
+			<div className="cpp-pdf-row cpp-pdf-row-growing">
+				<ScrollBox
+					caption="In case of Amortisation Only"
+					rowCount={amortisation.length}
+					className="cpp-pdf-amort"
+				>
+					<table className="cpp-pdf-table">
+						<thead>
+							<tr>
+								<th>Part No</th>
+								<th>Price incl. Amort.</th>
+								<th>Cutoff Date</th>
+								<th>Amort. Qty.</th>
+								<th>Price After Amort.</th>
+							</tr>
+						</thead>
+						<tbody>
+							{(amortisation.length ? amortisation : [null]).map(
+								(row, index) => (
+									<tr key={index}>
+										<td>{text(row?.partNo)}</td>
+										<td>{amount(row?.priceInclAmort)}</td>
+										<td>{dateOf(row?.cutoffDate)}</td>
+										<td>{text(row?.amortQty)}</td>
+										<td>{amount(row?.priceAfterAmort)}</td>
+									</tr>
+								),
+							)}
+						</tbody>
+					</table>
+				</ScrollBox>
+
+				<ScrollBox
+					caption="Per Machine Impact"
+					rowCount={perMachine.length}
+					className="cpp-pdf-permachine"
+				>
+					<table className="cpp-pdf-table">
+						<thead>
+							<tr>
+								<th>Plant</th>
+								<th>Model</th>
+								<th>Impact in Rs. (With Amort.)</th>
+								<th>Impact in Rs. (W/O Amort.)</th>
+							</tr>
+						</thead>
+						<tbody>
+							{(perMachine.length ? perMachine : [null]).map((row, index) => (
 								<tr key={index}>
 									<td>{text(row?.plant)}</td>
-									<td>{text(row?.partNumber)}</td>
-									<td>{amount(row?.price)}</td>
+									<td>{text(row?.model)}</td>
+									<td>{amount(row?.withAmort)}</td>
+									<td>{amount(row?.withoutAmort)}</td>
 								</tr>
 							))}
 						</tbody>
 					</table>
-				</Box>
-			</div>
+				</ScrollBox>
 
-			{/* ── Attributes: models · plants · price type · pricing · plants / spares ── */}
-			<div className="cpp-pdf-row cpp-pdf-row-attrs">
-				<div className="cpp-pdf-stack">
-					<Box caption="Models">
-						<div className="cpp-pdf-value">
-							{models.length ? models.join(", ") : DASH}
-						</div>
-					</Box>
-					<Box caption="Price Type">
-						<div className="cpp-pdf-value">{text(values.priceType)}</div>
-					</Box>
-				</div>
-				<Box caption="Applicable Plant(s) (Y/N)">
-					<table className="cpp-pdf-table">
-						<tbody>
-							{plantDetails.map((plant) => (
-								<tr key={plant.code}>
-									<td>{text(plant.name)}</td>
-									<td>{text(plant.code)}</td>
-									<td>{plant.applicable ? "Yes" : "No"}</td>
-								</tr>
-							))}
-						</tbody>
-					</table>
-				</Box>
-				<Box caption="Pricing Condition">
-					<table className="cpp-pdf-table">
-						<tbody>
-							{PRICING_OPTIONS.map((option) => (
-								<tr key={option.code}>
-									<td>{option.code}</td>
-									<td>
-										{option.label}
-										{option.code === selectedPricing ? " ✓" : ""}
-									</td>
-								</tr>
-							))}
-						</tbody>
-					</table>
-				</Box>
-				<Box caption="For Plants">
-					<div className="cpp-pdf-kv">
-						<span>Inco Terms</span>
-						<span>{text(plantRow?.incoTerms)}</span>
-						<span>Purch. Grp.</span>
-						<span>{text(plantRow?.purchasingGroup)}</span>
-						<span>Tax Code</span>
-						<span>{text(plantRow?.taxCode)}</span>
-						<span>Store Loc.</span>
-						<span>{text(plantRow?.storeLocation)}</span>
-					</div>
-				</Box>
-				<Box caption="For Spares">
-					<div className="cpp-pdf-kv">
-						<span>Inco Terms</span>
-						<span>{text(spareRow?.incoTerms)}</span>
-						<span>P&amp;F (%)</span>
-						<span>{text(spareRow?.pfPct)}</span>
-						<span>Tax Code</span>
-						<span>{text(spareRow?.taxCode)}</span>
-					</div>
-				</Box>
-			</div>
-
-			{/* ── Justification · material cost tracker ── */}
-			<div className="cpp-pdf-row cpp-pdf-row-body">
-				<Box caption="Justification">
-					<div className="cpp-pdf-justification">
-						{text(values.justification)}
-					</div>
-				</Box>
-				<Box caption="Material Cost Tracker (all value in lakhs INR)">
+				<ScrollBox
+					caption="Material Cost Tracker (all value in lakhs INR)"
+					rowCount={costTracker.length}
+					className="cpp-pdf-tracker"
+				>
 					<table className="cpp-pdf-table">
 						<thead>
 							<tr>
@@ -600,6 +632,43 @@ const CppPdfView = ({
 							))}
 						</tbody>
 					</table>
+				</ScrollBox>
+
+				<ScrollBox
+					caption="Other Data"
+					rowCount={plantPrices.length}
+					className="cpp-pdf-otherdata"
+				>
+					<table className="cpp-pdf-table">
+						<thead>
+							<tr>
+								<th colSpan={3}>Price in Other Plant Location (if any)</th>
+							</tr>
+							<tr>
+								<th>Plant</th>
+								<th>Part Number</th>
+								<th>Price</th>
+							</tr>
+						</thead>
+						<tbody>
+							{(plantPrices.length ? plantPrices : [null]).map((row, index) => (
+								<tr key={index}>
+									<td>{text(row?.plant)}</td>
+									<td>{text(row?.partNumber)}</td>
+									<td>{amount(row?.price)}</td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</ScrollBox>
+			</div>
+
+			{/* ── Justification (full width) ── */}
+			<div className="cpp-pdf-row cpp-pdf-row-body">
+				<Box caption="Justification">
+					<div className="cpp-pdf-justification">
+						{text(values.justification)}
+					</div>
 				</Box>
 			</div>
 
@@ -640,25 +709,6 @@ const CppPdfView = ({
 							{signed(chairman)}
 						</div>
 					</div>
-				</Box>
-
-				<Box caption="Mandatory Check List" className="cpp-pdf-checklist">
-					<table className="cpp-pdf-table">
-						<thead>
-							<tr>
-								<th>Check</th>
-								<th>Yes / No / NA</th>
-							</tr>
-						</thead>
-						<tbody>
-							{CHECKLIST_ROWS.map((item) => (
-								<tr key={item.key}>
-									<td>{item.label}</td>
-									<td>{text(checklist[item.key])}</td>
-								</tr>
-							))}
-						</tbody>
-					</table>
 				</Box>
 			</div>
 

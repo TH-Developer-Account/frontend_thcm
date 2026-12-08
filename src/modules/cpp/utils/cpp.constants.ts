@@ -150,8 +150,8 @@ export const CPP_CONDITIONS: CppConditionOption[] = [
 ];
 
 export const CPP_PART_BASIS_LABELS = {
-	PART_VALUE: "Highest value per part (₹)",
-	VARIATION_PCT: "Highest price variation (%)",
+	PART_VALUE: "Maximum value per part (₹)",
+	VARIATION_PCT: "Maximum price variation (%)",
 } as const;
 
 export const CPP_AMOUNT_BASIS_LABELS = {

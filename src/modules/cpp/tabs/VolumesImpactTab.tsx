@@ -17,12 +17,12 @@ import {
 import type { CppFormValues } from "../types/cpp.types";
 import {
 	CPP_MAX_TABLE_ROWS,
-	CPP_MODELS,
 	CPP_PLANTS,
 	actualQty,
 	emptyCostTracker,
 	emptyPerMachine,
 	formatQty,
+	getPlantModels,
 } from "../utils/cpp.utils";
 
 const TH = "px-2 py-2 text-xs font-semibold text-slate-700";
@@ -54,10 +54,12 @@ const TableError = ({ name }: { name: keyof CppFormValues }) => {
 };
 
 /** Models picked in step 1 first; the full list if none were picked. */
+/** Models picked in step 1 first; the plant's list if none were picked. */
 const useModelOptions = () => {
 	const { control } = useFormContext<CppFormValues>();
 	const models = useWatch({ control, name: "workflow.models" });
-	return toOptions(models?.length ? models : CPP_MODELS);
+	const plant = useWatch({ control, name: "plant" });
+	return toOptions(models?.length ? models : getPlantModels(plant));
 };
 
 const AddRowButton = ({
@@ -138,7 +140,8 @@ const VolumesTable = () => {
 						{VOLUME_ROWS.map((row, rowIndex) => (
 							<tr key={row.key} className="border-t border-slate-200">
 								<td className="px-2 py-2">
-									{rowIndex === 0 || VOLUME_ROWS[rowIndex - 1].group !== row.group ? (
+									{rowIndex === 0 ||
+									VOLUME_ROWS[rowIndex - 1].group !== row.group ? (
 										<span className="block text-xs font-semibold text-slate-500">
 											{row.group}
 										</span>
@@ -167,7 +170,15 @@ const VolumesTable = () => {
 									key={plant}
 									className="px-3 py-2 text-right font-semibold text-slate-800"
 								>
-									{formatQty(actualQty(volumes?.[plant] ?? { received: "", remaining: "", annual: "" }))}
+									{formatQty(
+										actualQty(
+											volumes?.[plant] ?? {
+												received: "",
+												remaining: "",
+												annual: "",
+											},
+										),
+									)}
 								</td>
 							))}
 						</tr>
@@ -204,7 +215,10 @@ const PerMachineTable = () => {
 					</thead>
 					<tbody>
 						{fields.map((field, index) => (
-							<tr key={field.id} className="border-t border-slate-200 align-top">
+							<tr
+								key={field.id}
+								className="border-t border-slate-200 align-top"
+							>
 								<td className="px-1.5 py-1.5 min-w-[140px]">
 									<RhfSelect
 										name={`perMachineImpact.${index}.plant`}
@@ -261,9 +275,15 @@ const PerMachineTable = () => {
 // Labels kept as in the CPP format (FY16 / FY19 included).
 const TRACKER_COLUMNS = [
 	{ key: "perMachineImpact", label: "Per machine impact (based on PO)" },
-	{ key: "budgetedIncrease", label: "Budgeted increase in price (per m/c – FY16)" },
+	{
+		key: "budgetedIncrease",
+		label: "Budgeted increase in price (per m/c – FY16)",
+	},
 	{ key: "statusYtd", label: "Status YTD (FY19) (MAP based)" },
-	{ key: "budgetedMaterialCost", label: "Budgeted material cost (as per Fin. MIS)" },
+	{
+		key: "budgetedMaterialCost",
+		label: "Budgeted material cost (as per Fin. MIS)",
+	},
 	{ key: "materialCostYtd", label: "Material cost YTD (FY16)" },
 ] as const;
 
@@ -296,7 +316,10 @@ const CostTrackerTable = () => {
 					</thead>
 					<tbody>
 						{fields.map((field, index) => (
-							<tr key={field.id} className="border-t border-slate-200 align-top">
+							<tr
+								key={field.id}
+								className="border-t border-slate-200 align-top"
+							>
 								<td className="px-1.5 py-1.5 min-w-[160px]">
 									<RhfSelect
 										name={`costTracker.${index}.model`}

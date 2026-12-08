@@ -374,6 +374,13 @@ export type CppListingRow = {
 export type CppListingParams = {
 	tab: CppListingTab;
 	search?: string;
+	searchBy?: string;
+	/** Comma-separated lists. */
+	categories?: string;
+	plants?: string;
+	updatedFrom?: string;
+	updatedTo?: string;
+
 	status?: string;
 	pageIndex: number;
 	pageSize: number;

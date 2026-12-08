@@ -69,7 +69,7 @@ const SUMMARY_FIELDS = [
 		name: "approvalValues.partValuePart",
 		label: "Part for highest part value",
 	},
-	{ name: "approvalValues.partValue", label: "Highest part value" },
+	{ name: "approvalValues.partValue", label: "Maximum part value" },
 	{ name: "approvalValues.variationPct", label: "Variation %" },
 	{ name: "approvalValues.amountPart", label: "Part for the amount" },
 	{ name: "approvalValues.amount", label: "Amount" },
@@ -107,7 +107,7 @@ const CppRequestCreatePage = () => {
 			: item,
 	);
 	const currentStepErrors = errorsOfStep(errors, step.key);
-
+	// const stepInfo = `Step ${steps.findIndex((item) => item.id === step.id) + 1} of ${steps.length} · ${step.label}`;
 	return (
 		<PageSectionLayout>
 			<PageHeader
@@ -116,7 +116,6 @@ const CppRequestCreatePage = () => {
 						? `Edit CPP request${referenceNumber ? ` · ${referenceNumber}` : ""}`
 						: "Create new CPP request"
 				}
-				subtitleText={`Step ${steps.findIndex((item) => item.id === step.id) + 1} of ${steps.length} · ${step.label}`}
 				navigation={{
 					variant: "breadcrumbs",
 					ariaLabel: "Create CPP request page location",

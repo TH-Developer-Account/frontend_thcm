@@ -135,6 +135,7 @@ export const getCppListingColumns = ({
 		{
 			accessorKey: "amount",
 			header: "Amount",
+			enableSorting: false,
 			meta: { headerClassName: "text-right", cellClassName: "text-right" },
 			cell: ({ row }) => (
 				<span className="tabular-nums" title={row.original.amountLabel}>

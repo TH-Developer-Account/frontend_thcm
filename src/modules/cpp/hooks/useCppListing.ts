@@ -1,40 +1,53 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import type { OnChangeFn, SortingState } from "@tanstack/react-table";
 
 import { cppApi } from "../api/cpp.api";
 import { cppKeys } from "./useCppMutations";
 // Shared hook today lives in the medical module; move it to src/hooks later.
 import { useDebouncedValue } from "../../medicalReimbursment/hooks/useDebouncedValue";
-import type {
-	CppListingParams,
-	CppListingTab,
-	CppStatusFilter,
-} from "../types/cpp.types";
+import type { CppListingParams, CppListingTab } from "../types/cpp.types";
 import { getCppStatusOptionsForTab } from "../utils/cpp.constants";
+import {
+	DEFAULT_CPP_FILTERS,
+	sortToTableState,
+	tableStateToSort,
+	type CppListingFilters,
+} from "../utils/cpp.listing";
 
 const DEFAULT_PAGE_SIZE = 10;
+
+const joined = (values: string[]) => values.join(",") || undefined;
 
 export const useCppListing = ({
 	initialTab = "myRequests",
 }: { initialTab?: CppListingTab } = {}) => {
 	const [tab, setTab] = useState<CppListingTab>(initialTab);
 	const [search, setSearch] = useState("");
-	const [status, setStatus] = useState<CppStatusFilter>("all");
+	const [filters, setFilters] =
+		useState<CppListingFilters>(DEFAULT_CPP_FILTERS);
 	const [pageIndex, setPageIndex] = useState(0);
 	const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
 
 	const debouncedSearch = useDebouncedValue(search.trim());
 
-	const queryParams = useMemo<CppListingParams>(
-		() => ({
+	const queryParams = useMemo<CppListingParams>(() => {
+		const [sortBy, sortOrder] = filters.sort.split(":");
+		return {
 			tab,
 			search: debouncedSearch || undefined,
-			status: status === "all" ? undefined : status,
+			searchBy: filters.searchBy === "all" ? undefined : filters.searchBy,
+			status: joined(filters.statuses),
+			categories: joined(filters.categories),
+			plants: joined(filters.plants),
+			updatedFrom: filters.updatedFrom || undefined,
+			updatedTo: filters.updatedTo || undefined,
+			sortBy,
+			sortOrder: sortOrder === "asc" ? "asc" : "desc",
 			pageIndex,
 			pageSize,
-		}),
-		[debouncedSearch, pageIndex, pageSize, status, tab],
-	);
+		};
+	}, [debouncedSearch, filters, pageIndex, pageSize, tab]);
 
 	const listingQuery = useQuery({
 		queryKey: [...cppKeys.lists(), queryParams],
@@ -61,13 +74,14 @@ export const useCppListing = ({
 	}, [listingQuery.isFetching, pageCount, pageIndex]);
 
 	const statusOptions = useMemo(() => getCppStatusOptionsForTab(tab), [tab]);
+	const sorting = useMemo(() => sortToTableState(filters.sort), [filters.sort]);
 
 	const handleTabChange = useCallback(
 		(nextTab: CppListingTab) => {
 			if (nextTab === tab) return;
 			setTab(nextTab);
 			setSearch("");
-			setStatus("all");
+			setFilters(DEFAULT_CPP_FILTERS);
 			setPageIndex(0);
 		},
 		[tab],
@@ -77,10 +91,31 @@ export const useCppListing = ({
 		setSearch(next.slice(0, 100));
 	}, []);
 
-	const handleStatusChange = useCallback((next: CppStatusFilter) => {
-		setStatus(next || "all");
+	const handleFiltersChange = useCallback(
+		(updated: Partial<CppListingFilters>) => {
+			setFilters((current) => ({ ...current, ...updated }));
+			setPageIndex(0);
+		},
+		[],
+	);
+
+	const handleClearFilters = useCallback(() => {
+		setFilters(DEFAULT_CPP_FILTERS);
 		setPageIndex(0);
 	}, []);
+
+	const handleSortingChange = useCallback<OnChangeFn<SortingState>>(
+		(updater) => {
+			setFilters((current) => {
+				const previous = sortToTableState(current.sort);
+				const next =
+					typeof updater === "function" ? updater(previous) : updater;
+				return { ...current, sort: tableStateToSort(next, current.sort) };
+			});
+			setPageIndex(0);
+		},
+		[],
+	);
 
 	const handlePageSizeChange = useCallback((next: number) => {
 		setPageSize(next);
@@ -90,7 +125,8 @@ export const useCppListing = ({
 	return {
 		tab,
 		search,
-		status,
+		filters,
+		sorting,
 		statusOptions,
 		pageIndex,
 		pageSize,
@@ -104,7 +140,9 @@ export const useCppListing = ({
 		refetch: listingQuery.refetch,
 		handleTabChange,
 		handleSearchChange,
-		handleStatusChange,
+		handleFiltersChange,
+		handleClearFilters,
+		handleSortingChange,
 		handlePageSizeChange,
 		setPageIndex,
 	};
