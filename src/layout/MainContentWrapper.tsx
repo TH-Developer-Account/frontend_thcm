@@ -15,6 +15,7 @@ import { guestSidebar } from "../modules/guest/GuestSidebar";
 import { useDealerAuditSidebar } from "../modules/audit/dealerAudit/dealerAudit.sidebar";
 import Header from "../components/ui/Header";
 import { cppSidebar } from "../modules/cpp/utils/cpp.sidebar";
+import { itRequestSidebar } from "../modules/itRequests/itRequest.sidebar";
 
 const MOBILE_SIDEBAR_QUERY = "(max-width: 767px)";
 
@@ -80,6 +81,7 @@ export default function MainContentWrapper() {
 			return handoutsSidebar;
 		}
 		if (path.startsWith("/cpp")) return cppSidebar;
+		if (path.startsWith("/it-requests")) return itRequestSidebar;
 		if (path.startsWith("/audit/dealer")) {
 			return dealerAuditSidebar;
 		}

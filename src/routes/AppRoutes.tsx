@@ -19,6 +19,7 @@ const MarketingRoutes = lazy(() => import("./marketingRoutes"));
 const MedicalRoutes = lazy(() => import("./medicalRoutes"));
 const VendorRoutes = lazy(() => import("./VendorRoutes"));
 const WorkflowRoutes = lazy(() => import("./workflowRoutes"));
+const ItRequestRoutes = lazy(() => import("./itRequestRoutes"));
 const GuestRoutesWrapper = lazy(() =>
 	import("./guestRoutes").then((m) => ({ default: m.GuestRoutesWrapper })),
 );
@@ -94,6 +95,10 @@ const AuthenticatedRoutes = () => {
 					<Route path="/medi-claim/*" element={loadModule(<MedicalRoutes />)} />
 					<Route path="/cpp/*" element={loadModule(<CppRoutes />)} />
 					<Route path="/handouts/*" element={loadModule(<HandoutsRoutes />)} />
+					<Route
+						path="/it-requests/*"
+						element={loadModule(<ItRequestRoutes />)}
+					/>
 					{DesignSystemPlayground ? (
 						<Route
 							path="/dev/design-system"

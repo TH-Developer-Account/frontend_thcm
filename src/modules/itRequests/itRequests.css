@@ -1,0 +1,195 @@
+/* IT Requests module. Every rule is scoped under the .it-requests page root.
+    Tiles reuse the design-system tokens the home-screen
+   module cards use (--card-*, --button-radius, --badge-radius, brand tones),
+   so both screens read as one family. */
+
+@layer components {
+	.it-requests .it-request-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+		gap: var(--space-4);
+		margin-top: var(--space-5);
+	}
+
+	.it-requests .it-request-tile {
+		position: relative;
+		isolation: isolate;
+		display: flex;
+		min-width: 0;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: var(--space-1-5);
+		padding: var(--space-5);
+		overflow: hidden;
+
+		border: var(--border-width-default) solid var(--card-border);
+		border-radius: var(--card-radius);
+		background-color: var(--card-bg);
+		color: var(--card-text);
+		box-shadow: var(--card-shadow);
+
+		transition:
+			border-color var(--duration-fast) var(--ease-standard),
+			box-shadow var(--duration-fast) var(--ease-standard),
+			transform var(--duration-fast) var(--ease-standard);
+	}
+
+	.it-requests .it-request-tile:hover {
+		border-color: var(--color-brand);
+		box-shadow: var(--shadow-md);
+		transform: translateY(-1px);
+	}
+
+	.it-requests .it-request-tile:has(.it-request-tile-cta:focus-visible) {
+		border-color: var(--color-brand);
+		box-shadow: var(--shadow-focus-strong);
+	}
+
+	.it-requests .it-request-tile-top {
+		display: flex;
+		width: 100%;
+		align-items: center;
+		justify-content: space-between;
+		margin-bottom: var(--space-2);
+	}
+
+	.it-requests .it-request-tile-icon {
+		display: inline-flex;
+		width: 2.75rem;
+		height: 2.75rem;
+		align-items: center;
+		justify-content: center;
+		border-radius: var(--radius-md);
+		background-color: var(--color-brand-subtle);
+		color: var(--color-text-brand);
+	}
+
+	/* = .badge, brand tone (same as .home-module-badge) */
+	.it-requests .it-request-tile-code {
+		padding: var(--space-0-5) var(--space-2);
+		border: var(--border-width-default) solid var(--color-brand-soft);
+		border-radius: var(--badge-radius);
+		background-color: var(--color-brand-subtle);
+		color: var(--color-text-brand);
+		font-size: var(--font-size-2xs);
+		font-weight: var(--font-weight-medium);
+		letter-spacing: 0.04em;
+		line-height: 1.3;
+		white-space: nowrap;
+	}
+
+	.it-requests .it-request-tile-title {
+		margin: 0;
+		color: var(--color-text-primary);
+		font-family: var(--font-sans);
+		font-size: var(--font-size-md);
+		font-weight: var(--font-weight-semibold);
+		letter-spacing: var(--tracking-title);
+		line-height: var(--line-height-tight);
+	}
+
+	.it-requests .it-request-tile-description {
+		margin: 0;
+		color: var(--color-text-secondary);
+		font-size: var(--font-size-sm);
+		line-height: var(--line-height-normal);
+	}
+
+	.it-requests .it-request-tile-list {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-1-5);
+		margin: var(--space-2) 0 var(--space-4);
+		padding: 0;
+		list-style: none;
+	}
+
+	.it-requests .it-request-tile-list li {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		color: var(--color-text-secondary);
+		font-size: var(--font-size-xs);
+	}
+
+	.it-requests .it-request-tile-list svg {
+		flex-shrink: 0;
+		color: var(--color-text-brand);
+	}
+
+	/* = <Button variant="outline" size="sm"> (same as .home-module-cta) */
+	.it-requests .it-request-tile-cta {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
+		min-height: var(--control-height-sm);
+		margin-top: auto;
+		padding: var(--space-1-5) var(--space-3);
+
+		border: var(--border-width-default) solid var(--color-brand);
+		border-radius: var(--button-radius);
+		background-color: var(--color-bg-surface);
+		color: var(--color-text-brand);
+		box-shadow: var(--shadow-xs);
+
+		font-family: var(--font-sans);
+		font-size: var(--font-size-xs);
+		font-weight: var(--font-weight-medium);
+		line-height: 1;
+		cursor: pointer;
+		transition: background-color var(--duration-fast) var(--ease-standard);
+	}
+
+	/* whole tile is the click target */
+	.it-requests .it-request-tile-cta::after {
+		position: absolute;
+		inset: 0;
+		z-index: 2;
+		border-radius: inherit;
+		content: "";
+	}
+
+	.it-requests .it-request-tile-cta svg {
+		width: var(--font-size-sm);
+		height: var(--font-size-sm);
+		transition: transform var(--duration-fast) var(--ease-standard);
+	}
+
+	.it-requests .it-request-tile:hover .it-request-tile-cta {
+		background-color: var(--color-brand-subtle);
+	}
+
+	.it-requests .it-request-tile:hover .it-request-tile-cta svg {
+		transform: translateX(3px);
+	}
+
+	.it-requests .it-request-tile-cta:focus-visible {
+		outline: none;
+	}
+
+	.it-requests .it-request-tile-cta:disabled {
+		cursor: not-allowed;
+		opacity: 0.5;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.it-requests .it-request-tile,
+		.it-requests .it-request-tile-cta,
+		.it-requests .it-request-tile-cta svg {
+			transition: none;
+		}
+
+		.it-requests .it-request-tile:hover {
+			transform: none;
+		}
+
+		.it-requests .it-request-tile:hover .it-request-tile-cta svg {
+			transform: none;
+		}
+	}
+
+	.it-requests .it-request-placeholder {
+		margin-top: var(--space-6);
+		color: var(--color-text-muted);
+	}
+}

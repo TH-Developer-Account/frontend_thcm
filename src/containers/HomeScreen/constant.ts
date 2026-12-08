@@ -11,6 +11,8 @@ import {
 	Handshake,
 	Inspect,
 	InspectIcon,
+	Laptop,
+	LifeBuoy,
 	Megaphone,
 	MonitorCog,
 	Network,
@@ -100,6 +102,17 @@ export const actions: HomeAction[] = [
 			"Raise and track contract price approvals (CPP) with suppliers.",
 		path: "/cpp/listing",
 		access: { kind: "app", appKey: "CPP" },
+		isActive: false,
+	},
+	{
+		icon: LifeBuoy,
+		decorIcon: Laptop,
+		title: "IT Requests",
+		description: "Raise ERP, Non ERP and Asset IMAC requests and track them.",
+		path: "/it-requests",
+		// Every staff member can raise an IT request, so this follows
+		// "internal" rather than an app grant.
+		access: { kind: "internal" },
 		isActive: false,
 	},
 	{
