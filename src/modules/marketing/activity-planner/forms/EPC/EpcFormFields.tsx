@@ -86,6 +86,15 @@ type EpcFormFieldsProps = {
   readOnlyLabels?: EpcReadOnlyLabels;
   /** Fields filled from the user's profile — rendered read-only. */
   profileLocked?: ProfileLocked;
+  /**
+   * ✅ NEW — when the signed-in user has more than one zone assigned
+   * (useEpcForm's regionOptions), the Zone dropdown is restricted to just
+   * these options instead of the full masters.regions list, so the user
+   * picks among their own zones rather than every zone in the company.
+   * undefined (the normal case: one zone, no zone, or edit/view) means no
+   * restriction — fall back to masters.regions.
+   */
+  regionOptions?: Option[];
 };
 
 /**
@@ -107,6 +116,7 @@ export default function EpcFormFields({
   mode = "edit",
   readOnlyLabels,
   profileLocked = EMPTY_LOCKED,
+  regionOptions,
 }: EpcFormFieldsProps) {
   const isView = mode === "view";
 
@@ -115,12 +125,12 @@ export default function EpcFormFields({
   const emit = (name: keyof EpcFormValues, value: string) =>
     onChange?.(name, value);
 
-  // Zone / Branch / Department (now Division-sourced — see EpcMasters
-  // above) are read-only when the EPC already exists or when they were
-  // filled from the user's profile. They render as plain values (not
-  // disabled dropdowns); a field the profile couldn't supply stays an
-  // editable dropdown.
-  type LockableField = "region" | "branch" | "department";
+  // Zone / Branch / Department / Vertical (now Division-sourced — see
+  // EpcMasters above) are read-only when the EPC already exists or when
+  // they were filled from the user's profile. They render as plain values
+  // (not disabled dropdowns); a field the profile couldn't supply — or
+  // that the user has more than one of (zone) — stays an editable dropdown.
+  type LockableField = "region" | "branch" | "department" | "vertical";
 
   const isLocked = (field: LockableField) =>
     lockOrgFields || Boolean(profileLocked[field]);
@@ -191,6 +201,14 @@ export default function EpcFormFields({
     () => findOption(masters?.regions, values.region)?.value ?? "",
     [masters?.regions, values.region],
   );
+
+  // The Zone dropdown's own options: the user's own zones when restricted
+  // (see regionOptions prop above), otherwise every master region. Every
+  // OTHER zone lookup in this file (matching the selected value, resolving
+  // a branch's zone, resolving a budget's zone) deliberately keeps using
+  // the full masters.regions list below, unrestricted — this narrowing is
+  // only about what the Zone dropdown itself offers to pick from.
+  const zoneSelectOptions = regionOptions ?? masters?.regions ?? [];
 
   const filteredBranches = React.useMemo(() => {
     const branches = masters?.branches ?? [];
@@ -468,13 +486,15 @@ export default function EpcFormFields({
           label="Zone"
           value={findOption(masters?.regions ?? [], values.region)}
           readOnlyValue={readOnlyLabels?.region}
-          options={masters?.regions || []}
+          options={zoneSelectOptions}
           onChange={handleRegionChange}
           required
           helperText={lockableHelper(
             "region",
             "Zone",
-            "Select zone to auto populate branches",
+            regionOptions
+              ? "Select from your assigned zones"
+              : "Select zone to auto populate branches",
           )}
           error={errors.region}
           className="w-full"
@@ -517,7 +537,7 @@ export default function EpcFormFields({
         />
 
         <SelectInput
-          mode={mode}
+          mode={lockableMode("vertical")}
           name="vertical"
           label="Vertical"
           value={findOption(filteredVerticals, values.vertical)}
@@ -526,12 +546,12 @@ export default function EpcFormFields({
           onChange={(option: SingleValue<Option>) =>
             emit("vertical", option?.value || "")
           }
-          isDisabled={lockOrgFields || !selectedDepartment}
+          isDisabled={!selectedDepartment}
           required
-          helperText={helper(
-            lockOrgFields
-              ? "Vertical cannot be changed after EPC creation"
-              : "Verticals are filtered based on selected division",
+          helperText={lockableHelper(
+            "vertical",
+            "Vertical",
+            "Verticals are filtered based on selected division",
           )}
           error={errors.vertical}
           className="w-full"

@@ -10,6 +10,16 @@
 // fulfillmentType is "SHIPPED" — enforced with superRefine rather than a
 // discriminated union, so the form can keep one flat `values` object and
 // just hide/show the address fields.
+//
+// budgetMasterId: unlike fulfillmentType/shippingAddress, whether this is
+// required depends on data this schema doesn't have (how many active
+// budgets the requester's vertical has — see GET /handouts/budget-options).
+// A superRefine here would need that count threaded in as schema-build-time
+// state, which would make this schema instance-specific instead of a module
+// constant. Kept simple instead (KISS): this schema only validates
+// budgetMasterId's *shape* (an optional string); whether it must be
+// non-empty is checked in useHandoutForm.ts, which is the one place that
+// already holds both the form values and the fetched budget options.
 
 import { z } from "zod";
 
@@ -41,6 +51,13 @@ export const HANDOUT_MESSAGES = {
   addressStateRequired: "State is required.",
   addressPincodeRequired: "PIN code is required.",
   addressPincodeInvalid: "Enter a valid 6-digit PIN code.",
+  // ✅ NEW — shown next to the budget picker in useHandoutForm.ts when the
+  // requester's vertical has more than one active budget and none is
+  // selected yet. (The "zero active budgets" case is a different message,
+  // from the backend's own 400 — see handouts.services.ts's
+  // resolveHandoutBudget — surfaced via the existing submit() error toast,
+  // not this schema.)
+  budgetRequired: "Select a budget for this request.",
 } as const;
 
 /** yyyy-mm-dd of today in local time (matches <input type="date">). */
@@ -160,6 +177,10 @@ const handoutDetailsBaseSchema = z.object({
   // only validated as a whole, against the strict schema, when
   // fulfillmentType is "SHIPPED" (below) — see handoutShippingAddressLooseSchema.
   shippingAddress: handoutShippingAddressLooseSchema,
+  // ✅ NEW — shape only (optional string); the "must be non-empty when the
+  // vertical has 2+ active budgets" rule lives in useHandoutForm.ts. See
+  // this file's header for why.
+  budgetMasterId: z.string().optional().default(""),
 });
 
 export const handoutDetailsSchema = handoutDetailsBaseSchema.superRefine(
@@ -190,12 +211,18 @@ export const EMPTY_HANDOUT_DETAILS: Required<HandoutDetailsValues> = {
   remarks: "",
   fulfillmentType: "HAND_DELIVERY",
   shippingAddress: EMPTY_HANDOUT_SHIPPING_ADDRESS,
+  budgetMasterId: "",
 };
 
 /**
  * Builds form values from an existing request — used by the Resubmit wizard
  * (useHandoutForm) and by the detail page's read-only "Handout Info" tab
  * (HandoutDetailPage), so the two never drift on which fields map where.
+ *
+ * budgetMasterId is always "" here — resubmit never re-resolves or shows a
+ * budget picker (see useHandoutForm.ts and HandoutDetailsFields.tsx), so
+ * there is nothing meaningful to prefill this with even though
+ * HandoutDetail doesn't carry the field at all.
  */
 export const detailsFromHandout = (
   handout: HandoutDetail,
@@ -217,6 +244,7 @@ export const detailsFromHandout = (
     country: handout.shippingAddress?.country ?? "India",
     gstin: handout.shippingAddress?.gstin ?? "",
   },
+  budgetMasterId: "",
 });
 
 /* ========================================================================== */

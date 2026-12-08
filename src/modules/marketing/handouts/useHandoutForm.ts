@@ -10,6 +10,20 @@
 // Submit order:  validate → live stock check (display only, soft-fails) →
 // POST /handouts (or /handouts/:id/resubmit) → refresh lists → back to the
 // Handouts page (or the request's own detail page, in resubmit mode).
+//
+// Budget (new): the requester's vertical may have 0, 1 or 2+ active
+// budgets (see GET /handouts/budget-options, resolveHandoutBudget). With
+// 2+, a choice is required before submitting — but that count is server
+// data, not something handoutDetailsSchema can see at parse time (see that
+// file's header comment), so the extra check lives here, next to the
+// schema's own validation, in both validateDetails (Next, step 1) and
+// submit (Submit, step 3) — same two-checkpoint pattern the schema and
+// item-cart validation already use. The 0-budget case needs no extra UI:
+// resolveHandoutBudget's own 400 already surfaces through the existing
+// showApiErrorToast call in submit's catch block below.
+// budgetMasterId is never sent on resubmit — the query that supplies it is
+// disabled in that mode, so budgetOptions is always [] and the field is
+// never required or shown (see HandoutDetailsFields.tsx).
 
 import {
   useCallback,
@@ -38,6 +52,7 @@ import {
 import {
   handoutKeys,
   useCreateHandoutMutation,
+  useHandoutBudgetOptionsQuery,
   useResubmitHandoutMutation,
 } from "./handouts.api";
 import { HANDOUT_LIMITS, HANDOUTS_BASE_PATH } from "./handouts.constants";
@@ -89,6 +104,10 @@ export function useHandoutForm(options: UseHandoutFormOptions = {}) {
   const createHandout = useCreateHandoutMutation();
   const resubmitHandout = useResubmitHandoutMutation();
   const stockCheck = useStockCheckMutation();
+  // Disabled on resubmit — resubmitHandout never re-resolves a budget, so
+  // there is nothing for this to inform there. See file header.
+  const budgetOptionsQuery = useHandoutBudgetOptionsQuery(!resubmitTarget);
+  const budgetOptions = budgetOptionsQuery.data?.budgets ?? [];
 
   const [values, setValues] = useState<Required<HandoutDetailsValues>>(() =>
     resubmitTarget
@@ -149,12 +168,26 @@ export function useHandoutForm(options: UseHandoutFormOptions = {}) {
     return validateCrfForm({ epcId: NO_EPC, lineItems: lines });
   }, []);
 
+  /** True once a choice is required but missing — see file header comment. */
+  const needsBudgetChoice = useCallback(
+    () => !resubmitTarget && budgetOptions.length > 1 && !values.budgetMasterId,
+    [budgetOptions, resubmitTarget, values.budgetMasterId],
+  );
+
   /** Wizard step 1: validates the details only (errors show inline). */
   const validateDetails = useCallback(() => {
     const details = parseWithFieldErrors(handoutDetailsSchema, values);
-    setErrors(details.success ? {} : (details.errors as HandoutDetailsErrors));
-    return details.success;
-  }, [values]);
+    if (!details.success) {
+      setErrors(details.errors as HandoutDetailsErrors);
+      return false;
+    }
+    if (needsBudgetChoice()) {
+      setErrors({ budgetMasterId: HANDOUT_MESSAGES.budgetRequired });
+      return false;
+    }
+    setErrors({});
+    return true;
+  }, [needsBudgetChoice, values]);
 
   /** Wizard step 2: validates the cart only. */
   const validateItemsStep = useCallback(() => {
@@ -209,18 +242,27 @@ export function useHandoutForm(options: UseHandoutFormOptions = {}) {
   const submit = useCallback(async () => {
     const details = parseWithFieldErrors(handoutDetailsSchema, values);
     const firstPass = validateItems(items);
+    const missingBudget = details.success && needsBudgetChoice();
 
-    setErrors(details.success ? {} : (details.errors as HandoutDetailsErrors));
+    setErrors(
+      !details.success
+        ? (details.errors as HandoutDetailsErrors)
+        : missingBudget
+          ? { budgetMasterId: HANDOUT_MESSAGES.budgetRequired }
+          : {},
+    );
     setItemErrors(firstPass.errors);
 
-    if (!details.success || !firstPass.success) {
+    if (!details.success || missingBudget || !firstPass.success) {
       showToast({
         type: "error",
         title: "Check the request",
         description: !details.success
           ? Object.values(details.errors)[0]
-          : (getFirstCrfErrorMessage(firstPass.errors, items) ??
-            HANDOUT_MESSAGES.itemsRequired),
+          : missingBudget
+            ? HANDOUT_MESSAGES.budgetRequired
+            : (getFirstCrfErrorMessage(firstPass.errors, items) ??
+              HANDOUT_MESSAGES.itemsRequired),
       });
       return;
     }
@@ -254,6 +296,14 @@ export function useHandoutForm(options: UseHandoutFormOptions = {}) {
       shippingAddress:
         details.data.fulfillmentType === "SHIPPED"
           ? handoutShippingAddressSchema.parse(details.data.shippingAddress)
+          : undefined,
+      // Create only — never resubmit (see file header). Left as undefined
+      // here rather than built as two separate payload objects: an
+      // undefined field is dropped by JSON.stringify, so resubmit's POST
+      // body never actually carries it either way.
+      budgetMasterId:
+        !resubmitTarget && details.data.budgetMasterId
+          ? details.data.budgetMasterId
           : undefined,
       items: lines.map((line) => ({
         sku: line.sku as string,
@@ -299,6 +349,7 @@ export function useHandoutForm(options: UseHandoutFormOptions = {}) {
     createHandout,
     items,
     navigate,
+    needsBudgetChoice,
     queryClient,
     refreshStock,
     resubmitHandout,
@@ -316,6 +367,7 @@ export function useHandoutForm(options: UseHandoutFormOptions = {}) {
     items,
     setItems,
     itemErrors,
+    budgetOptions,
     validateDetails,
     validateItemsStep,
     submit,

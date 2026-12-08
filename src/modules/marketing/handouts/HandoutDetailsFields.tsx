@@ -11,11 +11,34 @@
 // same pattern: Radio has no view mode either, so view shows the resolved
 // label as a plain FormInput, and the address block is shown (edit or view)
 // only when fulfillmentType is "SHIPPED".
+//
+// Budget (new): SelectInput already handles its own view-mode rendering
+// (it falls back to ReadOnlyField internally, resolving the selected
+// option's label), so — unlike DatePickerInput/Radio above — this field
+// needs no separate view-mode branch; passing mode straight through is
+// enough. Only rendered when budgetOptions.length > 1: with 0 the request
+// can't be raised at all (surfaced by the existing submit-error toast from
+// the backend's own 400 — see useHandoutForm.ts), and with exactly 1 the
+// backend auto-selects it, so a single-option dropdown would just be
+// noise. Resubmit naturally gets [] here too, since its budget-options
+// query is disabled — see useHandoutForm.ts — so the field never appears
+// there, matching the backend never re-resolving budget on resubmit.
+//
+// ✅ CHANGED — formatBudgetOptionLabel composes the dropdown's display
+// string client-side from HandoutBudgetOption's three separate fields
+// (code/description/fiscalYear) instead of trusting a pre-joined `label`
+// the backend used to send. Mirrors EpcFormFields.tsx's own budget
+// dropdowns, which likewise build their display text from BudgetMaster's
+// code/id_desc rather than a server-composed string — see
+// handouts.types.ts's HandoutBudgetOption for the full rationale.
 
 import DatePickerInput from "../../../components/common/DatePickerInput";
 import FormInput from "../../../components/forms/FormInput";
 import type { FormFieldMode } from "../../../components/forms/input.types";
 import Radio from "../../../components/forms/Radio";
+import SelectInput, {
+  type BaseOption,
+} from "../../../components/forms/SelectInput";
 import TextareaInput from "../../../components/forms/TextareaInput";
 
 import {
@@ -34,6 +57,7 @@ import type {
   HandoutDetailsValues,
   HandoutShippingAddressField,
 } from "./handouts.schema";
+import type { HandoutBudgetOption } from "./handouts.types";
 
 /** Server-supplied context shown above the form in view mode only. */
 export type HandoutFormMeta = {
@@ -42,6 +66,30 @@ export type HandoutFormMeta = {
   department?: string | null;
   requestedOn: string;
 };
+
+type BudgetOption = BaseOption & { value: string; label: string };
+
+/**
+ * `${code} — ${description} (FY ${fiscalYear})`, or just
+ * `${code} (FY ${fiscalYear})` when there's no description — same
+ * code-first convention EpcFormFields.tsx's own budget dropdowns use
+ * (code as the primary identifier, description as secondary text). The
+ * fiscal year is kept visible (unlike EPC's label, which doesn't need it
+ * since EPC shows Budget Code and Budget Description as two separate
+ * fields) because Handouts has only one combined field, and two active
+ * budgets for the same vertical can otherwise look identical across
+ * fiscal years.
+ */
+const formatBudgetOptionLabel = (budget: HandoutBudgetOption): string =>
+  budget.description
+    ? `${budget.code} — ${budget.description} (FY ${budget.fiscalYear})`
+    : `${budget.code} (FY ${budget.fiscalYear})`;
+
+const toBudgetOptions = (budgets: HandoutBudgetOption[]): BudgetOption[] =>
+  budgets.map((budget) => ({
+    value: budget.id,
+    label: formatBudgetOptionLabel(budget),
+  }));
 
 type Props = {
   values: Required<HandoutDetailsValues>;
@@ -53,6 +101,13 @@ type Props = {
   setAddressField?: (name: HandoutShippingAddressField, value: string) => void;
   /** view mode only */
   meta?: HandoutFormMeta;
+  /**
+   * Active budgets for the requester's vertical, from
+   * useHandoutBudgetOptionsQuery. Defaults to [] so any caller that doesn't
+   * pass it just doesn't render the field — see the header comment above
+   * for why [] (not just "falsy") is also exactly what resubmit mode gets.
+   */
+  budgetOptions?: HandoutBudgetOption[];
 };
 
 const NO_ERRORS: HandoutDetailsErrors = {};
@@ -64,6 +119,7 @@ export default function HandoutDetailsFields({
   setField,
   setAddressField,
   meta,
+  budgetOptions = [],
 }: Props) {
   const isView = mode === "view";
   const isShipped = values.fulfillmentType === "SHIPPED";
@@ -73,6 +129,11 @@ export default function HandoutDetailsFields({
     setAddressField?.(name, value);
   const addressError = (name: HandoutShippingAddressField) =>
     errors[`shippingAddress.${name}`];
+
+  const showBudgetField = budgetOptions.length > 1;
+  const budgetSelectOptions = showBudgetField
+    ? toBudgetOptions(budgetOptions)
+    : [];
 
   return (
     <div className="handout-form-grid">
@@ -118,6 +179,26 @@ export default function HandoutDetailsFields({
           error={errors.purpose}
         />
       </div>
+
+      {showBudgetField ? (
+        <div className="is-wide">
+          <SelectInput<BudgetOption>
+            mode={mode}
+            inputId="budgetMasterId"
+            name="budgetMasterId"
+            label="Budget"
+            required
+            options={budgetSelectOptions}
+            value={
+              budgetSelectOptions.find(
+                (option) => option.value === values.budgetMasterId,
+              ) ?? null
+            }
+            onChange={(option) => set("budgetMasterId", option?.value ?? "")}
+            error={errors.budgetMasterId}
+          />
+        </div>
+      ) : null}
 
       {isView ? (
         <FormInput

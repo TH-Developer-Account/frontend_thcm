@@ -127,12 +127,7 @@ export const getEpcBranchName = (
 export const getEpcBudgetValue = (
   epcData?: EpcDetailResponse | null,
 ): string => {
-  return (
-    epcData?.budget_master?.value ||
-    epcData?.budget_master?.description ||
-    epcData?.budget_master?.code ||
-    "--"
-  );
+  return epcData?.budget_master?.sapTotalAmount || "--";
 };
 
 /* ========================================================================== */
@@ -295,6 +290,12 @@ export const validateEpfForm = (values: EpfFormValues) => {
   if (n(values.tataHitachiPoAmount) < 0) {
     errors.tataHitachiPoAmount = "PO amount cannot be negative";
   }
+
+  // NOTE: no cap on crfTotal vs. tataHitachiShare here. The CRF total is
+  // allowed to exceed Tata Hitachi's own share of the event budget — the
+  // excess is simply recorded as dealerDebitAmount (what the dealer owes
+  // Tata Hitachi), not blocked. See epf.calculations.ts's
+  // calculateBudgetShares for the derivation.
 
   const filledCount = Object.keys(values).filter((key) => {
     const value = values[key as keyof EpfFormValues];
