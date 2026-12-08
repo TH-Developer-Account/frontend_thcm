@@ -11,26 +11,24 @@ import {
 	refineApplicant,
 } from "./applicant.schema";
 
-// TODO(confirm with IT): the Fiori dropdowns were empty in the screenshots,
-// so these option lists are placeholders until the real values are known.
+// Option lists as they appear in the Fiori IMS-F-001 dropdowns.
 export const INSTALLATION_OPTIONS = [
-	{ label: "New desktop", value: "NEW_DESKTOP" },
-	{ label: "New laptop", value: "NEW_LAPTOP" },
-	{ label: "Desktop replacement", value: "DESKTOP_REPLACEMENT" },
-	{ label: "Laptop replacement", value: "LAPTOP_REPLACEMENT" },
-	{ label: "Re-installation / re-imaging", value: "REINSTALLATION" },
+	{ label: "New", value: "NEW" },
+	{ label: "Against Buy Back", value: "AGAINST_BUY_BACK" },
+	{ label: "Replacement", value: "REPLACEMENT" },
 ];
 
 export const PERIPHERAL_OPTIONS = [
-	{ label: "Monitor", value: "MONITOR" },
-	{ label: "Keyboard", value: "KEYBOARD" },
-	{ label: "Mouse", value: "MOUSE" },
-	{ label: "Headset", value: "HEADSET" },
-	{ label: "Webcam", value: "WEBCAM" },
-	{ label: "Docking station", value: "DOCKING_STATION" },
-	{ label: "Printer", value: "PRINTER" },
+	{ label: "All in One", value: "ALL_IN_ONE" },
+	{ label: "Desk Jet", value: "DESK_JET" },
+	{ label: "Dot Matrix", value: "DOT_MATRIX" },
+	{ label: "Hub", value: "HUB" },
+	{ label: "Laser Jet", value: "LASER_JET" },
+	{ label: "Other", value: "OTHER" },
+	{ label: "Plotter", value: "PLOTTER" },
+	{ label: "Router", value: "ROUTER" },
 	{ label: "Scanner", value: "SCANNER" },
-	{ label: "Data card / dongle", value: "DATA_CARD" },
+	{ label: "Switch", value: "SWITCH" },
 ];
 
 export const HARDWARE_ACTION_OPTIONS = [

@@ -1,7 +1,9 @@
 // Applicant block behaviour shared by the IT request forms:
 // - prefill with the signed-in user (and restore it when "On behalf" is unticked)
 // - "On behalf" employee lookup against the user master (GET /users?search=)
-// - department options from the master data feed (divisions)
+// - department from the app's master data (divisions, the same list the user
+//   profile screen uses). The form holds the master id; prefilled users are
+//   matched by id, code or name, like useUserInfo does.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { UseFormReturn } from "react-hook-form";
 
@@ -10,7 +12,25 @@ import { useAuth } from "../../../context/Auth/AuthContext";
 import { useMasterData } from "../../../hooks/useMasterData";
 import { userApi } from "../../admin/users/users.api";
 import { getApiErrorMessage } from "../../../utils/apiError.helper";
+import type { MasterOption } from "../../admin/Masters/masterData.types";
 import { emptyApplicant } from "../utils/applicant.schema";
+
+/** Match a stored department (id, code or name) to a divisions master id. */
+const toDepartmentId = (
+	options: MasterOption[] | undefined,
+	stored: string | null | undefined,
+): string => {
+	const wanted = (stored ?? "").trim().toLowerCase();
+	if (!wanted) return "";
+	return (
+		(options ?? []).find(
+			(option) =>
+				option.value.toLowerCase() === wanted ||
+				option.code?.toLowerCase() === wanted ||
+				option.label.trim().toLowerCase() === wanted,
+		)?.value ?? ""
+	);
+};
 
 export type EmployeeLookupState =
 	| { status: "idle" | "loading"; message?: undefined }
@@ -23,12 +43,15 @@ type ApplicantFields = Omit<
 
 // /users/me does not return employeeCode or location yet, so those stay
 // blank for self-requests until the backend adds them.
-const fromAuthUser = (user: AuthUser | null): ApplicantFields => ({
+const fromAuthUser = (
+	user: AuthUser | null,
+	divisions: MasterOption[] | undefined,
+): ApplicantFields => ({
 	...emptyApplicant,
 	applicantFirstName: user?.first_name ?? "",
 	applicantLastName: user?.last_name ?? "",
 	applicantDesignation: user?.designation ?? "",
-	applicantDepartment: user?.department ?? "",
+	applicantDepartment: toDepartmentId(divisions, user?.department),
 	applicantLocation: user?.branch ?? "",
 	applicantMobileNumber: (user?.phone_number ?? "").replace(/\D/g, "").slice(-10),
 	applicantEmail: user?.email ?? "",
@@ -56,33 +79,42 @@ export const useApplicantPrefill = (form: UseFormReturn<any>) => {
 		[form],
 	);
 
-	// Fill in the signed-in user once, without overwriting an on-behalf entry.
-	useEffect(() => {
-		if (!user || prefilledFor.current === user.id) return;
-		prefilledFor.current = user.id;
-		if (!form.getValues("onBehalf")) applyApplicant(fromAuthUser(user));
-	}, [user, form, applyApplicant]);
+	const divisions = masters?.divisions;
 
-	const departmentOptions = useMemo(() => {
-		const options = (masters?.divisions ?? []).map((option) => ({
-			label: option.label,
-			value: option.label,
-		}));
-		const own = user?.department;
-		if (own && !options.some((option) => option.value === own)) {
-			options.unshift({ label: own, value: own });
-		}
-		return options;
-	}, [masters, user]);
+	// Fill in the signed-in user once the master data is in, without
+	// overwriting an on-behalf entry.
+	useEffect(() => {
+		if (!user || departmentsLoading || prefilledFor.current === user.id) return;
+		prefilledFor.current = user.id;
+		if (!form.getValues("onBehalf")) applyApplicant(fromAuthUser(user, divisions));
+	}, [user, divisions, departmentsLoading, form, applyApplicant]);
+
+	const departmentOptions = useMemo(
+		() =>
+			(divisions ?? []).map((option) => ({
+				label: option.label,
+				value: option.value,
+			})),
+		[divisions],
+	);
+
+	/** Name of the selected department, for the request payload. */
+	const departmentName = useCallback(
+		(departmentId: string) =>
+			divisions?.find((option) => option.value === departmentId)?.label ?? "",
+		[divisions],
+	);
 
 	const onToggleOnBehalf = useCallback(
 		(checked: boolean) => {
 			setLookup({ status: "idle" });
 			form.setValue("lookupEmployeeId", "");
 			form.setValue("employeeType", "EMPLOYEE");
-			applyApplicant(checked ? { ...emptyApplicant } : fromAuthUser(user));
+			applyApplicant(
+				checked ? { ...emptyApplicant } : fromAuthUser(user, divisions),
+			);
 		},
-		[form, user, applyApplicant],
+		[form, user, divisions, applyApplicant],
 	);
 
 	const onLookup = useCallback(async () => {
@@ -115,7 +147,7 @@ export const useApplicantPrefill = (form: UseFormReturn<any>) => {
 				applicantDesignation: match.designation ?? "",
 				applicantEmployeeId: match.employeeCode,
 				applicantLocation: match.location || match.branch || "",
-				applicantDepartment: match.department ?? "",
+				applicantDepartment: toDepartmentId(divisions, match.department),
 				applicantMobileNumber: match.phoneNumber
 					.replace(/\D/g, "")
 					.slice(-10),
@@ -134,9 +166,10 @@ export const useApplicantPrefill = (form: UseFormReturn<any>) => {
 				),
 			});
 		}
-	}, [form, applyApplicant]);
+	}, [form, divisions, applyApplicant]);
 
 	return {
+		departmentName,
 		departmentOptions,
 		departmentsLoading,
 		lookup,

@@ -6,6 +6,9 @@ import FullScreenLoader from "./FullScreenLoader";
 const ItRequestDashboardPage = lazy(
 	() => import("../modules/itRequests/pages/ItRequestDashboardPage"),
 );
+const ErpRequestPage = lazy(
+	() => import("../modules/itRequests/pages/ErpRequestPage"),
+);
 const ImacRequestPage = lazy(
 	() => import("../modules/itRequests/pages/ImacRequestPage"),
 );
@@ -19,7 +22,8 @@ export default function ItRequestRoutes() {
 			<Routes>
 				<Route index element={<ItRequestDashboardPage />} />
 				<Route path="imac/create" element={<ImacRequestPage />} />
-				{/* ERP and Non ERP forms are still placeholders. */}
+				<Route path="erp/create" element={<ErpRequestPage />} />
+				{/* The Non ERP form is still a placeholder. */}
 				<Route path=":requestType/create" element={<ItRequestFormPage />} />
 			</Routes>
 		</Suspense>

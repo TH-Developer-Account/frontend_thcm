@@ -28,19 +28,24 @@ export type AccessRequestPayload = {
 	applicantEmail: string;
 };
 
-const orNull = (value: string) => (value ? value : null);
+export const orNull = (value: string) => (value ? value : null);
 
-const labelOf = (
+export const labelOf = (
 	options: ReadonlyArray<{ label: string; value: string }>,
 	value: string,
 ) => options.find((option) => option.value === value)?.label ?? value;
 
-type ApplicantValues = Omit<
+export type ApplicantValues = Omit<
 	typeof emptyApplicant,
 	"onBehalf" | "lookupEmployeeId"
 >;
 
-const applicantPayload = (values: ApplicantValues) => ({
+// The form holds the department's master id (divisions); the request stores
+// its name, which is what people read and what approver routing keys on.
+export const applicantPayload = (
+	values: ApplicantValues,
+	departmentName: string,
+) => ({
 	employeeType: values.employeeType,
 	applicantFirstName: values.applicantFirstName,
 	applicantMiddleName: orNull(values.applicantMiddleName),
@@ -49,7 +54,7 @@ const applicantPayload = (values: ApplicantValues) => ({
 	applicantEmployeeId: orNull(values.applicantEmployeeId),
 	applicantAgencyName: orNull(values.applicantAgencyName),
 	applicantLocation: orNull(values.applicantLocation),
-	applicantDepartment: values.applicantDepartment,
+	applicantDepartment: departmentName || values.applicantDepartment,
 	applicantTelOffice: orNull(values.applicantTelOffice),
 	applicantMobileNumber: values.applicantMobileNumber,
 	applicantEmail: values.applicantEmail,
@@ -81,6 +86,7 @@ const describeImac = (values: ImacFormValues): string => {
 
 export const imacToPayload = (
 	values: ImacFormValues,
+	departmentName: string,
 ): AccessRequestPayload => {
 	const details: Record<string, unknown> = {
 		installation: values.installation || null,
@@ -121,12 +127,13 @@ export const imacToPayload = (
 		otherSpecification: values.otherSpecification || null,
 		remark: values.remark || null,
 		raisedOnBehalf: values.onBehalf,
+		applicantDepartmentId: values.applicantDepartment,
 	};
 
 	return {
 		category: "IMAC",
 		description: describeImac(values),
 		details,
-		...applicantPayload(values),
+		...applicantPayload(values, departmentName),
 	};
 };
