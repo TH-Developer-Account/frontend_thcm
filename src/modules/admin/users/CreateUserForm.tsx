@@ -678,6 +678,21 @@ export function CreateUserForm({ controller }: UserFormProps) {
         );
       },
     },
+    // Hidden field — deliberately has no `render` and is hidden from both
+    // the edit grid and the read-only display (visibleInEdit/
+    // visibleInDisplay: false). Its only job is to register "verticalId"
+    // in EditableCard's `fields` list so handleSubmit's `ownedKeys` scoping
+    // (see EditableCard.tsx) includes it when building the submitted
+    // payload. Without this entry, the Vertical picker above still writes
+    // verticalId into the draft via setFieldValue, but EditableCard was
+    // silently dropping it before onSubmit ever saw it — vertical (the
+    // name) saved, verticalId never did. This is the fix for that gap.
+    {
+      name: "verticalId",
+      label: "Vertical ID",
+      visibleInEdit: false,
+      visibleInDisplay: false,
+    },
     {
       name: "managerCode1",
       label: "Manager Code 1",

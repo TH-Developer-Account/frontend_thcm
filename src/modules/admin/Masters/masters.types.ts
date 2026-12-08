@@ -22,6 +22,12 @@ export type FeedOption = {
   annualCap?: number | string | null;
   // Vertical only: which Division it belongs to.
   divisionId?: string | null;
+  // Budget Master only — which of zoneId/verticalId is populated, per
+  // BudgetMaster.budgetType on the backend (schema.prisma); only one of the
+  // two is ever set, matching the backend's own ZONAL/VERTICAL split.
+  budgetType?: string | null;
+  zoneId?: string | null;
+  verticalId?: string | null;
   // Budget Master only — SAP's annual pull plus MAP's own derived running
   // totals (see MasterRow.budgetComparison and this master's detailFields
   // in masters.config.ts). sapTotalAmount/sapAvailableAmount can be null
@@ -67,6 +73,14 @@ export type MasterRow = {
   // the list/detail views never need the full feed themselves).
   division_id: string | null;
   division_name: string | null;
+  // Budget Master only — which budget type this row is, and the zone/
+  // vertical it's scoped to (exactly one of zone_id/vertical_id is ever
+  // set, matching budget_type — see masters.config.ts's budgetMaster def).
+  // Optional (not defaulted to null by every other master's toRow), same
+  // convention as budgetComparison below.
+  budget_type?: string | null;
+  zone_id?: string | null;
+  vertical_id?: string | null;
   // Budget Master only — see BudgetComparison above.
   budgetComparison?: BudgetComparison;
 };
@@ -79,6 +93,10 @@ export type MasterFormValues = {
   id_desc: string;
   value: string;
   division_id: string;
+  // Budget Master only.
+  budget_type: string;
+  zone_id: string;
+  vertical_id: string;
 };
 
 /** Body for POST /master-data/manage. */
@@ -96,5 +114,10 @@ export type SaveMasterPayload = {
     annualCap?: number;
     // Vertical only.
     divisionId?: string;
+    // Budget Master only — exactly one of zoneId/verticalId is ever sent,
+    // matching whichever budgetType was chosen.
+    budgetType?: string;
+    zoneId?: string;
+    verticalId?: string;
   };
 };

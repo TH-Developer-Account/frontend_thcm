@@ -74,6 +74,15 @@ const BASIC_INFO_REQUIRED_FIELDS: Array<keyof UserFormValues> = [
 // designationId, divisionId, costCenterId), and zone is a multi-select
 // (zoneIds) — see user-management.types.ts and user.schema.ts. location is
 // plain free text (not a master-backed FK), so it's just "location" here.
+//
+// vertical/verticalId: kept together here for the same reason every other
+// FK-pair above is — verticalId is the id half of the Vertical picker
+// (see CreateUserForm.tsx's Vertical field, which writes both from the
+// same selection). Listing only "vertical" and not "verticalId" here was
+// the one place this pair wasn't treated symmetrically with
+// designationId/divisionId/costCenterId; keeping both in this list keeps
+// handleFormChange's sync and clearSectionFieldErrors consistent for the
+// whole pair, not just its display half.
 export const ORGANIZATION_REQUIRED_FIELDS: Array<keyof UserFormValues> = [
   "location",
   "address",
@@ -85,6 +94,7 @@ export const ORGANIZATION_REQUIRED_FIELDS: Array<keyof UserFormValues> = [
   "divisionId",
   "costCenterId",
   "vertical",
+  "verticalId",
   "managerCode1",
   "managerCode2",
   "bydId",

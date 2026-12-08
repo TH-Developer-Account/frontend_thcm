@@ -15,10 +15,18 @@ export type FieldName =
   | "fiscal_year"
   | "id_desc"
   | "value"
-  | "division_id";
+  | "division_id"
+  | "budget_type"
+  | "zone_id"
+  | "vertical_id";
 
 /** The live feed, keyed by feedKey (e.g. "divisions" -> FeedOption[]). */
 export type Feed = Record<string, FeedOption[] | undefined>;
+
+/** A fixed (non-feed) option for a "select" field — e.g. Budget Master's
+ *  ZONAL/VERTICAL choice, which has no backing master of its own. Shared
+ *  with MasterForm so both sides agree on the shape. */
+export type StaticOption = { value: string; label: string };
 
 export type FieldDef = {
   name: FieldName;
@@ -35,8 +43,23 @@ export type FieldDef = {
    * type: "select" only — which feed key (e.g. "divisions") supplies this
    * field's options. The live feed is threaded in from MastersPage via
    * MasterForm, since MASTER_DEFS itself is static and has no feed access.
+   * Mutually exclusive with `options`; a field sets exactly one of the two.
    */
   optionsFeedKey?: string;
+  /**
+   * type: "select" only — a fixed option list, for a choice with no
+   * backing master (e.g. Budget Master's ZONAL/VERTICAL). Mutually
+   * exclusive with `optionsFeedKey`.
+   */
+  options?: StaticOption[];
+  /**
+   * Show this field only when true. Re-evaluated against the form's
+   * current values on every render (e.g. Budget Master's zone_id field
+   * only when budget_type === "ZONAL"). Omit for a field that's always
+   * shown. A hidden field is skipped by buildPayloadData and validateForm
+   * too, so it's never submitted and never blocks submission.
+   */
+  showIf?: (values: MasterFormValues) => boolean;
 };
 
 /**
@@ -165,6 +188,13 @@ const baseRow = (o: FeedOption): MasterRow => ({
 });
 
 const byName = { primary: (r: MasterRow) => r.name };
+
+// Budget Master's budget_type choice has no backing master — just the two
+// fixed values the backend's BudgetMaster.budgetType column accepts.
+const BUDGET_TYPE_OPTIONS: StaticOption[] = [
+  { value: "ZONAL", label: "Zonal" },
+  { value: "VERTICAL", label: "Vertical" },
+];
 
 // Budget Master's SAP-vs-MAP comparison: one column per source, each line
 // reading straight from row.budgetComparison. Declarative, same shape as
@@ -325,7 +355,7 @@ export const MASTER_DEFS: MasterDef[] = [
         key: "value",
         label: "Amount (₹)",
         align: "right",
-        render: (r) => inrOrDash(r.budgetComparison?.sapTotalAmount ?? null),
+        render: (r) => (r.value !== null ? inr.format(r.value) : ""),
       },
     ],
     feedKey: "budgetMasters",
@@ -349,8 +379,38 @@ export const MASTER_DEFS: MasterDef[] = [
         placeholder: "2026-27",
       },
       { name: "id_desc", label: "Description", maxLength: 200, wide: true },
+      { name: "value", label: "Amount (₹)", type: "number" },
+      {
+        name: "budget_type",
+        label: "Budget type",
+        type: "select",
+        options: BUDGET_TYPE_OPTIONS,
+        payloadKey: "budgetType",
+        required: true,
+      },
+      {
+        name: "zone_id",
+        label: "Zone",
+        type: "select",
+        optionsFeedKey: "zones",
+        payloadKey: "zoneId",
+        required: true,
+        showIf: (values) => values.budget_type === "ZONAL",
+      },
+      {
+        name: "vertical_id",
+        label: "Vertical",
+        type: "select",
+        optionsFeedKey: "vertical",
+        payloadKey: "verticalId",
+        required: true,
+        showIf: (values) => values.budget_type === "VERTICAL",
+      },
     ],
     detailFieldGroups: budgetDetailFieldGroups,
+    // budgetType/zoneId/verticalId: assumed camelCase on the feed, matching
+    // how divisionId is already read for Vertical above — not yet verified
+    // against the actual GET /master-data response for budgetMasters.
     toRow: (o) => ({
       id: String(o.value),
       name: String(o.label ?? ""),
@@ -360,6 +420,9 @@ export const MASTER_DEFS: MasterDef[] = [
       value: num(o.budgetAmount),
       division_id: null,
       division_name: null,
+      budget_type: text(o.budgetType),
+      zone_id: o.zoneId != null ? String(o.zoneId) : null,
+      vertical_id: o.verticalId != null ? String(o.verticalId) : null,
       budgetComparison: toBudgetComparison(o),
     }),
     primary: (r) => r.code ?? r.name,
@@ -482,6 +545,9 @@ export const emptyFormValues = (): MasterFormValues => ({
   id_desc: "",
   value: "",
   division_id: "",
+  budget_type: "",
+  zone_id: "",
+  vertical_id: "",
 });
 
 export const rowToFormValues = (row: MasterRow): MasterFormValues => ({
@@ -491,6 +557,9 @@ export const rowToFormValues = (row: MasterRow): MasterFormValues => ({
   id_desc: row.id_desc ?? "",
   value: row.value === null ? "" : String(row.value),
   division_id: row.division_id ?? "",
+  budget_type: row.budget_type ?? "",
+  zone_id: row.zone_id ?? "",
+  vertical_id: row.vertical_id ?? "",
 });
 
 /** Form values -> the `data` object POST /master-data/manage expects. */
@@ -501,6 +570,8 @@ export const buildPayloadData = (
   const data: Record<string, string | number> = {};
 
   for (const field of def.fields) {
+    if (field.showIf && !field.showIf(values)) continue;
+
     const raw = String(values[field.name] ?? "").trim();
     if (!raw) continue;
 
@@ -519,6 +590,8 @@ export const validateForm = (
   const errors: Partial<Record<FieldName, string>> = {};
 
   for (const field of def.fields) {
+    if (field.showIf && !field.showIf(values)) continue;
+
     const raw = String(values[field.name] ?? "").trim();
 
     if (field.required && !raw) {
