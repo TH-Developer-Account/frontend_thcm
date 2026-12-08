@@ -8,7 +8,7 @@ import {
 	TEMPLATE_SCORE_MAX,
 	TEMPLATE_SCORE_MIN,
 	type ScoreLevelPreset,
-} from "./audit-template.constants";
+} from "./audit-template.constants.ts";
 import type {
 	AuditTemplateBuilderValues,
 	AuditTemplateDetailsFormValues,
@@ -17,7 +17,7 @@ import type {
 	AuditTemplateScoreLevelFormValues,
 	AuditTemplateSectionFormValues,
 	AuditTemplateSummary,
-} from "./audit.template.types";
+} from "./audit.template.types.ts";
 
 export const createClientId = (): string => crypto.randomUUID();
 

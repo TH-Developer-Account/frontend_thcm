@@ -1,22 +1,25 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../../../context/Auth/useAuth";
-import { resolveDealerAuditRole } from "../dealer-audit.access";
+import { resolveDealerAuditRole } from "../utils/dealer-audit.access.ts";
 import {
 	getDealerAuditPermissions,
 	resolveAuditPermissions,
 	type DealerAuditPermissions,
-} from "../dealer-audit.permissions";
+} from "../utils/dealer-audit.permissions.ts";
 import type {
 	DealerAudit,
 	DealerAuditListItem,
 	DealerAuditRole,
-} from "../dealer-audit.types";
+} from "../types/dealer-audit.types.ts";
 
 // Must match the app/module keys the backend's authorize() checks.
 const APP_KEY = "DEALER_AUDIT";
 const MODULE_ADMIN = "DEALER_AUDIT_ADMIN";
 const MODULE_REVIEW = "DEALER_AUDIT_REVIEW";
 const MODULE_DEALER = "DEALER_AUDIT_DEALER";
+
+/** How long a missing role is treated as "still loading" after sign-in. */
+const GRANTS_GRACE_MS = 8000;
 
 export interface DealerAuditSession {
 	role: DealerAuditRole | undefined;
@@ -37,7 +40,15 @@ export interface DealerAuditSession {
  * role model. See resolveDealerAuditRole for the mapping rules.
  */
 export function useDealerAuditSession(): DealerAuditSession {
-	const { user, isLoading, can, canManageApp } = useAuth();
+	const {
+		user,
+		isLoading,
+		can,
+		canManageApp,
+		permissions: grants,
+		administeredApps,
+		isSuperAdmin,
+	} = useAuth();
 
 	const userRole = user?.userType === "DEALER" ? "DEALER" : user?.role;
 	const designation = user?.designation;
@@ -59,7 +70,29 @@ export function useDealerAuditSession(): DealerAuditSession {
 
 	const permissions = useMemo(() => getDealerAuditPermissions(role), [role]);
 
-	return { role, isLoading, userId, dealerId: null, permissions };
+	// Right after login the user is known before their grants arrive, so the
+	// role is briefly undefined. While the user has no grants at all, keep
+	// waiting (up to a limit) instead of showing "access restricted"; once
+	// grants exist and still give no role, the user really has no access.
+	const grantsPending =
+		!isSuperAdmin && grants.length === 0 && administeredApps.length === 0;
+	const [hasWaited, setHasWaited] = useState(false);
+	useEffect(() => {
+		if (role || !grantsPending) {
+			setHasWaited(false);
+			return;
+		}
+		const timer = window.setTimeout(() => setHasWaited(true), GRANTS_GRACE_MS);
+		return () => window.clearTimeout(timer);
+	}, [role, grantsPending]);
+
+	return {
+		role,
+		isLoading: isLoading || !user || (!role && grantsPending && !hasWaited),
+		userId,
+		dealerId: null,
+		permissions,
+	};
 }
 
 /** Role-level permissions — keeps the signature existing pages rely on. */

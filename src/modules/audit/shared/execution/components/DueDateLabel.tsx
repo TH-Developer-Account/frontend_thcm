@@ -8,9 +8,9 @@ import { CalendarClock, TriangleAlert } from "lucide-react";
 import {
 	auditExecutionContent as content,
 	formatAuditMessage as format,
-} from "../audit-execution.content";
-import { formatAuditDate, formatDaysDistance } from "../audit-execution.format";
-import type { SlaState } from "../audit-execution.types";
+} from "../audit-execution.content.ts";
+import { formatAuditDate, formatDaysDistance } from "../audit-execution.format.ts";
+import type { SlaState } from "../audit-execution.types.ts";
 
 const text = content.due;
 

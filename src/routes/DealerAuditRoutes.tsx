@@ -2,7 +2,7 @@ import { lazy, Suspense, type ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 
 import DealerAuditGuard from "../modules/audit/dealerAudit/pages/DealerAuditGuard";
-import type { DealerAuditPermissions } from "../modules/audit/dealerAudit/dealer-audit.permissions";
+import type { DealerAuditPermissions } from "../modules/audit/dealerAudit/utils/dealer-audit.permissions";
 import { DEALER_AUDIT_ROUTES } from "../modules/audit/dealerAudit";
 
 // Audit instances
@@ -22,9 +22,7 @@ const DealerAuditChecklistItemPage = lazy(
 	() =>
 		import("../modules/audit/dealerAudit/pages/DealerAuditChecklistItemPage"),
 );
-const GeoCaptureTestPage = lazy(
-	() => import("../modules/audit/dealerAudit/pages/GeoCaptureTestPage"),
-);
+
 // Audit cycle, dealer, reviewer, approver and report screens
 const CreateAuditCyclePage = lazy(
 	() => import("../modules/audit/dealerAudit/pages/CreateAuditCyclePage"),
@@ -146,10 +144,6 @@ export default function DealerAuditRoutes() {
 				path={toRelativePath(DEALER_AUDIT_ROUTES.audits.create)}
 				element={guarded("canCreateAudit", <CreateAuditCyclePage />)}
 			/>{" "}
-			<Route
-				path={toRelativePath(DEALER_AUDIT_ROUTES.geoTest)}
-				element={guarded("canView", <GeoCaptureTestPage />)}
-			/>
 			<Route
 				path={toRelativePath(DEALER_AUDIT_ROUTES.audits.detail(":auditId"))}
 				element={guarded("canView", <DealerAuditDetailPage />)}

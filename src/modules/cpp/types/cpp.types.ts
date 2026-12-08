@@ -97,7 +97,7 @@ export type CppPartRow = {
 };
 
 /**
- * One data row of the uploaded summary sheet (part info), as the server read it.
+ * One data row of the uploaded parts pricing details (part info), as the server read it.
  * Same columns as the sheet (see PartSummaryModal FORMAT_GROUPS). Read-only in the
  * form: it comes back from GET /cpp/:id as `parts` and is never sent in a save.
  */
@@ -240,7 +240,7 @@ export type CppFormValues = {
 		amountBand: string;
 	};
 
-	/** Summary sheet rows read by the server. Read-only; never sent in a save. */
+	/** Part Pricing Details rows read by the server. Read-only; never sent in a save. */
 	summaryParts: CppSummaryPart[];
 
 	/* --- amortisation step (PB50 only) --- */
@@ -404,7 +404,7 @@ export type CppAttachment = {
 	uploadedAt: string;
 	/** Signed URL, only present on responses. */
 	url?: string;
-	/** Summary sheet only: part rows read at upload. */
+	/** Part Pricing Details only: part rows read at upload. */
 	partRowCount?: number;
 };
 

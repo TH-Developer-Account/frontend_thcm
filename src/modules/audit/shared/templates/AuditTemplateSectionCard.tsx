@@ -13,23 +13,23 @@ import Card, { type CardSection } from "../../../../components/common/Card";
 import FormInput from "../../../../components/forms/FormInput";
 import { SearchInput } from "../../../../components/forms/SearchInput";
 import AuditTemplateParameterEditor from "./AuditTemplateParameterEditor";
-import { SECTION_NAME_MAX_LENGTH } from "./audit-template.constants";
+import { SECTION_NAME_MAX_LENGTH } from "./audit-template.constants.ts";
 import type {
 	AuditTemplateLayout,
 	AuditTemplatePhotoUploader,
-} from "./audit-template.schemas";
+} from "./audit-template.schemas.ts";
 import type {
 	AuditTemplateBuildFormValues,
 	AuditTemplateFieldConfig,
 	AuditTemplateParameterFormValues,
-} from "./audit.template.types";
+} from "./audit.template.types.ts";
 import {
 	createClientId,
 	createEmptyParameter,
 	getArrayErrorMessage,
 	getFieldOptionLabel,
 	getParameterMaxScore,
-} from "./audit-template.utils";
+} from "./audit-template.utils.ts";
 
 type Props = {
 	sectionIndex: number;

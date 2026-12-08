@@ -4,19 +4,22 @@
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
-import { DEALER_AUDIT_RULES } from "../dealer-audit.config";
-import { dealerAuditApi } from "../dealer-audit.api";
-import { dealerAuditKeys } from "../dealer-audit.queries";
-import { normalizeAuditListParams } from "../dealer-audit.mappers";
-import type { DealerAuditListParams } from "../dealer-audit.types";
-import { getAuditActionErrorMessage } from "../../shared/audit-error.utils";
+import { DEALER_AUDIT_RULES } from "../config/dealer-audit.config.ts";
+import { dealerAuditApi } from "../api/dealer-audit.api.ts";
+import { dealerAuditKeys } from "../utils/dealer-audit.queries.ts";
+import { normalizeAuditListParams } from "../utils/dealer-audit.mappers.ts";
+import type {
+	DealerAuditListParams,
+	DealerAuditStatus,
+} from "../types/dealer-audit.types.ts";
+import { getAuditActionErrorMessage } from "../../shared/audit-error.utils.ts";
 import { useMemo } from "react";
 import {
 	getAuditReminders,
 	type DealerAuditReminder,
 	type ReminderAudience,
 	type ReminderSubject,
-} from "../dealer-audit.sla";
+} from "../utils/dealer-audit.sla.ts";
 
 const MASTER_STALE_MS = DEALER_AUDIT_RULES.list.masterDataStaleTimeMs;
 
@@ -37,6 +40,52 @@ export function useDealerAuditList(params: Partial<DealerAuditListParams>) {
 		totalPages: query.data?.totalPages ?? 0,
 		isLoading: query.isLoading,
 		isFetching: query.isFetching,
+		isError: query.isError,
+		errorMessage: query.isError
+			? getAuditActionErrorMessage(query.error, "audit list")
+			: null,
+		refetch: query.refetch,
+	};
+}
+
+/** The API's largest page. */
+const ALL_PAGE_SIZE = 100;
+/** Safety stop: 2,000 audits. */
+const ALL_MAX_PAGES = 20;
+
+/**
+ * Every audit the user may see (optionally limited to some statuses), for
+ * screens that count, search and sort the whole set in the browser.
+ */
+export function useAllDealerAudits(statuses?: readonly DealerAuditStatus[]) {
+	const params: Partial<DealerAuditListParams> = {
+		pageSize: ALL_PAGE_SIZE,
+		...(statuses ? { statuses: [...statuses] } : {}),
+	};
+
+	const query = useQuery({
+		queryKey: [...dealerAuditKeys.list(params), "all"],
+		queryFn: async ({ signal }) => {
+			const first = await dealerAuditApi.getAudits(
+				{ ...params, page: 1 },
+				signal,
+			);
+			const pages = Math.min(first.totalPages, ALL_MAX_PAGES);
+			const rest = await Promise.all(
+				Array.from({ length: Math.max(0, pages - 1) }, (_, index) =>
+					dealerAuditApi.getAudits({ ...params, page: index + 2 }, signal),
+				),
+			);
+			return [first, ...rest].flatMap((page) => page.items);
+		},
+		staleTime: 30_000,
+	});
+
+	const items = useMemo(() => query.data ?? [], [query.data]);
+
+	return {
+		items,
+		isLoading: query.isLoading,
 		isError: query.isError,
 		errorMessage: query.isError
 			? getAuditActionErrorMessage(query.error, "audit list")

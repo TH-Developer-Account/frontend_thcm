@@ -2,12 +2,12 @@
 //
 // Pure domain helpers: flattening, progress, scoring. No React, no I/O.
 
-import { AUDIT_EXECUTION_RULES } from "./audit-execution.config";
+import { AUDIT_EXECUTION_RULES } from "./audit-execution.config.ts";
 import type {
 	AuditChecklistItem,
 	AuditChecklistSection,
 	FinalScoreSource,
-} from "./audit-execution.types";
+} from "./audit-execution.types.ts";
 
 // ── Flatten / lookup ──────────────────────────────────────────────────
 

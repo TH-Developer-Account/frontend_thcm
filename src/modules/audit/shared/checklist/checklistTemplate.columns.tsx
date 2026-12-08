@@ -26,11 +26,11 @@ import { formatDateTime } from "../../../../utils/format";
 import {
 	getTemplateStatusBadgeVariant,
 	getTemplateStatusLabel,
-} from "../templates/audit-template.constants";
+} from "../templates/audit-template.constants.ts";
 import type {
 	AuditTemplateListRow,
 	AuditTemplateSortField,
-} from "../templates/audit.template.types";
+} from "../templates/audit.template.types.ts";
 
 export interface AuditTemplateFieldColumn {
 	/** Key into AuditTemplateListRow.fieldLabels */
@@ -134,9 +134,13 @@ export function createAuditTemplateColumns({
 			header: "Template",
 			cell: ({ row }) => (
 				<div className="min-w-56 max-w-md">
-					<p className="truncate font-semibold text-(--color-text-primary)">
+					<button
+						type="button"
+						onClick={() => actions.onView(row.original)}
+						className="block max-w-full cursor-pointer truncate text-left font-semibold text-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+					>
 						{row.original.name}
-					</p>
+					</button>
 					{row.original.description ? (
 						<p
 							className="line-clamp-1 text-xs text-(--color-text-secondary)"
@@ -209,18 +213,12 @@ export function createAuditTemplateColumns({
 			enableSorting: false,
 			meta: { align: "right" as const },
 			cell: ({ row }) => (
-				// Keep menu clicks from triggering the row's "view" navigation.
-				<div
-					onClick={(event) => event.stopPropagation()}
-					onKeyDown={(event) => event.stopPropagation()}
-				>
-					<ActionMenu
-						row={row.original}
-						actions={buildMenuItems(row.original)}
-						size="sm"
-						ariaLabel={`Actions for ${row.original.name}`}
-					/>
-				</div>
+				<ActionMenu
+					row={row.original}
+					actions={buildMenuItems(row.original)}
+					size="sm"
+					ariaLabel={`Actions for ${row.original.name}`}
+				/>
 			),
 		},
 	];

@@ -1,6 +1,7 @@
 // One entry per master. The hub cards, list rows, form and save payload are
 // all driven from this file, so adding a master (or a field) is a config change.
 import type {
+  BudgetComparison,
   FeedOption,
   MasterFormValues,
   MasterKey,
@@ -38,6 +39,37 @@ export type FieldDef = {
   optionsFeedKey?: string;
 };
 
+/**
+ * A read-only line shown in the detail form, never submitted and never
+ * part of `fields` — kept separate from FieldDef/FieldName so a display-only
+ * concern (e.g. Budget Master's SAP-vs-MAP comparison) can't be confused
+ * with an editable input or accidentally picked up by buildPayloadData.
+ */
+export type DetailFieldDef = {
+  label: string;
+  render: (row: MasterRow) => string;
+  /**
+   * 1-based row position in the comparison grid, shared ACROSS columns —
+   * not array position. Needed because the columns don't have the same
+   * set of rows (SAP has a Total row MAP doesn't), so without an explicit
+   * shared row number, MAP's Committed/Allocated/Available would each
+   * render one slot higher than SAP's matching row.
+   */
+  row: number;
+};
+
+/**
+ * A labeled column of DetailFieldDefs — e.g. "SAP" and "MAP" as two
+ * separate columns, rather than one flat list a 2-col grid happens to
+ * wrap. Grouping by source reads better than interleaving the two.
+ */
+export type DetailFieldGroup = {
+  heading: string;
+  /** 1-based column position in the comparison grid. */
+  column: number;
+  fields: DetailFieldDef[];
+};
+
 export type ColumnDef = {
   key: string;
   label: string;
@@ -59,6 +91,13 @@ export type MasterDef = {
   /** Hub-card subtitle: which fields this master has. */
   fieldsSummary: string;
   fields: FieldDef[];
+  /**
+   * Read-only comparison fields shown below the editable ones, disabled,
+   * grouped into labeled columns — only rendered when editing an existing
+   * record (see MasterForm). Budget Master is the only master that sets
+   * this today.
+   */
+  detailFieldGroups?: DetailFieldGroup[];
   /** Columns of the listing table: every field the feed provides. */
   columns: ColumnDef[];
   searchPlaceholder: string;
@@ -78,6 +117,10 @@ const CODE_MAX = 30;
 
 const inr = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
 
+/** Same formatting as the Amount/Annual cap columns, with "—" for null. */
+const inrOrDash = (v: number | null): string =>
+  v === null ? "—" : inr.format(v);
+
 // The feed builds some strings with a template literal, so a missing value can
 // arrive as the text "null" / "undefined" (e.g. budget description).
 const text = (v: unknown): string | null => {
@@ -90,6 +133,9 @@ const num = (v: unknown): number | null =>
   v === undefined || v === null || v === "" || !Number.isFinite(Number(v))
     ? null
     : Number(v);
+
+/** Same as `num`, but for fields the backend always defaults to 0 (never null). */
+const numOrZero = (v: unknown): number => num(v) ?? 0;
 
 const colName: ColumnDef = {
   key: "name",
@@ -119,6 +165,84 @@ const baseRow = (o: FeedOption): MasterRow => ({
 });
 
 const byName = { primary: (r: MasterRow) => r.name };
+
+// Budget Master's SAP-vs-MAP comparison: one column per source, each line
+// reading straight from row.budgetComparison. Declarative, same shape as
+// `columns`/`fields` above, so adding or reordering a comparison line (or
+// a whole column) is a config change here, not a MasterForm change. Field
+// labels don't repeat "SAP"/"MAP" — the column heading already says that.
+//
+// Row numbers are shared across both columns by meaning (1=Total,
+// 2=Committed, 3=Allocated, 4=Available) — MAP has no Total of its own,
+// so it simply has no row-1 entry; the grid leaves that cell blank rather
+// than letting MAP's Committed/Allocated/Available drift up a slot.
+const budgetDetailFieldGroups: DetailFieldGroup[] = [
+  {
+    heading: "SAP",
+    column: 1,
+    fields: [
+      {
+        label: "Total (₹)",
+        row: 1,
+        render: (r) => inrOrDash(r.budgetComparison?.sapTotalAmount ?? null),
+      },
+      {
+        label: "Committed (₹)",
+        row: 2,
+        render: (r) =>
+          inrOrDash(r.budgetComparison?.sapCommittedAmount ?? null),
+      },
+      {
+        label: "Allocated (₹)",
+        row: 3,
+        render: (r) =>
+          inrOrDash(r.budgetComparison?.sapAllocatedAmount ?? null),
+      },
+      {
+        label: "Available (₹)",
+        row: 4,
+        render: (r) =>
+          inrOrDash(r.budgetComparison?.sapAvailableAmount ?? null),
+      },
+    ],
+  },
+  {
+    heading: "MAP",
+    column: 2,
+    fields: [
+      // Row 1 (Total) intentionally has no MAP entry — MAP has no total
+      // of its own; sapTotalAmount is the only "total" this screen shows.
+      {
+        label: "Committed (₹)",
+        row: 2,
+        render: (r) =>
+          inrOrDash(r.budgetComparison?.mapCommittedAmount ?? null),
+      },
+      {
+        label: "Allocated (₹)",
+        row: 3,
+        render: (r) =>
+          inrOrDash(r.budgetComparison?.mapAllocatedAmount ?? null),
+      },
+      {
+        label: "Available (₹)",
+        row: 4,
+        render: (r) =>
+          inrOrDash(r.budgetComparison?.mapAvailableAmount ?? null),
+      },
+    ],
+  },
+];
+
+const toBudgetComparison = (o: FeedOption): BudgetComparison => ({
+  sapTotalAmount: num(o.sapTotalAmount),
+  sapCommittedAmount: num(o.sapCommittedAmount),
+  sapAllocatedAmount: num(o.sapAllocatedAmount),
+  sapAvailableAmount: num(o.sapAvailableAmount),
+  mapCommittedAmount: numOrZero(o.mapCommittedAmount),
+  mapAllocatedAmount: numOrZero(o.mapAllocatedAmount),
+  mapAvailableAmount: num(o.mapAvailableAmount),
+});
 
 export const MASTER_DEFS: MasterDef[] = [
   {
@@ -201,7 +325,7 @@ export const MASTER_DEFS: MasterDef[] = [
         key: "value",
         label: "Amount (₹)",
         align: "right",
-        render: (r) => (r.value !== null ? inr.format(r.value) : ""),
+        render: (r) => inrOrDash(r.budgetComparison?.sapTotalAmount ?? null),
       },
     ],
     feedKey: "budgetMasters",
@@ -225,8 +349,8 @@ export const MASTER_DEFS: MasterDef[] = [
         placeholder: "2026-27",
       },
       { name: "id_desc", label: "Description", maxLength: 200, wide: true },
-      { name: "value", label: "Amount (₹)", type: "number" },
     ],
+    detailFieldGroups: budgetDetailFieldGroups,
     toRow: (o) => ({
       id: String(o.value),
       name: String(o.label ?? ""),
@@ -236,6 +360,7 @@ export const MASTER_DEFS: MasterDef[] = [
       value: num(o.budgetAmount),
       division_id: null,
       division_name: null,
+      budgetComparison: toBudgetComparison(o),
     }),
     primary: (r) => r.code ?? r.name,
   },

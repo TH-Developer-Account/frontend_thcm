@@ -2,39 +2,44 @@
 //
 // One audit: summary, progress, reminders, workflow actions and (for staff)
 // the audit trail. What each role sees is decided by the audit-scoped
-// permissions, never by role names.
+// permissions, never by role names. Users who set up audits (admin) get the
+// single-screen monitoring view, AdminAuditView. The audited dealer has no
+// details page: they go straight to their checklist.
 
 import { useMemo } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
 
 import { Alert } from "../../../../components/common/Alert";
 import Card from "../../../../components/common/Card";
 import { AuditLogSection } from "../../../../components/ui/audit";
+import { PageHeader } from "../../../../components/ui/PageHeader";
 import PageNavigation from "../../../../components/ui/PageNavigation/PageNavigation";
+import type { PageNavigationProps } from "../../../../components/ui/PageNavigation/pageNavigation.types";
 import PageSectionLayout from "../../../../layout/PageSectionLayout";
-import { dealerAuditContent as content } from "../dealer-audit.content";
+import { dealerAuditContent as content } from "../content/dealer-audit.content.ts";
 import {
 	formatAuditDate,
 	formatAuditDateTime,
-} from "../../shared/execution/audit-execution.format";
-import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes";
-import { formatPeriodLabel } from "../dealer-audit.sla";
+} from "../../shared/execution/audit-execution.format.ts";
+import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes.ts";
+import { formatPeriodLabel } from "../utils/dealer-audit.sla.ts";
 import {
 	DEALER_AUDIT_ACTION_MESSAGES,
 	isReportAvailableStatus,
-} from "../dealer-audit.status";
+} from "../utils/dealer-audit.status.ts";
 import {
 	calculateFinalTotals,
 	calculateSelfTotals,
 	flattenChecklistItems,
 	getChecklistProgress,
 	getReviewProgress,
-} from "../../shared/execution/audit-execution.utils";
+} from "../../shared/execution/audit-execution.utils.ts";
 import {
 	PageError,
 	PageLoading,
 	PageNoAccess,
-} from "../cycle/components/AuditPageStates";
+} from "../components/AuditPageStates";
+import AdminAuditView from "../components/AdminAuditView";
 import { AuditDueLabel } from "../components/AuditStatusBadge";
 import AuditProgressSummary from "../../shared/execution/components/AuditProgressSummary";
 import AuditReminderBanner from "../../shared/execution/components/AuditReminderBanner";
@@ -49,7 +54,7 @@ import {
 	useDealerAudit,
 	useDealerAuditChecklist,
 } from "../hooks/useDealerAudits";
-import { getAuditActionErrorMessage } from "../../shared/audit-error.utils";
+import { getAuditActionErrorMessage } from "../../shared/audit-error.utils.ts";
 import Button from "../../../../components/common/Button";
 
 const text = content.ui.detail;
@@ -108,19 +113,34 @@ export default function DealerAuditDetailPage() {
 		[items],
 	);
 
-	const backNavigation = (
-		<PageNavigation
-			variant="button"
-			direction="back"
-			ariaLabel={text.back}
-			to={DEALER_AUDIT_ROUTES.audits.list}
-		/>
-	);
+	// Dealers and reviewers arrive from their own list (or a notification).
+	const listCrumb =
+		role === "DEALER"
+			? { label: text.crumbMyAudits, href: DEALER_AUDIT_ROUTES.myAudits }
+			: role === "REVIEWER" || role === "REVIEWER_MANAGER"
+				? {
+						label: text.crumbReviewQueue,
+						href: DEALER_AUDIT_ROUTES.reviewQueue,
+					}
+				: { label: text.crumbAudits, href: DEALER_AUDIT_ROUTES.audits.list };
+
+	const navigation: PageNavigationProps = {
+		variant: "breadcrumbs",
+		ariaLabel: text.breadcrumbLabel,
+		breadcrumbs: [
+			{ label: text.crumbHome, href: "/" },
+			listCrumb,
+			{ label: audit?.auditNumber ?? text.summaryTitle },
+		],
+		separator: "›",
+	};
+	// Loading, error and no-access states have no page header.
+	const breadcrumbs = <PageNavigation {...navigation} />;
 
 	if (auditQuery.isLoading) {
 		return (
 			<PageSectionLayout className="audit-page">
-				{backNavigation}
+				{breadcrumbs}
 				<PageLoading label={text.loading} />
 			</PageSectionLayout>
 		);
@@ -129,7 +149,7 @@ export default function DealerAuditDetailPage() {
 	if (auditQuery.isError || !audit) {
 		return (
 			<PageSectionLayout className="audit-page">
-				{backNavigation}
+				{breadcrumbs}
 				<PageError
 					title={text.errorTitle}
 					retryLabel={text.retry}
@@ -143,11 +163,59 @@ export default function DealerAuditDetailPage() {
 	if (!permissions.canView) {
 		return (
 			<PageSectionLayout className="audit-page">
-				{backNavigation}
+				{breadcrumbs}
 				<PageNoAccess
 					variant="warning"
 					title={text.deniedTitle}
 					description={text.deniedDescription}
+				/>
+			</PageSectionLayout>
+		);
+	}
+
+	if (permissions.canViewMyAudits) {
+		// Something to fill in: the checklist. Otherwise: where the audit stands.
+		return (
+			<Navigate
+				to={
+					permissions.canEditSelfAssessment
+						? DEALER_AUDIT_ROUTES.execution.checklist(audit.id)
+						: DEALER_AUDIT_ROUTES.audits.status(audit.id)
+				}
+				replace
+			/>
+		);
+	}
+
+	const checklistError = checklistQuery.isError ? (
+		<Alert
+			variant="error"
+			title={text.checklistErrorTitle}
+			description={getAuditActionErrorMessage(
+				checklistQuery.error,
+				"checklist",
+			)}
+			primaryAction={{
+				label: text.retry,
+				onClick: () => void checklistQuery.refetch(),
+			}}
+		/>
+	) : null;
+
+	if (permissions.canCreateAudit) {
+		return (
+			<PageSectionLayout className="audit-page">
+				<AdminAuditView
+					// Search, filter and open rows reset when moving to another audit.
+					key={audit.id}
+					audit={audit}
+					permissions={permissions}
+					sections={checklistQuery.data?.sections}
+					isChecklistLoading={checklistQuery.isLoading}
+					reminders={reminders}
+					navigation={navigation}
+					checklistError={checklistError}
+					onNavigate={(path) => navigate(path)}
 				/>
 			</PageSectionLayout>
 		);
@@ -164,18 +232,12 @@ export default function DealerAuditDetailPage() {
 
 	return (
 		<PageSectionLayout className="audit-page">
-			<header className="flex flex-wrap items-start gap-3">
-				{backNavigation}
-				<div className="min-w-0 flex-1">
-					<h1 className="break-words text-xl font-semibold text-fg">
-						{audit.dealerName}
-					</h1>
-					<p className="text-sm text-fg-secondary">
-						{audit.auditNumber} · {formatPeriodLabel(audit.period)}
-					</p>
-				</div>
-				<AuditStatusBadge status={audit.status} />
-			</header>
+			<PageHeader
+				navigation={navigation}
+				headerText={audit.dealerName}
+				status={<AuditStatusBadge status={audit.status} />}
+				subtitleText={formatPeriodLabel(audit.period)}
+			/>
 
 			<div className="audit-stack">
 				<AuditReminderBanner reminders={reminders} />
@@ -188,20 +250,7 @@ export default function DealerAuditDetailPage() {
 					/>
 				) : null}
 
-				{checklistQuery.isError ? (
-					<Alert
-						variant="error"
-						title={text.checklistErrorTitle}
-						description={getAuditActionErrorMessage(
-							checklistQuery.error,
-							"checklist",
-						)}
-						primaryAction={{
-							label: text.retry,
-							onClick: () => void checklistQuery.refetch(),
-						}}
-					/>
-				) : null}
+				{checklistError}
 
 				<Card variant="outlined" title={text.actionsTitle} padding="compact">
 					<AuditWorkflowActions

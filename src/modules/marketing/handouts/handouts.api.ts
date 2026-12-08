@@ -6,6 +6,7 @@
 //   POST /handouts                  create + submit for approval
 //   GET  /handouts?view=mine|approve|deliver&status&search&page&pageSize
 //   GET  /handouts/approval-workflow   the two fixed roles, resolved to real users
+//   GET  /handouts/budget-options       active budgets for the requester's vertical
 //   GET  /handouts/:id              detail + server-computed `permissions`
 //   POST /handouts/:id/approve
 //   POST /handouts/:id/reject   { reason }   approver rejects outright
@@ -27,6 +28,7 @@ import type {
   CreateHandoutPayload,
   DeliverHandoutPayload,
   HandoutApprovalWorkflow,
+  HandoutBudgetOptions,
   HandoutDetail,
   HandoutItem,
   HandoutListParams,
@@ -58,6 +60,14 @@ const realApi = {
     const {
       data: { data },
     } = await ServerAxios.get("/handouts/approval-workflow");
+    return data;
+  },
+
+  /** Active budgets for the requester's own vertical — display only. */
+  getBudgetOptions: async (): Promise<HandoutBudgetOptions> => {
+    const {
+      data: { data },
+    } = await ServerAxios.get("/handouts/budget-options");
     return data;
   },
 
@@ -118,6 +128,7 @@ export const handoutKeys = {
   detail: (id: string) => [...handoutKeys.all, "detail", id] as const,
   stock: (skuKey: string) => [...handoutKeys.all, "stock", skuKey] as const,
   approvalWorkflow: () => [...handoutKeys.all, "approval-workflow"] as const,
+  budgetOptions: () => [...handoutKeys.all, "budget-options"] as const,
 };
 
 /* ========================================================================== */
@@ -169,6 +180,26 @@ export function useHandoutApprovalWorkflowQuery(enabled = true) {
   return useQuery({
     queryKey: handoutKeys.approvalWorkflow(),
     queryFn: () => handoutApi.getApprovalWorkflow(),
+    staleTime: 5 * 60 * 1000,
+    enabled,
+  });
+}
+
+/**
+ * Active budgets for the requester's own vertical. Unlike the approval
+ * workflow query above, `enabled` defaults to true: the Details step
+ * (step 1) needs to know right away whether to show a budget picker, not
+ * only once the person reaches Review — so useHandoutForm calls this
+ * unconditionally except in resubmit mode (resubmitHandout never
+ * re-resolves a budget, so the query is simply disabled there via
+ * `enabled: !resubmitTarget`). Same 5-minute staleTime as the approval
+ * workflow query, for the same reason: which budgets are active for a
+ * vertical essentially never changes mid-session.
+ */
+export function useHandoutBudgetOptionsQuery(enabled = true) {
+  return useQuery({
+    queryKey: handoutKeys.budgetOptions(),
+    queryFn: () => handoutApi.getBudgetOptions(),
     staleTime: 5 * 60 * 1000,
     enabled,
   });

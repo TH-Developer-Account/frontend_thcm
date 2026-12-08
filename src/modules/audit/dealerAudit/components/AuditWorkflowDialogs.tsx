@@ -21,12 +21,12 @@ import DatePickerInput from "../../../../components/common/DatePickerInput";
 import { Modal } from "../../../../components/common/Modal";
 import SelectInput from "../../../../components/forms/SelectInput";
 import TextareaInput from "../../../../components/forms/TextareaInput";
-import { DEALER_AUDIT_RULES } from "../dealer-audit.config";
-import { dealerAuditContent as content } from "../dealer-audit.content";
+import { DEALER_AUDIT_RULES } from "../config/dealer-audit.config.ts";
+import { dealerAuditContent as content } from "../content/dealer-audit.content.ts";
 import {
 	fromDateInputValue,
 	toDateInputValue,
-} from "../../shared/execution/audit-execution.format";
+} from "../../shared/execution/audit-execution.format.ts";
 import {
 	approveAuditSchema,
 	raiseClarificationSchema,
@@ -38,13 +38,14 @@ import {
 	type ReAuditFormValues,
 	type ReassignReviewerFormValues,
 	type RejectAuditFormValues,
-} from "../dealer-audit.schemas";
-import type { DealerAuditChecklistItem } from "../dealer-audit.types";
+} from "../schemas/dealer-audit.schemas.ts";
+import type { DealerAuditChecklistItem } from "../types/dealer-audit.types.ts";
+import { ReviewDecisionBadge } from "../../shared/execution/components/ChecklistItemList";
 import { useReviewerOptions } from "../hooks/useDealerAudits";
-import { getAuditActionErrorMessage } from "../../shared/audit-error.utils";
-import { dealerCycleContent } from "../cycle/dealer-cycle.content";
-import { parseRecipientList } from "../cycle/dealer-cycle.logic";
-import { useResendReport } from "../cycle/hooks/useDealerCycle";
+import { getAuditActionErrorMessage } from "../../shared/audit-error.utils.ts";
+import { dealerCycleContent } from "../content/dealer-cycle.content.ts";
+import { parseRecipientList } from "../utils/dealer-cycle.logic.ts";
+import { useResendReport } from "../hooks/useDealerCycle";
 
 const text = content.ui.dialogs;
 
@@ -68,7 +69,12 @@ function useSubmitState(onClose: () => void, errorContext = "audit") {
 			await action();
 			onClose();
 		} catch (error) {
-			setErrorMessage(getAuditActionErrorMessage(error, errorContext as Parameters<typeof getAuditActionErrorMessage>[1]));
+			setErrorMessage(
+				getAuditActionErrorMessage(
+					error,
+					errorContext as Parameters<typeof getAuditActionErrorMessage>[1],
+				),
+			);
 		} finally {
 			setIsSubmitting(false);
 		}
@@ -140,12 +146,7 @@ function DialogFrame({
 				</>
 			}
 		>
-			<form
-				id={formId}
-				noValidate
-				onSubmit={onSubmit}
-				className="space-y-4"
-			>
+			<form id={formId} noValidate onSubmit={onSubmit} className="space-y-4">
 				{description ? (
 					<p className="text-sm text-fg-secondary">{description}</p>
 				) : null}
@@ -315,8 +316,7 @@ export function RejectAuditDialog({
 
 // ── Raise clarification ───────────────────────────────────────────────
 
-interface RaiseClarificationDialogProps
-	extends DialogBaseProps<RaiseClarificationFormValues> {
+interface RaiseClarificationDialogProps extends DialogBaseProps<RaiseClarificationFormValues> {
 	/** Items that can be sent back to the dealer. */
 	items: readonly DealerAuditChecklistItem[];
 	/** Pre-fills the remarks box, e.g. the reason typed on the approval page. */
@@ -374,53 +374,78 @@ export function RaiseClarificationDialog({
 			<Controller
 				control={control}
 				name="itemIds"
-				render={({ field }) => (
-					<fieldset
-						className="space-y-1"
-						aria-describedby={errors.itemIds ? "clarification-items-error" : undefined}
-					>
-						<legend className="mb-1 text-sm font-medium text-fg-label">
-							{text.clarification.itemsLabel}
-						</legend>
-						<ul className="max-h-48 space-y-1 overflow-y-auto rounded-md border border-line-interactive bg-surface p-2">
-							{items.map((item) => {
-								const checked = field.value.includes(item.id);
-								return (
-									<li key={item.id}>
-										<label className="flex min-h-9 cursor-pointer items-start gap-2 text-sm text-fg">
-											<input
-												type="checkbox"
-												className="mt-0.5 size-4 accent-[var(--color-brand-solid)]"
-												checked={checked}
-												disabled={isSubmitting}
-												onChange={() =>
-													field.onChange(
-														checked
-															? field.value.filter((id) => id !== item.id)
-															: [...field.value, item.id],
-													)
-												}
-											/>
-											<span className="min-w-0 break-words">
-												<span className="font-medium">{item.sequence}.</span>{" "}
-												{item.title}
-											</span>
-										</label>
-									</li>
-								);
-							})}
-						</ul>
-						{errors.itemIds ? (
-							<p
-								id="clarification-items-error"
-								className="form-error-text"
-								role="alert"
-							>
-								{errors.itemIds.message}
+				render={({ field }) =>
+					preselected.length > 0 ? (
+						<div className="space-y-1">
+							<p className="text-sm font-medium text-fg-label">
+								{text.clarification.itemsLabel}
 							</p>
-						) : null}
-					</fieldset>
-				)}
+							<ul className="max-h-48 space-y-1 overflow-y-auto">
+								{items
+									.filter((item) => preselected.includes(item.id))
+									.map((item) => (
+										<li
+											key={item.id}
+											className="flex items-center justify-between gap-2 rounded-md border border-line px-3 py-2 text-sm"
+										>
+											<span className="min-w-0 break-words font-medium text-fg">
+												{item.sequence} · {item.title}
+											</span>
+											<ReviewDecisionBadge item={item} />
+										</li>
+									))}
+							</ul>
+						</div>
+					) : (
+						<fieldset
+							className="space-y-1"
+							aria-describedby={
+								errors.itemIds ? "clarification-items-error" : undefined
+							}
+						>
+							<legend className="mb-1 text-sm font-medium text-fg-label">
+								{text.clarification.itemsLabel}
+							</legend>
+							<ul className="max-h-48 space-y-1 overflow-y-auto rounded-md border border-line-interactive bg-surface p-2">
+								{items.map((item) => {
+									const checked = field.value.includes(item.id);
+									return (
+										<li key={item.id}>
+											<label className="flex min-h-9 cursor-pointer items-start gap-2 text-sm text-fg">
+												<input
+													type="checkbox"
+													className="mt-0.5 size-4 accent-[var(--color-brand-solid)]"
+													checked={checked}
+													disabled={isSubmitting}
+													onChange={() =>
+														field.onChange(
+															checked
+																? field.value.filter((id) => id !== item.id)
+																: [...field.value, item.id],
+														)
+													}
+												/>
+												<span className="min-w-0 break-words">
+													<span className="font-medium">{item.sequence}.</span>{" "}
+													{item.title}
+												</span>
+											</label>
+										</li>
+									);
+								})}
+							</ul>
+							{errors.itemIds ? (
+								<p
+									id="clarification-items-error"
+									className="form-error-text"
+									role="alert"
+								>
+									{errors.itemIds.message}
+								</p>
+							) : null}
+						</fieldset>
+					)
+				}
 			/>
 			<TextareaInput
 				label={text.clarification.remarksLabel}
@@ -430,14 +455,14 @@ export function RaiseClarificationDialog({
 				disabled={isSubmitting}
 				{...register("remarks")}
 			/>
+			<p className="text-xs text-fg-secondary">{text.clarification.deadline}</p>
 		</DialogFrame>
 	);
 }
 
 // ── Reassign reviewer ─────────────────────────────────────────────────
 
-interface ReassignReviewerDialogProps
-	extends DialogBaseProps<ReassignReviewerFormValues> {
+interface ReassignReviewerDialogProps extends DialogBaseProps<ReassignReviewerFormValues> {
 	currentReviewerId: string | null;
 }
 
@@ -503,7 +528,9 @@ export function ReassignReviewerDialog({
 						label={text.reassign.reviewerLabel}
 						required
 						options={options}
-						value={options.find((option) => option.value === field.value) ?? null}
+						value={
+							options.find((option) => option.value === field.value) ?? null
+						}
 						onChange={(option) => field.onChange(option?.value ?? "")}
 						isDisabled={isSubmitting || reviewers.isLoading}
 						placeholder={

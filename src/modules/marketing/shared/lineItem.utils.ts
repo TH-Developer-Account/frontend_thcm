@@ -1,114 +1,40 @@
 // components/ui/tables/LineItemTable/lineItem.utils.ts
-// Line-item math + column presets shared by CRF and EPF.
-// Moved from: activity-planner/utils/lineItem.ts and the
-// "Line-item column presets" block of activity-planner/utils/constant.ts.
 
-import type { ColumnConfig } from "./lineItem.types";
-
-/* ========================================================================== */
-/*                                    Math                                    */
-/* ========================================================================== */
+// NOTE (DRY cleanup, 2026-12-02): this file used to also hold a second copy of
+// the line-item math helpers (getLineItemQuantity/getLineItemAmount/
+// getLineItemRate/getLineItemTotal/getLineItemsTotal) and the line-item column
+// presets (DEFAULT_COLUMNS/OVERHEAD_COLUMNS/ARTWORK_COLUMNS/CATEGORY_COLUMNS),
+// per a header comment saying they'd been "moved from"
+// activity-planner/utils/lineItem.ts and the "Line-item column presets" block
+// of activity-planner/utils/constant.ts. That move was never finished: no
+// caller was ever repointed here.
+//
+// - The math helpers are still live in
+//   modules/marketing/activity-planner/utils/lineItemHelper.ts (imported by
+//   forms/EPF/epf.mapper.ts) — this file's copies were unused dead weight.
+// - The column presets are still live in
+//   modules/marketing/activity-planner/utils/constant.ts (imported by
+//   LineTableView.tsx and shared/LineItemTable.tsx) — this file's copies were
+//   also unused, and had drifted from the live ones (OVERHEAD_COLUMNS: "Rate"
+//   vs. the live "Amount" label on the rate column, and quotation colSpan 1
+//   vs. the live colSpan 3).
+//
+// Both dead copies were removed rather than adopted, to keep current behavior
+// unchanged. If this module is ever made the single shared source for real,
+// do it by repointing lineItemHelper.ts's and utils/constant.ts's importers
+// here and deleting those two files — not by reviving this comment again.
+//
+// `toNumber` is kept: it's the one export from here that a real caller
+// (modules/marketing/crf/core/mapper.ts) already uses.
 
 /** Finite number from a number or numeric string; otherwise `fallback`. */
 export const toNumber = (value: unknown, fallback = 0): number => {
-	const num =
-		typeof value === "number"
-			? value
-			: typeof value === "string" && value.trim()
-				? Number(value)
-				: Number.NaN;
+  const num =
+    typeof value === "number"
+      ? value
+      : typeof value === "string" && value.trim()
+        ? Number(value)
+        : Number.NaN;
 
-	return Number.isFinite(num) ? num : fallback;
-};
-
-export const getLineItemQuantity = (item: any) =>
-	toNumber(item.quantity ?? item.qty) || 1;
-
-/** Backend `amount` is the final row total (not the unit rate). */
-export const getLineItemAmount = (item: any) =>
-	toNumber(item.amount ?? item.totalAmount ?? item.lineTotal);
-
-export const getLineItemRate = (item: any) => {
-	const amount = getLineItemAmount(item);
-	const quantity = getLineItemQuantity(item);
-
-	// Backend row: amount 6696, quantity 2 => rate 3348.
-	if (amount > 0 && quantity > 0) return amount / quantity;
-
-	return toNumber(
-		item.rate ??
-			item.unitRate ??
-			item.unit_rate ??
-			item.product?.unitRate ??
-			item.product?.unit_rate,
-	);
-};
-
-/** Backend row → amount; UI state → rate × quantity. */
-export const getLineItemTotal = (item: any) => {
-	const amount = getLineItemAmount(item);
-	return amount > 0
-		? amount
-		: getLineItemRate(item) * getLineItemQuantity(item);
-};
-
-export const getLineItemsTotal = (items: any[] = []) =>
-	items.reduce((sum, item) => sum + getLineItemTotal(item), 0);
-
-/* ========================================================================== */
-/*                               Column presets                               */
-/* ========================================================================== */
-
-export const DEFAULT_COLUMNS: ColumnConfig[] = [
-	{ key: "sno", label: "SNo", colSpan: 1 },
-	{ key: "partNumber", label: "Part No.", colSpan: 2 },
-	{ key: "particular", label: "Particulars", colSpan: 3 },
-	{ key: "description", label: "Description", colSpan: 2, editable: true },
-	{ key: "rate", label: "Rate", colSpan: 1, align: "right", editable: true },
-	{ key: "quantity", label: "Qty", colSpan: 1, align: "right", editable: true },
-	{ key: "total", label: "Total", colSpan: 1, align: "right" },
-	{ key: "actions", label: "Action", colSpan: 1, align: "center" },
-];
-
-export const OVERHEAD_COLUMNS: ColumnConfig[] = [
-	{ key: "sno", label: "SNo", colSpan: 1 },
-	{ key: "partNumber", label: "Part No.", colSpan: 2 },
-	{ key: "particular", label: "Particulars", colSpan: 2 },
-	{ key: "description", label: "Description", colSpan: 2, editable: true },
-	{ key: "rate", label: "Rate", colSpan: 1, align: "right", editable: true },
-	{ key: "quantity", label: "Qty", colSpan: 1, align: "right", editable: true },
-	{ key: "total", label: "Total", colSpan: 1, align: "right" },
-	{ key: "quotation", label: "File", colSpan: 1, align: "center" },
-	{ key: "actions", label: "Action", colSpan: 1, align: "center" },
-];
-
-export const ARTWORK_COLUMNS: ColumnConfig[] = [
-	{ key: "sno", label: "SNo", colSpan: 1 },
-	{ key: "partNumber", label: "Part No.", colSpan: 2 },
-	{ key: "particular", label: "Particulars", colSpan: 2 },
-	{ key: "description", label: "Description", colSpan: 2, editable: true },
-	{
-		key: "width",
-		label: "Width",
-		colSpan: 1,
-		align: "right",
-		editable: true,
-		disabled: true,
-	},
-	{
-		key: "height",
-		label: "Height",
-		colSpan: 1,
-		align: "right",
-		editable: true,
-	},
-	{ key: "unit", label: "Unit", colSpan: 1, align: "right" },
-	{ key: "quantity", label: "Quantity", colSpan: 1, align: "right" },
-	{ key: "actions", label: "Action", colSpan: 1, align: "center" },
-];
-
-/** Category value → column preset. */
-export const CATEGORY_COLUMNS: Record<string, ColumnConfig[]> = {
-	EVENT_OVERHEAD: OVERHEAD_COLUMNS,
-	ARTWORK: ARTWORK_COLUMNS,
+  return Number.isFinite(num) ? num : fallback;
 };

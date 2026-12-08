@@ -6,8 +6,8 @@ import {
 	formatFileSize,
 	getFileExtension,
 } from "../../../../components/ui/FileUpload/fileUpload.helpers";
-import type { LivePhotoValue } from "../checklist/evidence.types";
-import type { AuditItemEvidence } from "./audit-execution.types";
+import type { LivePhotoValue } from "../../shared/components/EvidenceCaptureField.tsx";
+import type { AuditItemEvidence } from "./audit-execution.types.ts";
 
 /** Server evidence → an already-UPLOADED photo for the capture field. */
 export const mapEvidenceToPhoto = (

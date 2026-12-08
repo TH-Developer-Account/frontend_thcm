@@ -23,15 +23,15 @@ import {
 	TEMPLATE_MAX_SCORE_LEVELS,
 	TEMPLATE_SCORE_MAX,
 	TEMPLATE_SCORE_MIN,
-} from "./audit-template.constants";
-import type { AuditTemplateBuildFormValues } from "./audit.template.types";
+} from "./audit-template.constants.ts";
+import type { AuditTemplateBuildFormValues } from "./audit.template.types.ts";
 import {
 	createScoreLevel,
 	createScoreLevelsFromPreset,
 	getArrayErrorMessage,
 	getNextAvailableScore,
 	getParameterMaxScore,
-} from "./audit-template.utils";
+} from "./audit-template.utils.ts";
 
 const INCLUDE_SCORE_OPTIONS = [
 	{ label: "Yes", value: "yes" },

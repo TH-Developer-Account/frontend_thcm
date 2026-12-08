@@ -8,7 +8,6 @@ export type ReviewerItemDecision =
 	| "PENDING"
 	| "ACCEPTED"
 	| "CLARIFICATION_REQUIRED"
-	| "DEFICIENT"
 	| "NOT_APPLICABLE";
 
 export type AuditInstanceStatus =

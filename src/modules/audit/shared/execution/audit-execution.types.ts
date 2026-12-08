@@ -6,8 +6,8 @@
 // Anything that depends on a module's statuses, roles or periods does NOT
 // belong here.
 
-import type { ReviewerItemDecision } from "../shared.audit.types";
-import type { LivePhotoValue } from "../checklist/evidence.types";
+import type { ReviewerItemDecision } from "../shared.audit.types.ts";
+import type { LivePhotoValue } from "../../shared/components/EvidenceCaptureField.tsx";
 
 // ── Stable values ─────────────────────────────────────────────────────
 
@@ -115,6 +115,8 @@ export interface AuditChecklistItem {
 	evidenceRequired: boolean;
 	minEvidenceCount: number;
 	maxEvidenceCount: number;
+	/** Template photo showing what the evidence should look like. */
+	referencePhotoUrl?: string | null;
 	self: AuditItemSelf;
 	review: AuditItemReview | null;
 	clarification: AuditItemClarification | null;

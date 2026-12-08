@@ -23,11 +23,11 @@ import { SearchInput } from "../../../../components/forms/SearchInput";
 import { PageHeader } from "../../../../components/ui/PageHeader";
 import TableListing from "../../../../components/ui/tables/DataTable/TableListing";
 import PageSectionLayout from "../../../../layout/PageSectionLayout";
-import { TEMPLATE_STATUS_FILTER_TABS } from "../templates/audit-template.constants";
+import { TEMPLATE_STATUS_FILTER_TABS } from "../templates/audit-template.constants.ts";
 import type {
 	AuditTemplateListRow,
 	TemplateLifecycleStatus,
-} from "../templates/audit.template.types";
+} from "../templates/audit.template.types.ts";
 import Card from "../../../../components/common/Card";
 
 export type TemplateStatusTab = TemplateLifecycleStatus | "ALL";
@@ -69,7 +69,6 @@ export interface ChecklistLibraryProps<TFilters extends object> {
 	onPageChange: (pageIndex: number) => void;
 	onPageSizeChange: (pageSize: number) => void;
 
-	onRowClick?: (row: AuditTemplateListRow) => void;
 }
 
 export default function ChecklistLibrary<TFilters extends object>({
@@ -99,7 +98,6 @@ export default function ChecklistLibrary<TFilters extends object>({
 	pageCount,
 	onPageChange,
 	onPageSizeChange,
-	onRowClick,
 }: ChecklistLibraryProps<TFilters>) {
 	const hasActiveQuery =
 		search.trim().length > 0 ||
@@ -204,7 +202,6 @@ export default function ChecklistLibrary<TFilters extends object>({
 					pageCount={pageCount}
 					onPageChange={onPageChange}
 					onPageSizeChange={onPageSizeChange}
-					onRowClick={onRowClick}
 				/>
 			</Card>
 		</PageSectionLayout>

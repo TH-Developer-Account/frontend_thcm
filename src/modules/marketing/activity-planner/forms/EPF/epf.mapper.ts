@@ -83,6 +83,7 @@ export const initialEpfValues: EpfFormValues = {
   tataHitachiPercent: 50,
   tataHitachiShare: 0,
   tataHitachiPoAmount: 0,
+  dealerDebitAmount: 0,
 };
 
 export const mapProductToEpfOption = (item: EpfProduct): LineItemOption => {
@@ -235,6 +236,7 @@ export const mapEpfResponseToFormValues = (
     tataHitachiPercent: Number(epfData?.tataHitachiPercent ?? 50),
     tataHitachiShare: Number(epfData?.tataHitachiShare || 0),
     tataHitachiPoAmount: Number(epfData?.tataHitachiPoAmount || 0),
+    dealerDebitAmount: Number(epfData?.dealerDebitAmount || 0),
   };
 };
 

@@ -4,22 +4,12 @@
 // one applicable row in the group, and a purchasing group and tax code on every applicable row.
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 
-import TextareaInput from "../../../components/forms/TextareaInput";
 import CppSection from "../components/CppSection";
-import {
-	RhfInput,
-	RhfSelect,
-	toOptions,
-	useCppReadOnly,
-	useFieldError,
-} from "../components/CppFields";
+import { useCppReadOnly, useFieldError } from "../components/CppFields";
 import type { CppFormValues, CppLocationRow } from "../types/cpp.types";
 import {
 	INCO_TERMS,
-	MATERIAL_GROUPS,
-	MATERIAL_TYPES,
 	TAX_CODES,
-	YES_NO,
 	getLocationGroup,
 	getOwnLocationCode,
 	isLocationApplicable,
@@ -288,6 +278,8 @@ const MasterDataTab = () => {
 					)}
 				</div>
 
+				{/* Commented out for now (SCM / UAT): Material group, Material type,
+				    Info record valid from, Update source list, Note for master data team.
 				<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
 					<RhfSelect
 						name="masterData.materialGroup"
@@ -323,6 +315,7 @@ const MasterDataTab = () => {
 						/>
 					</div>
 				</div>
+				*/}
 			</div>
 		</CppSection>
 	);
