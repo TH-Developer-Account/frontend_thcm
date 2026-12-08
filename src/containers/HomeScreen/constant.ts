@@ -16,7 +16,6 @@ import {
   Network,
   ReceiptIndianRupee,
   Settings,
-  Star,
   UserCheck,
   Zap,
 } from "lucide-react";

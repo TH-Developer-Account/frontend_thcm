@@ -354,6 +354,12 @@ export type ApiCrfOrder = {
   status: "ACTIVE" | "ORDERED" | "CANCELLED";
   placedAt?: string;
   lines: CrfOrderLineRecord[];
+  // Set once THCM's Shopify tracking webhook fires (see crfOrder.service.ts's
+  // recordShopifyTracking on the backend / CrfOrder.trackingNumber,
+  // trackingUrl in schema.prisma) — absent until then, same as every other
+  // post-placement field here.
+  trackingNumber?: string | null;
+  trackingUrl?: string | null;
 };
 
 /**

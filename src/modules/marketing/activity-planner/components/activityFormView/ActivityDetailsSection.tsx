@@ -11,10 +11,8 @@ import {
   toDateTimeAttr,
 } from "../../../../../components/ui/dateRange";
 import {
-  formatCurrency,
   formatDate as formatLongDate,
   getEpcBranchName,
-  getEpcBudgetValue,
   getEpcDepartmentName,
   getEpcRegionName,
   getEpcVerticalName,
@@ -45,10 +43,6 @@ const OBJECTIVE_BULLET = /\s*[•●▪‣]\s*/;
 /* ========================================================================== */
 /*                                   Helpers                                  */
 /* ========================================================================== */
-
-/** Budget master values are numeric strings ("5000000"); anything else is shown as-is. */
-const formatBudget = (value: string) =>
-  /^\d+(\.\d+)?$/.test(value) ? formatCurrency(value) : value;
 
 /** "Hands-on Validation: Provide attendees…" → { title, body } */
 const toObjectiveItem = (text: string): ObjectiveItem => {

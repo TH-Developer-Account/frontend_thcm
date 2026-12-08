@@ -199,6 +199,7 @@ export type HandoutBudgetOption = {
   code: string;
   description: string | null;
   fiscalYear: string;
+  label: string; // code + description + fiscalYear, for dropdown display
 };
 
 export type HandoutBudgetOptions = {

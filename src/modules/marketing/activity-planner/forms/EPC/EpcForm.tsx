@@ -51,7 +51,7 @@ const getReadOnlyLabels = (epc: EpcDetailResponse): EpcReadOnlyLabels => ({
   department: epc.department?.name || epc.department?.title,
   vertical: epc.vertical?.name || epc.vertical?.title || epc.vertical?.code,
   eventName: epc.event_name?.title,
-  budgetCode: epc.budget_master?.code || epc.budget_master?.value,
+  budgetCode: epc.budget_master?.code,
   budgetDescription: epc.budget_master?.description,
 });
 
