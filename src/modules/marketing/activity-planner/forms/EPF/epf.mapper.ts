@@ -83,6 +83,7 @@ export const initialEpfValues: EpfFormValues = {
   tataHitachiPercent: 50,
   tataHitachiShare: 0,
   tataHitachiPoAmount: 0,
+  dealerDebitAmount: 0,
 };
 
 export const mapProductToEpfOption = (item: EpfProduct): LineItemOption => {
@@ -208,20 +209,6 @@ export const getCrfTotalFromData = (crfData: any) => {
   return getLineItemsTotal(crf?.items ?? []);
 };
 
-/**
- * `annualBudget` / `availableBudget` / `allotedBudget` are deliberately NOT
- * read from `epfData` here, even though the saved EPF row has columns by
- * those names. Those columns are only a snapshot taken at whatever moment
- * this EPF was last saved; useEpfForm.ts always re-derives the real,
- * current figures from the live budget-master query (mapBudgetInfoToFormValues
- * below, merged into useEpfForm's displayValues) and that must be the one
- * and only source — seeding them here too let a later `initialData` refetch
- * silently reset the form back to the stale saved number, which is exactly
- * the "still showing as over budget" bug this comment is here to prevent a
- * repeat of. They fall back to `initialEpfValues`'s 0 via the spread below,
- * which is fine since they're superseded unconditionally the moment the
- * live query resolves.
- */
 export const mapEpfResponseToFormValues = (
   epfData?: any,
   crfTotal = 0,
@@ -238,6 +225,9 @@ export const mapEpfResponseToFormValues = (
 
     crfTotal,
     eventBudget: Number(epfData?.eventBudget || 0),
+    annualBudget: Number(epfData?.annualBudget || 0),
+    availableBudget: Number(epfData?.availableBudget || 0),
+    allotedBudget: Number(epfData?.allotedBudget || 0),
 
     dealerName: epfData?.dealerName || "",
     dealerPercent: Number(epfData?.dealerPercent ?? 50),
@@ -246,6 +236,7 @@ export const mapEpfResponseToFormValues = (
     tataHitachiPercent: Number(epfData?.tataHitachiPercent ?? 50),
     tataHitachiShare: Number(epfData?.tataHitachiShare || 0),
     tataHitachiPoAmount: Number(epfData?.tataHitachiPoAmount || 0),
+    dealerDebitAmount: Number(epfData?.dealerDebitAmount || 0),
   };
 };
 

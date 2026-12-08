@@ -299,9 +299,9 @@ export type EpcEventName = {
 
 export type EpcBudgetMaster = {
   id: string;
-  value?: string;
   description?: string;
   code?: string;
+  sapTotalAmount?: string;
 };
 
 export type EpcDetailEpf = {

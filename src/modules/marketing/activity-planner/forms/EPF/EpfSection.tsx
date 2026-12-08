@@ -8,12 +8,8 @@ import BudgetShare from "../../components/activityFormView/BudgetShare";
 import LineTableView from "../../components/activityFormView/LineTableView";
 import type { EpcDetailResponse } from "../../types/epc.types";
 import { formatCurrency, mapBudgetShareInfo } from "../../utils/formatters";
-import { useEpfBudgetInfoQuery } from "../../queries/epf.queries";
 import EpfForm from "./EpfForm";
-import {
-  mapBudgetInfoToFormValues,
-  mapEpfLineItemsToTableRows,
-} from "./epf.mapper";
+import { getCrfTotalFromData, mapEpfLineItemsToTableRows } from "./epf.mapper";
 
 type EpfSectionProps = {
   epcData: EpcDetailResponse;
@@ -40,25 +36,6 @@ const EpfSection = ({
   const epf = epcData.epf;
   const crf = epcData.crf;
 
-  // Annual/available/alloted budget are MAP-calculated, live figures (see
-  // kernel/budget/budgetTransaction.service.ts's getBudgetSummary) — they
-  // move every time a commit/replenish happens against this BudgetMaster,
-  // elsewhere in the app. They are deliberately NOT read from `epf.
-  // annualBudget` / `epf.availableBudget` / `epf.allotedBudget` below: those
-  // columns are only a snapshot taken at the moment this EPF was last
-  // saved, and would silently go stale (or show 0, before an EPF even
-  // exists yet). `budget_master_id` lives directly on the EPC
-  // (EpcDetailResponse), so it's resolved from there rather than through
-  // EPF/CRF — unlike useEpfForm.ts's getBudgetMasterId, which only has the
-  // EPF/CRF fragments to fall back through, this component already has the
-  // EPC itself.
-  //
-  // Called unconditionally, before either early return below, per the
-  // Rules of Hooks — react-query dedupes this against the same query the
-  // edit-mode EpfForm fires, so there's no duplicate request either way.
-  const budgetQuery = useEpfBudgetInfoQuery(epcData.budget_master_id ?? null);
-  const liveBudget = mapBudgetInfoToFormValues(budgetQuery.data);
-
   if (isEditing) {
     return (
       <EpfForm
@@ -78,20 +55,6 @@ const EpfSection = ({
   if (!epf) {
     return (
       <Card title={title} actions={actions}>
-        <div className="epf-section--full" style={{ marginBottom: "1rem" }}>
-          <BudgetShare
-            eventCost={0}
-            dealerName={null}
-            dealerPercent={0}
-            dealerShare={0}
-            tataHitachiPercent={0}
-            tataHitachiShare={0}
-            availableBudget={liveBudget.availableBudget}
-            loading={budgetQuery.isLoading}
-            error={budgetQuery.isError}
-            onRetry={() => budgetQuery.refetch()}
-          />
-        </div>
         <p className="epf-empty-message">
           No EPF has been created for this EPC yet.
         </p>
@@ -101,9 +64,9 @@ const EpfSection = ({
 
   const { shareInfo } = mapBudgetShareInfo({
     eventBudget: epf.eventBudget,
-    annualBudget: liveBudget.annualBudget,
-    availableBudget: liveBudget.availableBudget,
-    allotedBudget: liveBudget.allotedBudget,
+    annualBudget: epf.annualBudget,
+    availableBudget: epf.availableBudget,
+    allotedBudget: epf.allotedBudget,
     dealerName: epf.dealerName,
     tataHitachiPoAmount: epf.tataHitachiPoAmount,
     dealerPercent: epf.dealerPercent,
@@ -113,6 +76,30 @@ const EpfSection = ({
 
   const externalParticipants = num(epf.externalParticipants);
   const internalParticipants = num(epf.internalParticipants);
+
+  // CRF total is never persisted on the EPF record itself (epf.crfTotal is
+  // always undefined off the API — see epf.types.ts's EpfCreatePayload
+  // comment: "Keep these optional because we are not sending them now").
+  // The live EPF form already gets this right by computing it from the
+  // CRF's own line items instead (useEpfForm.ts → getCrfTotalFromData); this
+  // view uses the exact same helper rather than reading a field that was
+  // never there, so the two can't drift.
+  const crfTotal = getCrfTotalFromData({ crf });
+
+  // Same never-persisted-field story as crfTotal above — EPF has no
+  // dealerDebitAmount column either (confirmed against schema.prisma) — but
+  // this is NOT the CRF stock-shortfall debit note (CrfOrder.debitNoteAmount);
+  // that's a separate, unrelated concept for souvenir stock shortages.
+  //
+  // This is the budget-overage charge-back: when the CRF/souvenir total
+  // exceeds what Tata Hitachi committed to cover (tataHitachiShare), the
+  // dealer owes THCM the excess. Per the agreed design (see project memory,
+  // epc-budget-management.md): dealerDebitAmount = max(0, crfTotal -
+  // tataHitachiShare), and tataHitachiPoAmount is clamped to 0 whenever this
+  // is nonzero — the two are never both nonzero at once. crfTotal and
+  // shareInfo.tataHitachiShare are both already computed above/at the top
+  // of this view, so this is a one-line derivation, not a new calculation.
+  const dealerDebitAmount = Math.max(0, crfTotal - shareInfo.tataHitachiShare);
 
   // Same five sections, in the same order, as the EPF form — so the view and
   // the form line up.
@@ -130,10 +117,7 @@ const EpfSection = ({
           dealerShare={shareInfo.dealerShare}
           tataHitachiPercent={shareInfo.tataHitachiPercent}
           tataHitachiShare={shareInfo.tataHitachiShare}
-          availableBudget={liveBudget.availableBudget}
-          loading={budgetQuery.isLoading}
-          error={budgetQuery.isError}
-          onRetry={() => budgetQuery.refetch()}
+          availableBudget={num(epf.availableBudget)}
         />
       ),
     },
@@ -217,26 +201,21 @@ const EpfSection = ({
       Icon: Banknote,
       children: (
         <div className="epf-card-fields epf-card-fields--2">
-          <ReadOnlyField
-            label="CRF total"
-            value={money((epf as { crfTotal?: number | string }).crfTotal)}
-          />
-          <ReadOnlyField label="Event budget" value={money(epf.eventBudget)} />
-          <ReadOnlyField
+          <ReadOnlyField label="CRF total" value={money(crfTotal)} />
+          {/* <ReadOnlyField label="Event budget" value={money(epf.eventBudget)} /> */}
+          {/* <ReadOnlyField
             label="Annual budget"
-            value={money(liveBudget.annualBudget)}
-          />
-          <ReadOnlyField
-            label="Available"
-            value={money(liveBudget.availableBudget)}
-          />
-          <ReadOnlyField
-            label="Allotted"
-            value={money(liveBudget.allotedBudget)}
-          />
+            value={money(epf.annualBudget)}
+          /> */}
+          {/* <ReadOnlyField label="Available" value={money(epf.availableBudget)} /> */}
+          {/* <ReadOnlyField label="Allotted" value={money(epf.allotedBudget)} /> */}
           <ReadOnlyField
             label="Tata Hitachi PO amount"
             value={money(epf.tataHitachiPoAmount)}
+          />
+          <ReadOnlyField
+            label="Dealer debit amount"
+            value={dealerDebitAmount > 0 ? money(dealerDebitAmount) : "--"}
           />
         </div>
       ),

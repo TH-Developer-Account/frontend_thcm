@@ -484,10 +484,29 @@
     letter-spacing: 0.04em;
   }
 
-  .mh-detail-fields-grid {
+  /*
+	 * Grid, not flex: each field sets its own grid-column/grid-row inline
+	 * (see MasterForm) so two columns with different row counts (SAP has a
+	 * Total row MAP doesn't) still align by meaning. On phone this switches
+	 * to a stacked flex column below, where those inline grid-* styles have
+	 * no effect and items just follow DOM order instead.
+	 */
+  .mh-detail-fields-columns {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-3);
+    gap: var(--space-2) var(--space-4);
+  }
+
+  .mh-detail-fields-cell {
+    min-width: 0;
+  }
+
+  .mh-detail-fields-column-heading {
+    font-size: var(--font-size-2xs, 0.6875rem);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-text-brand, var(--color-brand-active));
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
   }
 
   .mh-meta {
@@ -636,9 +655,22 @@
       font-size: 1.125rem;
     }
 
-    .mh-fields,
-    .mh-detail-fields-grid {
+    .mh-fields {
       grid-template-columns: minmax(0, 1fr);
+    }
+
+    /*
+		 * Stack SAP/MAP columns instead of squeezing them side by side —
+		 * switching to flex also means each field's inline grid-column/
+		 * grid-row (see MasterForm) stops applying, so items just follow
+		 * DOM order: a group's heading, then its own fields, then the next
+		 * group's. No explicit row alignment needed once there's only one
+		 * column to begin with.
+		 */
+    .mh-detail-fields-columns {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
     }
 
     .mh-table td,

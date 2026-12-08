@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { Fragment, useState, type FormEvent } from "react";
 
 import Button from "../../../components/common/Button";
 import FormInput from "../../../components/forms/FormInput";
@@ -25,6 +25,14 @@ type MasterFormProps = {
   onClose: () => void;
   /** The live GET /master-data feed, for "select" fields (e.g. Division). */
   feed: Feed;
+  /**
+   * Budget Master only — "Pull from SAP" header button. Left undefined by
+   * every other master's render (MastersPage only passes it for
+   * activeKey === "budgetMaster"), so this stays generic rather than
+   * branching on which master is open.
+   */
+  onSyncFromSap?: () => Promise<void>;
+  isSyncingFromSap?: boolean;
 };
 
 /** react-select needs a string value per option — feed ids are always strings. */
@@ -47,6 +55,8 @@ export const MasterForm = ({
   onSave,
   onClose,
   feed,
+  onSyncFromSap,
+  isSyncingFromSap,
 }: MasterFormProps) => {
   const [values, setValues] = useState<MasterFormValues>(() =>
     row ? rowToFormValues(row) : emptyFormValues(),
@@ -95,6 +105,19 @@ export const MasterForm = ({
             {row ? def.primary(row) : `New ${def.singular}`}
           </h2>
         </div>
+        {/* Only once a record exists — a brand-new, unsaved budget has no
+         * SAP code yet to pull figures with. */}
+        {row && onSyncFromSap ? (
+          <Button
+            type="button"
+            text={isSyncingFromSap ? "Pulling…" : "Pull from SAP"}
+            appearance="standard"
+            variant="outline"
+            size="sm"
+            disabled={isSaving || isSyncingFromSap}
+            onClick={() => void onSyncFromSap()}
+          />
+        ) : null}
         <button
           type="button"
           className="mh-close"
@@ -160,21 +183,50 @@ export const MasterForm = ({
          * nothing to compare yet. Always disabled, regardless of isSaving:
          * these fields are never editable from this screen at all, not
          * just while a save is in flight.
+         *
+         * Each field is placed at an explicit grid-column/grid-row (from
+         * its group's `column` and its own `row`) rather than relying on
+         * DOM order, so two columns with different sets of rows (SAP has
+         * a Total row MAP doesn't) still align by meaning — MAP's
+         * Committed lines up with SAP's Committed, not with whatever
+         * happens to be the second item in each array. On mobile the
+         * container switches to a plain stacked flex column (see
+         * masters-hub.css), where these grid-* styles have no effect and
+         * items simply follow DOM order instead — heading then its own
+         * fields, one group after another.
          */}
-        {row && def.detailFields && def.detailFields.length > 0 ? (
+        {row && def.detailFieldGroups && def.detailFieldGroups.length > 0 ? (
           <div className="mh-detail-fields">
             <h3 className="mh-detail-fields-title">SAP vs MAP</h3>
-            <div className="mh-detail-fields-grid">
-              {def.detailFields.map((field) => (
-                <FormInput
-                  key={field.label}
-                  name={`master-detail-${field.label}`}
-                  label={field.label}
-                  type="text"
-                  value={field.render(row)}
-                  disabled
-                  onChange={() => {}}
-                />
+            <div className="mh-detail-fields-columns">
+              {def.detailFieldGroups.map((group) => (
+                <Fragment key={group.heading}>
+                  <span
+                    className="mh-detail-fields-column-heading"
+                    style={{ gridColumn: group.column, gridRow: 1 }}
+                  >
+                    {group.heading}
+                  </span>
+                  {group.fields.map((field) => (
+                    <div
+                      key={field.label}
+                      className="mh-detail-fields-cell"
+                      style={{
+                        gridColumn: group.column,
+                        gridRow: field.row + 1,
+                      }}
+                    >
+                      <FormInput
+                        name={`master-detail-${group.heading}-${field.label}`}
+                        label={field.label}
+                        type="text"
+                        value={field.render(row)}
+                        disabled
+                        onChange={() => {}}
+                      />
+                    </div>
+                  ))}
+                </Fragment>
               ))}
             </div>
           </div>
