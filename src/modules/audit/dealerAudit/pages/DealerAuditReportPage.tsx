@@ -19,6 +19,7 @@ import Button from "../../../../components/common/Button";
 import Card from "../../../../components/common/Card";
 import { AuditLogSection } from "../../../../components/ui/audit";
 import PageNavigation from "../../../../components/ui/PageNavigation/PageNavigation";
+import type { PageNavigationProps } from "../../../../components/ui/PageNavigation/pageNavigation.types";
 import PageSectionLayout from "../../../../layout/PageSectionLayout";
 import {
 	dealerAuditContent as content,
@@ -36,10 +37,7 @@ import {
 	PageNoAccess,
 } from "../components/AuditPageStates";
 import AuditStatusBadge from "../components/AuditStatusBadge";
-import {
-	DeficiencyList,
-	ScoreRing,
-} from "../components/AuditReviewSections";
+import { DeficiencyList, ScoreRing } from "../components/AuditReviewSections";
 import { ResendReportDialog } from "../components/AuditWorkflowDialogs";
 import { dealerCycleContent as cycleContent } from "../content/dealer-cycle.content.ts";
 import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes.ts";
@@ -80,25 +78,27 @@ export default function DealerAuditReportPage() {
 		[checklistQuery.data],
 	);
 
-	const back = (
-		<PageNavigation
-			variant="button"
-			direction="back"
-			ariaLabel={text.back}
-			to={
-				auditId
-					? DEALER_AUDIT_ROUTES.audits.detail(auditId)
-					: DEALER_AUDIT_ROUTES.audits.list
-			}
-		/>
-	);
+	const navigation: PageNavigationProps = {
+		variant: "breadcrumbs",
+		ariaLabel: "Audit report navigation",
+		breadcrumbs: [
+			{ label: "Home Screen", href: "/" },
+			{ label: "Audits", href: DEALER_AUDIT_ROUTES.audits.list },
+			...(auditId
+				? [{ label: "Audit", href: DEALER_AUDIT_ROUTES.audits.detail(auditId) }]
+				: []),
+			{ label: text.title },
+		],
+		separator: "›",
+	};
+	const back = <PageNavigation {...navigation} />;
 
 	if (
 		auditQuery.isLoading ||
 		(permissions.canDownloadReport && reportQuery.isLoading)
 	) {
 		return (
-			<PageSectionLayout className="audit-page audit-page-narrow">
+			<PageSectionLayout className="audit-page">
 				<PageLoading label={text.loading} />
 			</PageSectionLayout>
 		);
@@ -106,7 +106,7 @@ export default function DealerAuditReportPage() {
 
 	if (auditQuery.isError || reportQuery.isError) {
 		return (
-			<PageSectionLayout className="audit-page audit-page-narrow">
+			<PageSectionLayout className="audit-page">
 				{back}
 				<PageError
 					title={text.errorTitle}
@@ -126,7 +126,7 @@ export default function DealerAuditReportPage() {
 
 	if (!permissions.canDownloadReport || !report) {
 		return (
-			<PageSectionLayout className="audit-page audit-page-narrow">
+			<PageSectionLayout className="audit-page">
 				{back}
 				<PageNoAccess
 					title={text.unavailableTitle}
@@ -148,9 +148,9 @@ export default function DealerAuditReportPage() {
 		report.sections.some((section) => section.reviewerScore != null);
 
 	return (
-		<PageSectionLayout className="audit-page audit-page-narrow">
+		<PageSectionLayout className="audit-page">
+			{back}
 			<header className="flex flex-wrap items-start gap-3">
-				{back}
 				<div className="min-w-0 flex-1">
 					<h1 className="break-words text-xl font-semibold text-fg">
 						{text.title}
@@ -173,100 +173,114 @@ export default function DealerAuditReportPage() {
 					/>
 				) : null}
 
-				<Card variant="outlined" padding="default">
-					<div className="flex flex-col items-center gap-4 sm:flex-row sm:justify-between">
-						<div className="flex items-center gap-4">
-							<ScoreRing score={finalScore} max={report.maxScore} />
-							<div>
-								<p className="text-xs font-medium text-fg-secondary">
-									{text.finalScore}
-								</p>
-								<p className="text-2xl font-bold tabular-nums text-fg">
-									{formatPercent(finalPercent)}
-								</p>
+				<div className="audit-report-grid">
+					<Card
+						variant="outlined"
+						padding="default"
+						className="audit-report-score"
+					>
+						<div className="flex flex-col items-center gap-4 sm:flex-row sm:justify-between md:flex-col md:text-center">
+							<div className="flex items-center gap-4 md:flex-col">
+								<ScoreRing score={finalScore} max={report.maxScore} />
+								<div>
+									<p className="text-xs font-medium text-fg-secondary">
+										{text.finalScore}
+									</p>
+									<p className="text-2xl font-bold tabular-nums text-fg">
+										{formatPercent(finalPercent)}
+									</p>
+								</div>
 							</div>
+							{report.selfScore !== null ? (
+								<div className="text-center sm:text-right md:text-center">
+									<p className="text-xs font-medium text-fg-secondary">
+										{text.selfScore}
+									</p>
+									<p className="text-lg font-semibold tabular-nums text-fg">
+										{report.selfScore}/{report.maxScore}
+									</p>
+								</div>
+							) : null}
 						</div>
-						{report.selfScore !== null ? (
-							<div className="text-center sm:text-right">
-								<p className="text-xs font-medium text-fg-secondary">
-									{text.selfScore}
-								</p>
-								<p className="text-lg font-semibold tabular-nums text-fg">
-									{report.selfScore}/{report.maxScore}
-								</p>
-							</div>
-						) : null}
-					</div>
-				</Card>
+					</Card>
 
-				<Card variant="outlined" title={text.sections} padding="compact">
-					<div className="overflow-x-auto">
-						<table className="w-full text-sm">
-							<thead>
-								<tr className="bg-surface-muted text-left text-xs text-fg-label">
-									<th scope="col" className="px-3 py-2 font-semibold">
-										{text.section}
-									</th>
-									{showDealerColumn ? (
-										<th
-											scope="col"
-											className="px-2 py-2 text-right font-semibold"
-										>
-											Dealer
+					<Card
+						variant="outlined"
+						title={text.sections}
+						padding="compact"
+						className="min-w-0"
+					>
+						<div className="overflow-x-auto">
+							<table className="w-full text-sm">
+								<thead>
+									<tr className="bg-surface-muted text-left text-xs text-fg-label">
+										<th scope="col" className="px-3 py-2 font-semibold">
+											{text.section}
 										</th>
-									) : null}
-									{showReviewerColumn ? (
-										<th
-											scope="col"
-											className="px-2 py-2 text-right font-semibold"
-										>
-											Reviewer
-										</th>
-									) : null}
-									<th
-										scope="col"
-										className="px-2 py-2 text-right font-semibold"
-									>
-										{showDealerColumn ? "Final" : text.score}
-									</th>
-									<th
-										scope="col"
-										className="px-3 py-2 text-right font-semibold"
-									>
-										{text.percent}
-									</th>
-								</tr>
-							</thead>
-							<tbody>
-								{report.sections.map((section) => (
-									<tr key={section.sectionId} className="border-t border-line">
-										<td className="px-3 py-2 break-words text-fg">
-											{section.name}
-										</td>
 										{showDealerColumn ? (
-											<td className="px-2 py-2 text-right tabular-nums text-fg-secondary">
-												{section.dealerScore ?? "—"}
-											</td>
+											<th
+												scope="col"
+												className="px-2 py-2 text-right font-semibold"
+											>
+												Dealer
+											</th>
 										) : null}
 										{showReviewerColumn ? (
-											<td className="px-2 py-2 text-right tabular-nums text-fg-secondary">
-												{section.reviewerScore ?? "—"}
-											</td>
+											<th
+												scope="col"
+												className="px-2 py-2 text-right font-semibold"
+											>
+												Reviewer
+											</th>
 										) : null}
-										<td className="px-2 py-2 text-right whitespace-nowrap tabular-nums text-fg">
-											{section.score}/{section.maxScore}
-										</td>
-										<td className="px-3 py-2 text-right font-medium tabular-nums text-fg">
-											{formatPercent(
-												toPercent(section.score, section.maxScore),
-											)}
-										</td>
+										<th
+											scope="col"
+											className="px-2 py-2 text-right font-semibold"
+										>
+											{showDealerColumn ? "Final" : text.score}
+										</th>
+										<th
+											scope="col"
+											className="px-3 py-2 text-right font-semibold"
+										>
+											{text.percent}
+										</th>
 									</tr>
-								))}
-							</tbody>
-						</table>
-					</div>
-				</Card>
+								</thead>
+								<tbody>
+									{report.sections.map((section) => (
+										<tr
+											key={section.sectionId}
+											className="border-t border-line"
+										>
+											<td className="px-3 py-2 break-words text-fg">
+												{section.name}
+											</td>
+											{showDealerColumn ? (
+												<td className="px-2 py-2 text-right tabular-nums text-fg-secondary">
+													{section.dealerScore ?? "—"}
+												</td>
+											) : null}
+											{showReviewerColumn ? (
+												<td className="px-2 py-2 text-right tabular-nums text-fg-secondary">
+													{section.reviewerScore ?? "—"}
+												</td>
+											) : null}
+											<td className="px-2 py-2 text-right whitespace-nowrap tabular-nums text-fg">
+												{section.score}/{section.maxScore}
+											</td>
+											<td className="px-3 py-2 text-right font-medium tabular-nums text-fg">
+												{formatPercent(
+													toPercent(section.score, section.maxScore),
+												)}
+											</td>
+										</tr>
+									))}
+								</tbody>
+							</table>
+						</div>
+					</Card>
+				</div>
 
 				{checklistQuery.isError ? (
 					<Alert

@@ -423,6 +423,8 @@ export default function AuditWorkflowActions({
 				onClose={close}
 				onConfirm={async () => {
 					await startReview(audit.id);
+					// Go straight to the parameters; no stop on the detail screen.
+					onOpenChecklist();
 				}}
 			/>
 			<RaiseClarificationDialog
