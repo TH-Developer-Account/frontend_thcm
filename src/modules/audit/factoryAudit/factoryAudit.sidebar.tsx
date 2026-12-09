@@ -14,14 +14,7 @@
 // children toggles open/closed on click.
 
 import { useMemo } from "react";
-import {
-  CalendarPlus,
-  ClipboardCheck,
-  ClipboardList,
-  FilePlus,
-  LayoutDashboard,
-  ListChecks,
-} from "lucide-react";
+import { ClipboardCheck, ClipboardList, LayoutDashboard } from "lucide-react";
 
 import type { SidebarItem } from "../../../layout/layout.types";
 import type { FactoryAuditPermissions } from "./utils/factory-audit.permissions.ts";
