@@ -3,8 +3,10 @@ import type { LucideIcon } from "lucide-react";
 import {
   BriefcaseMedical,
   CalendarDays,
+  ClipboardCheck,
   ClipboardPlus,
   Coins,
+  Factory,
   FileText,
   Gift,
   GiftIcon,
@@ -125,6 +127,15 @@ export const actions: HomeAction[] = [
     description: "Audit for dealers.",
     path: "/audit/dealer/checklist/listing",
     access: { kind: "app", appKey: "DEALER_AUDIT" },
+    isActive: false,
+  },
+  {
+    icon: Factory,
+    decorIcon: ClipboardCheck,
+    title: "Factory Audit",
+    description: "Audit for supplier factories.",
+    path: "/audit/factory/dashboard",
+    access: { kind: "app", appKey: "FACTORY_AUDIT" },
     isActive: false,
   },
 ] as const;
