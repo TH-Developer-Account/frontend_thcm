@@ -1,39 +1,36 @@
 import { useMemo } from "react";
-import type { OnChangeFn, SortingState } from "@tanstack/react-table";
 
 import Card from "../../../components/common/Card";
 import Button from "../../../components/common/Button";
 import { Alert } from "../../../components/common/Alert";
-import FilterDropdown from "../../../components/common/FilterDropdown";
 import { SearchInput } from "../../../components/forms/SearchInput";
+import SelectInput from "../../../components/forms/SelectInput";
+import type { Option } from "../../../components/forms/input.types";
 import { FilterTabs } from "../../../components/ui/FilterTabs";
 import DataTable from "../../../components/ui/tables/DataTable/DataTable";
 import DataTableSkeleton from "../../../components/ui/tables/Skeletons/DataTableSkeleton";
 
-import type { CppListingRow, CppListingTab } from "../types/cpp.types";
+import type {
+	CppListingRow,
+	CppListingTab,
+	CppStatusFilter,
+} from "../types/cpp.types";
 import {
 	CPP_EMPTY_DESCRIPTIONS,
 	CPP_LISTING_FILTER_TABS,
 	type CppStatusOption,
 } from "../utils/cpp.constants";
 import { getCppListingColumns } from "../utils/cpp.columns";
-import {
-	CPP_SEARCH_PLACEHOLDERS,
-	getCppFilterSections,
-	type CppListingFilters,
-} from "../utils/cpp.listing";
+import { useCppRowPdf } from "../hooks/useCppExport";
 
 interface CppListingTableProps {
 	selectedFilter: CppListingTab;
 	onFilterChange: (value: CppListingTab) => void;
 	search: string;
 	onSearchChange: (value: string) => void;
-	filters: CppListingFilters;
-	onFiltersChange: (updated: Partial<CppListingFilters>) => void;
-	onClearFilters: () => void;
-	sorting: SortingState;
-	onSortingChange: OnChangeFn<SortingState>;
+	status: CppStatusFilter;
 	statusOptions: CppStatusOption[];
+	onStatusChange: (value: CppStatusFilter) => void;
 	rows: CppListingRow[];
 	isLoading?: boolean;
 	isFetching?: boolean;
@@ -54,17 +51,17 @@ interface CppListingTableProps {
 
 const SKELETON_ROW_COUNT = 8;
 
+// The server searches reference number, recommended supplier name and code.
+const SEARCH_PLACEHOLDER = "Search by reference number or supplier";
+
 export default function CppListingTable({
 	selectedFilter,
 	onFilterChange,
 	search,
 	onSearchChange,
-	filters,
-	onFiltersChange,
-	onClearFilters,
-	sorting,
-	onSortingChange,
+	status,
 	statusOptions,
+	onStatusChange,
 	rows,
 	isLoading = false,
 	isFetching = false,
@@ -81,15 +78,27 @@ export default function CppListingTable({
 	currentUserId,
 	showAllTab = false,
 }: CppListingTableProps) {
+	// Download the approval PDF straight from the row menu.
+	const { downloadPdf, pdfBusyId } = useCppRowPdf();
+
 	const columns = useMemo(
 		() =>
 			getCppListingColumns({
 				onView: onViewRow,
 				onEdit: onEditRow,
+				onDownloadPdf: downloadPdf,
+				pdfBusyId,
 				tab: selectedFilter,
 				currentUserId,
 			}),
-		[onViewRow, onEditRow, selectedFilter, currentUserId],
+		[
+			onViewRow,
+			onEditRow,
+			downloadPdf,
+			pdfBusyId,
+			selectedFilter,
+			currentUserId,
+		],
 	);
 
 	const filterTabs = useMemo(
@@ -98,20 +107,6 @@ export default function CppListingTable({
 				(item) => item.value !== "all" || showAllTab,
 			),
 		[showAllTab],
-	);
-
-	const filterSections = useMemo(
-		() => getCppFilterSections(statusOptions),
-		[statusOptions],
-	);
-
-	const isNarrowed = Boolean(
-		search ||
-		filters.statuses.length ||
-		filters.categories.length ||
-		filters.plants.length ||
-		filters.updatedFrom ||
-		filters.updatedTo,
 	);
 
 	return (
@@ -130,20 +125,28 @@ export default function CppListingTable({
 			}
 			headerClassName="border-none pb-3"
 			actions={
-				<div className="flex flex-row justify-between w-full items-center gap-3">
+				<div className="flex flex-row gap-4">
 					<SearchInput
 						value={search}
 						onChange={onSearchChange}
-						placeholder={CPP_SEARCH_PLACEHOLDERS[filters.searchBy]}
+						placeholder={SEARCH_PLACEHOLDER}
 					/>
-					<FilterDropdown<CppListingFilters>
-						filters={filters}
-						sections={filterSections}
-						onChange={onFiltersChange}
-						onClearAll={onClearFilters}
-						title="Search, sort & filter"
-						ariaLabel="Search, sort and filter CPP requests"
-					/>
+
+					{statusOptions.length > 1 ? (
+						<SelectInput<Option>
+							inputId="cpp-status-filter"
+							aria-label="Filter by status"
+							className="medical-claim-status-select"
+							options={statusOptions}
+							value={
+								statusOptions.find((option) => option.value === status) ?? null
+							}
+							onChange={(option) =>
+								onStatusChange((option?.value ?? "all") as CppStatusFilter)
+							}
+							isSearchable={false}
+						/>
+					) : null}
 				</div>
 			}
 		>
@@ -181,9 +184,6 @@ export default function CppListingTable({
 						data={rows}
 						columns={columns}
 						loading={false}
-						sorting={sorting}
-						onSortingChange={onSortingChange}
-						manualSorting
 						manualPagination
 						pageIndex={pageIndex}
 						pageSize={pageSize}
@@ -193,8 +193,8 @@ export default function CppListingTable({
 						scrollTargetId={`cpp-${selectedFilter}-table-scroll`}
 						emptyTitle="No CPP requests found"
 						emptyDescription={
-							isNarrowed
-								? "No CPP requests match this search or filters."
+							search || status !== "all"
+								? "No CPP requests match this search or status."
 								: CPP_EMPTY_DESCRIPTIONS[selectedFilter]
 						}
 					/>

@@ -1,5 +1,5 @@
 import type { ColumnDef } from "@tanstack/react-table";
-import { Eye, Pencil } from "lucide-react";
+import { Download, Eye, Pencil } from "lucide-react";
 import { NavLink } from "react-router-dom";
 
 import ActionMenu, {
@@ -69,11 +69,17 @@ const clip = (text: string, className = "max-w-56") => (
 export const getCppListingColumns = ({
 	onView,
 	onEdit,
+	onDownloadPdf,
+	pdfBusyId,
 	tab,
 	currentUserId,
 }: {
 	onView: (row: CppListingRow) => void;
 	onEdit?: (row: CppListingRow) => void;
+	/** Download PDF; the menu item is left out when this is not passed. */
+	onDownloadPdf?: (row: CppListingRow) => void;
+	/** Request whose PDF is being fetched right now. */
+	pdfBusyId?: string | null;
 	tab?: CppListingTab;
 	currentUserId?: string;
 }): ColumnDef<CppListingRow>[] => {
@@ -135,7 +141,6 @@ export const getCppListingColumns = ({
 		{
 			accessorKey: "amount",
 			header: "Amount",
-			enableSorting: false,
 			meta: { headerClassName: "text-right", cellClassName: "text-right" },
 			cell: ({ row }) => (
 				<span className="tabular-nums" title={row.original.amountLabel}>
@@ -178,6 +183,7 @@ export const getCppListingColumns = ({
 			size: 80,
 			cell: ({ row }) => {
 				const record = row.original;
+				const showPdf = String(record.status) !== CPP_STATUS.DRAFT;
 				const showEdit =
 					Boolean(onEdit) && canEditCppRow(record, { tab, currentUserId });
 
@@ -197,6 +203,15 @@ export const getCppListingColumns = ({
 						Icon: Pencil,
 						onClick: (r) => onEdit?.(r),
 						hidden: !showEdit,
+					},
+					// A draft has no approval sheet yet, so there is no PDF to show.
+					{
+						id: "download-pdf",
+						label: pdfBusyId === record.id ? "Preparing PDF…" : "Download PDF",
+						Icon: Download,
+						onClick: (r) => onDownloadPdf?.(r),
+						disabled: pdfBusyId !== null && pdfBusyId !== undefined,
+						hidden: !onDownloadPdf || showPdf === false,
 					},
 				];
 

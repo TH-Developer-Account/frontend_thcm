@@ -4,6 +4,9 @@
 //   Text          -> GET /cpp/:id/export/text            (ZINFOUPDATE_ME11)
 //   ZCHANGEINFO   -> GET /cpp/:id/export/text?file=changeinfo
 // All logic lives here; the page only renders the menu.
+//
+// useCppRowPdf is the PDF download for the listing table: one hook for many rows, so it takes
+// the row at call time instead of a fixed request id.
 import { useCallback, useState } from "react";
 
 import { createPdfApi } from "../../../common/common.api";
@@ -124,4 +127,47 @@ export const useCppExport = (cppId: string, referenceNumber?: string) => {
 	);
 
 	return { exportAs, exportBusy: busy };
+};
+
+/**
+ * Download the approval PDF from the listing table (one hook, many rows). `busyId` is the
+ * request whose PDF is being fetched, so its menu item can show a loading state.
+ */
+export const useCppRowPdf = () => {
+	const { showToast } = useToast();
+	const [busyId, setBusyId] = useState<string | null>(null);
+
+	const downloadPdf = useCallback(
+		async (row: { id: string; referenceNumber?: string }) => {
+			if (!row.id || busyId) return;
+			setBusyId(row.id);
+			const fileName = `${row.referenceNumber ?? row.id}.pdf`;
+			try {
+				const url = await pdfApi.getPdfUrl("CPP_REQUEST", row.id);
+				// Same as the single-request export: fetch the blob so `download` works for
+				// the cross-origin signed link, and open the link if CORS blocks it.
+				try {
+					const response = await fetch(url);
+					if (!response.ok) throw new Error(`HTTP ${response.status}`);
+					saveBlob(await response.blob(), fileName);
+				} catch {
+					triggerDownload(url, fileName, true);
+				}
+			} catch (error) {
+				showToast({
+					type: "error",
+					title: "Could not download the PDF",
+					description: await blobErrorMessage(
+						error,
+						"Failed to get the PDF. Please try again.",
+					),
+				});
+			} finally {
+				setBusyId(null);
+			}
+		},
+		[busyId, showToast],
+	);
+
+	return { downloadPdf, pdfBusyId: busyId };
 };
