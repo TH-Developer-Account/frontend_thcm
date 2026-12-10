@@ -12,6 +12,7 @@ import {
   type FieldDef,
   type FieldName,
   type MasterDef,
+  type StaticOption,
 } from "./masters.config";
 import type { MasterFormValues, MasterRow } from "./masters.types";
 
@@ -35,10 +36,14 @@ type MasterFormProps = {
   isSyncingFromSap?: boolean;
 };
 
-/** react-select needs a string value per option — feed ids are always strings. */
-type SelectOption = { value: string; label: string };
-
-const fieldOptions = (feed: Feed, field: FieldDef): SelectOption[] =>
+/**
+ * A field's options come from exactly one source: a fixed list (`options`,
+ * e.g. Budget Master's ZONAL/VERTICAL) or the live feed (`optionsFeedKey`,
+ * e.g. Division). react-select needs a string value per option — feed ids
+ * are always strings, and StaticOption is declared as one already.
+ */
+const fieldOptions = (feed: Feed, field: FieldDef): StaticOption[] =>
+  field.options ??
   (feed[field.optionsFeedKey ?? ""] ?? []).map((option) => ({
     value: String(option.value),
     label: String(option.label ?? ""),
@@ -130,51 +135,55 @@ export const MasterForm = ({
 
       <div className="mh-form-body">
         <div className="mh-fields">
-          {def.fields.map((field) => (
-            <div
-              key={field.name}
-              className={field.wide ? "mh-field mh-field--wide" : "mh-field"}
-            >
-              {field.type === "select" ? (
-                (() => {
-                  const options = fieldOptions(feed, field);
-                  const selected =
-                    options.find(
-                      (option) => option.value === values[field.name],
-                    ) ?? null;
+          {def.fields
+            .filter((field) => !field.showIf || field.showIf(values))
+            .map((field) => (
+              <div
+                key={field.name}
+                className={field.wide ? "mh-field mh-field--wide" : "mh-field"}
+              >
+                {field.type === "select" ? (
+                  (() => {
+                    const options = fieldOptions(feed, field);
+                    const selected =
+                      options.find(
+                        (option) => option.value === values[field.name],
+                      ) ?? null;
 
-                  return (
-                    <SelectInput<SelectOption>
-                      inputId={`master-${field.name}`}
-                      name={field.name}
-                      label={field.label}
-                      required={field.required}
-                      isDisabled={isSaving}
-                      error={errors[field.name]}
-                      options={options}
-                      value={selected}
-                      onChange={(option) =>
-                        setField(field.name, option?.value ?? "")
-                      }
-                    />
-                  );
-                })()
-              ) : (
-                <FormInput
-                  name={`master-${field.name}`}
-                  label={field.label}
-                  type={field.type ?? "text"}
-                  value={values[field.name]}
-                  required={field.required}
-                  placeholder={field.placeholder}
-                  maxLength={field.maxLength}
-                  disabled={isSaving}
-                  error={errors[field.name]}
-                  onChange={(event) => setField(field.name, event.target.value)}
-                />
-              )}
-            </div>
-          ))}
+                    return (
+                      <SelectInput<StaticOption>
+                        inputId={`master-${field.name}`}
+                        name={field.name}
+                        label={field.label}
+                        required={field.required}
+                        isDisabled={isSaving}
+                        error={errors[field.name]}
+                        options={options}
+                        value={selected}
+                        onChange={(option) =>
+                          setField(field.name, option?.value ?? "")
+                        }
+                      />
+                    );
+                  })()
+                ) : (
+                  <FormInput
+                    name={`master-${field.name}`}
+                    label={field.label}
+                    type={field.type ?? "text"}
+                    value={values[field.name]}
+                    required={field.required}
+                    placeholder={field.placeholder}
+                    maxLength={field.maxLength}
+                    disabled={isSaving}
+                    error={errors[field.name]}
+                    onChange={(event) =>
+                      setField(field.name, event.target.value)
+                    }
+                  />
+                )}
+              </div>
+            ))}
         </div>
 
         {/*
