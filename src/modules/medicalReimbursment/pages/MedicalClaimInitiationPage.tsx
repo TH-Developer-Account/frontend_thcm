@@ -1,4 +1,4 @@
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { PageHeader } from "../../../components/ui/PageHeader";
 import PageSectionLayout from "../../../layout/PageSectionLayout";
@@ -51,8 +51,16 @@ const MedicalClaimInitiationPage = ({
 
 			{!isViewMode ? (
 				<p className="mb-3 text-sm text-iron">
-					Start one claim, or import many at once. Each employee gets a secure
-					link to submit their claim.
+					Start a single claim here. Each employee gets a secure link to submit
+					their claim. To start many at once, upload this year&apos;s list on
+					the{" "}
+					<Link
+						to="/medi-claim/enrollment"
+						className="font-medium text-brand hover:underline"
+					>
+						Retiree Enrollment
+					</Link>{" "}
+					page.
 				</p>
 			) : null}
 

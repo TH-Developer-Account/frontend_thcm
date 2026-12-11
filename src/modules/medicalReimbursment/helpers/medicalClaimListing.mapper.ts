@@ -77,7 +77,8 @@ export const toMedicalClaimFormValues = (
 	grade: claim.grade ?? "",
 	location: claim.location ?? "",
 	coverageType: (claim.claimCover ?? "") as CoverageType,
-	spouseName: claim.spouseName ?? "",
+	// HR's list knows the spouse's name: use it until the retiree types one.
+	spouseName: claim.spouseName ?? claim.enrollment?.spouseName ?? "",
 	medicalAdvanceAmount: toAmountString(claim.medicalAdvanceTaken),
 	// companySettledAmount: toAmountString(claim.alreadySettled),
 	companySettledAmount: toAmountString(
@@ -110,7 +111,18 @@ export const toEligibilityHoldProps = (claim?: MedicalClaimDetail | null) => ({
 		? toNumber(claim.liveEligibility.inProgressAmount)
 		: undefined,
 	hospitalisationSummary: claim?.liveEligibility?.hospitalisation ?? null,
+	subLimits: claim?.liveEligibility?.subLimits ?? null,
 });
+
+/**
+ * Whether spouse claims are open for this claim: true / false from this
+ * year's retiree list, null when the claim has no list entry (older claims,
+ * or a new claim whose entry is not known yet). null = do not restrict.
+ */
+export const toSpouseCovered = (
+	claim?: Pick<MedicalClaimDetail, "enrollment"> | null,
+): boolean | null =>
+	claim?.enrollment ? Boolean(claim.enrollment.spouseCovered) : null;
 
 export const toMedicalClaimLineItems = (
 	claim: MedicalClaimDetail,
@@ -145,7 +157,10 @@ export const toMedicalClaimLineItems = (
 			claimHead: bill.claimHead as ClaimHead,
 			billNumber: bill.billNo ?? "",
 			billName: bill.billName ?? "",
-			patient: defaultPatient,
+			patient:
+				bill.patient === "SELF" || bill.patient === "SPOUSE"
+					? bill.patient
+					: defaultPatient,
 			billDate: toDateInputValue(bill.billDate),
 			amount: toAmountString(bill.amount),
 			// Saved backend files are remote: `file` is only for a browser File.

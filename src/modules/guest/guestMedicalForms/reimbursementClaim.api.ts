@@ -122,6 +122,8 @@ export const mapGuestListResponse = (
 /** Defaults for a new guest claim (identity + this FY's settled amount). */
 export type GuestClaimProfile = {
 	canCreate: boolean;
+	/** Why a new claim can't be started (shown to the retiree). */
+	reason?: string | null;
 	employeeName?: string | null;
 	ticketNumber?: string | null;
 	grade?: string | null;

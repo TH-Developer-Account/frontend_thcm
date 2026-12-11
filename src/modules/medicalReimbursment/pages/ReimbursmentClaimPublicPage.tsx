@@ -4,6 +4,7 @@ import { CheckCircle2, LoaderCircle, Mail, TriangleAlert } from "lucide-react";
 
 import PublicPageStatusCard from "../../../components/common/PublicPageStatusCard";
 import PublicPagesLayout from "../../../layout/PublicPagesLayout";
+import { retireeYearEndBanner } from "../helpers/yearEnd.helper";
 import ReimbursementClaimForm from "../components/ReimbursementClaimForm";
 import { ClaimActionsCard } from "../components/ClaimActions";
 import ClaimEligibilityLedger from "../components/ClaimEligibilityLedger";
@@ -27,6 +28,7 @@ import {
 	toMedicalClaimFormValues,
 	toMedicalClaimLineItems,
 	toEligibilityHoldProps,
+	toSpouseCovered,
 } from "../helpers/medicalClaimListing.mapper";
 import { getApiErrorMessage } from "../../../utils/apiError.helper";
 import { normalizeIndianMobile } from "../../guest/guestAuth/guestLogin.schemas";
@@ -303,10 +305,17 @@ const ReimbursementClaimPublicPage = ({
 				statusLabel={publicClaim?.status}
 				actionText="Submit Claim"
 				submitSuccessMessage="Your medical claim has been submitted for approval."
-				onSubmit={permissions.canSubmit ? handleSubmit : undefined}
+				onSubmit={
+					permissions.canSubmit && publicClaim?.yearEnd?.canSubmit !== false
+						? handleSubmit
+						: undefined
+				}
+				statusBanner={retireeYearEndBanner(publicClaim?.yearEnd)}
 				onSaveDraft={permissions.canSaveDraft ? handleSaveDraft : undefined}
 				eligibilityPendingAmount={holdProps.eligibilityPendingAmount}
 				hospitalisationSummary={holdProps.hospitalisationSummary}
+				subLimits={holdProps.subLimits}
+				spouseCovered={toSpouseCovered(publicClaim)}
 				// Over-limit claims can be submitted after a confirmation (the
 				// bar and the bill rows already warn); HR decides the approved amount.
 				enforceEligibilityLimit={false}

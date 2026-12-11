@@ -1,14 +1,11 @@
+import { Alert } from "../../../components/common/Alert";
 import type { ChangeEvent } from "react";
-import { CheckCircle2 } from "lucide-react";
 
 import { Badge } from "../../../components/common/Badge";
 import Card from "../../../components/common/Card";
 import FormInput from "../../../components/forms/FormInput";
 import SelectInput from "../../../components/forms/SelectInput";
-import {
-	COVERAGE_OPTIONS,
-	useReimbursementClaimFormContext,
-} from "../hooks/useReimbursementClaimForm";
+import { useReimbursementClaimFormContext } from "../hooks/useReimbursementClaimForm";
 import ClaimActions, {
 	useHasClaimActions,
 	type ClaimActionsVariant,
@@ -34,6 +31,8 @@ export const ClaimEmployeeCard = ({
 		fieldMode,
 		submittedMessage,
 		handleChange,
+		coverageOptions,
+		spouseCovered,
 	} = useReimbursementClaimFormContext();
 
 	const hasActions = useHasClaimActions(actionsVariant);
@@ -94,13 +93,7 @@ export const ClaimEmployeeCard = ({
 		>
 			<div className="flex flex-col gap-4 p-4">
 				{submittedMessage ? (
-					<div
-						className="flex items-start gap-2 rounded-md border border-slate-200 bg-slate-50 p-3 text-sm text-iron"
-						role="status"
-					>
-						<CheckCircle2 aria-hidden="true" className="shrink-0" size={18} />
-						<span>{submittedMessage}</span>
-					</div>
+					<Alert type="banner" variant="success" title={submittedMessage} />
 				) : null}
 
 				<section aria-label="Employee details" className="min-w-0">
@@ -162,9 +155,11 @@ export const ClaimEmployeeCard = ({
 								role="radiogroup"
 								aria-labelledby="coverage-type-label"
 								aria-invalid={Boolean(errors.coverageType)}
-								className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1"
+								className={`grid gap-1 rounded-xl bg-slate-100 p-1 ${
+									coverageOptions.length === 1 ? "grid-cols-1" : "grid-cols-3"
+								}`}
 							>
-								{COVERAGE_OPTIONS.map((option) => {
+								{coverageOptions.map((option) => {
 									const selected = values.coverageType === option.value;
 									return (
 										<button
@@ -188,6 +183,12 @@ export const ClaimEmployeeCard = ({
 							{errors.coverageType ? (
 								<p role="alert" className="text-xs text-red-600">
 									{errors.coverageType}
+								</p>
+							) : null}
+							{spouseCovered === false && canEditClaimForm ? (
+								<p className="text-xs text-slate-500">
+									Spouse cover is not active this financial year (spouse premium
+									not paid), so only Self claims can be made.
 								</p>
 							) : null}
 						</div>

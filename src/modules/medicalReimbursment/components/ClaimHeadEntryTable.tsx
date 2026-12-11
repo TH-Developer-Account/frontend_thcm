@@ -1,3 +1,4 @@
+import { Alert } from "../../../components/common/Alert";
 import { useMemo, type ReactNode } from "react";
 import { Pencil, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
 
@@ -12,6 +13,8 @@ import SimpleViewTable, {
 
 import {
 	HOSPITALISATION_CLAIM_HEAD,
+	OPHTHALMIC_CLAIM_HEAD,
+	PATIENT_OPTIONS,
 	getClaimHeadLabel,
 } from "../utils/claimHead.constants";
 
@@ -120,6 +123,7 @@ export const ClaimHeadEntryTable = () => {
 		claimRows: items,
 		savedClaims,
 		claimHeadOptions,
+		allowsHospitalisation: isEgGrade,
 		isLoading: loading,
 		editingClaimId: editingId,
 		savingClaimId: savingId,
@@ -146,6 +150,7 @@ export const ClaimHeadEntryTable = () => {
 		eligibility,
 		hospitalisation,
 		resolvedEligibleAmount,
+		patientOptions,
 	} = useReimbursementClaimFormContext();
 
 	// The claimant (public / guest) never sees approver tools: no approved
@@ -201,12 +206,14 @@ export const ClaimHeadEntryTable = () => {
 			{
 				id: "serialNumber",
 				header: "S.No",
+				minWidth: 56,
 				enableSorting: false,
 				cell: ({ row }) => row.index + 1,
 			},
 			{
 				accessorKey: "claimHead",
-				widthUnits: 1,
+				widthUnits: 2,
+				minWidth: 130,
 				header: "Claim Head",
 				cell: ({ row }) => {
 					const label = getClaimHeadLabel(row.original.claimHead);
@@ -217,9 +224,29 @@ export const ClaimHeadEntryTable = () => {
 					);
 				},
 			},
+			// EG only: spectacles are limited per person, so show whose bill it is.
+			...(isEgGrade
+				? [
+						{
+							id: "patient",
+							header: "Patient",
+							minWidth: 90,
+							cell: ({ row }: { row: { original: ClaimHeadRow } }) => (
+								<span className="whitespace-nowrap">
+									{row.original.claimHead === OPHTHALMIC_CLAIM_HEAD
+										? (PATIENT_OPTIONS.find(
+												(option) => option.value === row.original.patient,
+											)?.label ?? "--")
+										: "--"}
+								</span>
+							),
+						},
+					]
+				: []),
 			{
 				accessorKey: "billNumber",
 				header: "Bill No.",
+				minWidth: 110,
 				cell: ({ row }) => {
 					const value = row.original.billNumber || "--";
 					return (
@@ -231,7 +258,8 @@ export const ClaimHeadEntryTable = () => {
 			},
 			{
 				accessorKey: "billName",
-				widthUnits: 1,
+				widthUnits: 2,
+				minWidth: 130,
 				header: "Bill Description",
 				cell: ({ row }) => {
 					const value = row.original.billName || "--";
@@ -245,6 +273,7 @@ export const ClaimHeadEntryTable = () => {
 			{
 				accessorKey: "billDate",
 				header: "Bill Date",
+				minWidth: 100,
 				cell: ({ row }) => (
 					<span className="whitespace-nowrap">
 						{formatDate(row.original.billDate)}
@@ -255,6 +284,7 @@ export const ClaimHeadEntryTable = () => {
 				accessorKey: "fileName",
 				header: "Attachment",
 				widthUnits: 2,
+				minWidth: 170,
 				enableSorting: false,
 				cell: ({ row }) => {
 					const fileValue = row.original.attachment;
@@ -280,12 +310,15 @@ export const ClaimHeadEntryTable = () => {
 			{
 				accessorKey: "amount",
 				header: "Claimed Amount",
+				minWidth: 120,
 				cell: ({ row }) => {
 					const amount = Number(row.original.amount || 0);
 					const over = overLimitByRowId[row.original.id];
 					return (
 						<span className="block">
-							<span className={`font-medium ${over ? "text-red-700" : ""}`}>
+							<span
+								className={`whitespace-nowrap font-medium ${over ? "text-red-700" : ""}`}
+							>
 								₹ {amount.toLocaleString("en-IN")}
 							</span>
 							{over ? (
@@ -306,6 +339,7 @@ export const ClaimHeadEntryTable = () => {
 			tableColumns.push({
 				id: "approvedClaimAmount",
 				header: "Approved Amount",
+				minWidth: 130,
 				enableSorting: false,
 				cell: ({ row }) => {
 					const claim = row.original;
@@ -314,7 +348,7 @@ export const ClaimHeadEntryTable = () => {
 					// Read-only viewers only see an amount once a bill is approved.
 					if (reviewLocked) {
 						return (
-							<span className="font-medium">
+							<span className="whitespace-nowrap font-medium">
 								{isApproved
 									? `₹ ${Number(resolveApprovedAmount(claim) || 0).toLocaleString("en-IN")}`
 									: "--"}
@@ -323,7 +357,7 @@ export const ClaimHeadEntryTable = () => {
 					}
 
 					return (
-						<ReviewCell locked={false} className="min-w-10">
+						<ReviewCell locked={false} className="min-w-24">
 							<FormInput
 								// Pre-filled with the claimed amount, so ticking
 								// "Approve" without typing approves the full amount.
@@ -346,7 +380,8 @@ export const ClaimHeadEntryTable = () => {
 				header: "Remarks",
 				// Read-only viewers only see short text, so the column doesn't
 				// need the extra width the editable input gets.
-				widthUnits: reviewLocked ? 1 : 2,
+				widthUnits: reviewLocked ? 1 : 3,
+				minWidth: reviewLocked ? 110 : 180,
 				enableSorting: false,
 				cell: ({ row }) => {
 					const claim = row.original;
@@ -372,7 +407,7 @@ export const ClaimHeadEntryTable = () => {
 					const disabled = loading || isApproving || isApproved;
 
 					return (
-						<ReviewCell locked={false} className="flex min-w-56 items-center">
+						<ReviewCell locked={false} className="flex min-w-36 items-center">
 							{/* React's onBlur bubbles, so this catches the input
 							    losing focus without relying on FormInput's props. */}
 							<div
@@ -406,6 +441,7 @@ export const ClaimHeadEntryTable = () => {
 			tableColumns.push({
 				id: "review",
 				header: "Approved",
+				minWidth: 120,
 				enableSorting: false,
 				cell: ({ row }) => {
 					const claim = row.original;
@@ -423,7 +459,7 @@ export const ClaimHeadEntryTable = () => {
 					return (
 						<ReviewCell
 							locked={reviewLocked}
-							className="flex items-center justify-center gap-1.5 text-center"
+							className="flex items-center justify-center gap-1.5 whitespace-nowrap text-center"
 						>
 							<Checkbox
 								name={`bill-approved-${claim.id}`}
@@ -539,9 +575,7 @@ export const ClaimHeadEntryTable = () => {
 	return (
 		<div className="flex flex-col gap-4">
 			{errors.form ? (
-				<p className="lead-entry-error-banner" role="alert">
-					{errors.form}
-				</p>
+				<Alert type="banner" variant="error" title={errors.form} />
 			) : null}
 
 			{canEditClaimRows && !isViewMode
@@ -572,6 +606,23 @@ export const ClaimHeadEntryTable = () => {
 									}
 									error={errors[`claimHead-${item.id}`]}
 								/>
+
+								{isEgGrade && item.claimHead === OPHTHALMIC_CLAIM_HEAD ? (
+									<SelectInput
+										placeholder="Self or Spouse"
+										label="Spectacles for"
+										options={patientOptions}
+										value={
+											PATIENT_OPTIONS.find(
+												(option) => option.value === item.patient,
+											) ?? null
+										}
+										onChange={(option) =>
+											onChange(item.id, "patient", option?.value ?? "")
+										}
+										error={errors[`patient-${item.id}`]}
+									/>
+								) : null}
 
 								<FormInput
 									value={item.billNumber}

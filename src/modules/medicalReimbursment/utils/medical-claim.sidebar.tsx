@@ -1,4 +1,4 @@
-import { Table, FilePlusCorner } from "lucide-react";
+import { Table, Users } from "lucide-react";
 import type { SidebarItem } from "../../../layout/layout.types";
 export const medicalClaimSidebar: SidebarItem[] = [
 	{
@@ -8,9 +8,9 @@ export const medicalClaimSidebar: SidebarItem[] = [
 		link: "/medi-claim/listing",
 	},
 	{
-		id: "form-initiation-create",
-		label: "Initiate Claim",
-		icon: <FilePlusCorner size={18} />,
-		link: "/medi-claim/initiate",
+		id: "retiree-enrollment",
+		label: "Retiree Enrollment",
+		icon: <Users size={18} />,
+		link: "/medi-claim/enrollment",
 	},
 ];

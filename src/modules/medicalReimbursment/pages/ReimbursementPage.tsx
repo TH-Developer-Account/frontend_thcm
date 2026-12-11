@@ -5,6 +5,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { Alert } from "../../../components/common/Alert";
 import Button from "../../../components/common/Button";
 import { CardEmpty } from "../../../components/ui/CardSkeleton";
+import { PageHeader } from "../../../components/ui/PageHeader";
 import { AuditLogSection } from "../../../components/ui/audit";
 import { CommentsSection } from "../../../components/ui/comments";
 import PageSectionLayout from "../../../layout/PageSectionLayout";
@@ -14,6 +15,9 @@ import ReimbursementClaimForm from "../components/ReimbursementClaimForm";
 import { useMedicalClaimView } from "../hooks/useMedicalClaimView";
 import { useMedicalClaimPdfPreview } from "../hooks/useMedicalClaimPdfPreview";
 import type { ReimbursementClaimFormMode } from "../types/reimbursementClaim.types";
+
+/** Comments are hidden for now. Set to true to show the section again. */
+const SHOW_COMMENTS = false;
 
 type ReimbursementPageProps = {
 	mode?: ReimbursementClaimFormMode;
@@ -118,36 +122,14 @@ const ReimbursementPage = ({ mode, refreshKey = 0 }: ReimbursementPageProps) => 
 				onLineItemRemarksSave={
 					claimView.canApproveLineItems ? claimView.saveLineItemRemarks : undefined
 				}
+				// Approve / clarify / close sit in the right-hand column.
+				actionsInSide
 				canClose={claimView.canClose}
 				onCloseClaim={claimView.canClose ? claimView.closeClaim : undefined}
 				isClosing={claimView.isClosing}
 				actionText={claimView.actionText}
-				commentsSection={
-					claimView.canShowCommentSection ? (
-						<CommentsSection
-							subjectType="MEDICAL_CLAIM"
-							subjectId={resolvedClaimId}
-							approvalId={claimView.commentContext.approvalId}
-							canComment={claimView.commentContext.canComment}
-							mentionableUsers={claimView.commentContext.mentionableUsers}
-							ccEmails={claimView.commentContext.ccEmails}
-							currentUserId={claimView.currentUserId}
-							refreshKey={refreshKey}
-							emptyTitle="No comments yet"
-							emptyDescription="Comments about this medical claim will appear here."
-						/>
-					) : null
-				}
-				auditSection={
-					<AuditLogSection
-						subjectType="MEDICAL_CLAIM"
-						subjectId={resolvedClaimId}
-						entityName="medical claim"
-						refreshKey={refreshKey}
-						emptyTitle="No medical claim activity yet"
-						emptyDescription="Medical claim activity will appear here."
-					/>
-				}
+				hospitalisationSummary={claimView.hospitalisationSummary}
+				subLimits={claimView.subLimits}
 				workflowSection={
 					claimView.workflowStages.length > 0 ? (
 						<ApprovalWorkflowTableContent
@@ -162,12 +144,60 @@ const ReimbursementPage = ({ mode, refreshKey = 0 }: ReimbursementPageProps) => 
 						/>
 					)
 				}
+				commentsSection={
+					SHOW_COMMENTS && claimView.canShowCommentSection ? (
+						<CommentsSection
+							subjectType="MEDICAL_CLAIM"
+							subjectId={resolvedClaimId}
+							approvalId={claimView.commentContext.approvalId}
+							canComment={claimView.commentContext.canComment}
+							mentionableUsers={claimView.commentContext.mentionableUsers}
+							ccEmails={claimView.commentContext.ccEmails}
+							currentUserId={claimView.currentUserId}
+							refreshKey={refreshKey}
+							emptyTitle="No comments yet"
+							emptyDescription="Comments about this medical claim will appear here."
+						/>
+					) : undefined
+				}
+				auditSection={
+					<AuditLogSection
+						subjectType="MEDICAL_CLAIM"
+						subjectId={resolvedClaimId}
+						entityName="medical claim"
+						refreshKey={refreshKey}
+						emptyTitle="No medical claim activity yet"
+						emptyDescription="Medical claim activity will appear here."
+					/>
+				}
 				onBack={() => navigate(-1)}
 			/>
 		);
+
 	}
 
-	return <PageSectionLayout>{content}</PageSectionLayout>;
+	const pageTitle = claimView.referenceNumber
+		? `Medical Claim ${claimView.referenceNumber}`
+		: "Medical Claim";
+
+	return (
+		<PageSectionLayout>
+			<PageHeader
+				headerText="Medical Claim Details"
+				navigation={{
+					variant: "breadcrumbs",
+					ariaLabel: "Medical claim location",
+					breadcrumbs: [
+						{ label: "Home Screen", href: "/" },
+						{ label: "Medical Reimbursement", href: "/medi-claim/listing" },
+						{ label: pageTitle },
+					],
+					separator: "›",
+				}}
+			/>
+			{content}
+		</PageSectionLayout>
+	);
 };
 
 export default ReimbursementPage;

@@ -13,8 +13,11 @@ export type MedicalClaimStatus =
 	| "CLARIFICATION_REQUESTED"
 	| "APPROVED"
 	| "REJECTED"
-	| "CLOSED";
+	| "CLOSED"
+	/** Started for a year that ended before the retiree submitted. */
+	| "EXPIRED";
 
+import type { ClaimYearEnd } from "./yearEnd.types";
 import type { PendingOn } from "../../../utils/statusAlert.helper";
 
 /** Shape returned by resolveMedicalClaimPendingOn (see utils/statusAlert.helper). */
@@ -86,6 +89,8 @@ export interface MedicalClaimBill {
 	id: string;
 	claimHead: string;
 	billNo?: string | null;
+	/** SELF | SPOUSE — who the bill is for. */
+	patient?: string | null;
 	billName?: string | null;
 	billDate?: string | null;
 	amount?: number | string | null;
@@ -118,6 +123,21 @@ export interface MedicalClaimDetail extends MedicalClaimListItem {
 	bills: MedicalClaimBill[];
 
 	liveEligibility?: LiveEligibility | null;
+
+	/**
+	 * This year's retiree-list entry the claim belongs to. Absent / null for
+	 * claims made before the list existed: those keep the old behaviour.
+	 */
+	enrollment?: MedicalClaimEnrollmentInfo | null;
+	/** Year-end reminder info for a claim still waiting for the retiree (public form only). */
+	yearEnd?: ClaimYearEnd | null;
+}
+
+export interface MedicalClaimEnrollmentInfo {
+	financialYear: number;
+	/** Spouse premium paid. false = only SELF claims are allowed. */
+	spouseCovered: boolean;
+	spouseName?: string | null;
 }
 
 export interface MedicalClaimMutationResponse {

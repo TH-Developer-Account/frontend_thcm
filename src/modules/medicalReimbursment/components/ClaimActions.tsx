@@ -117,11 +117,12 @@ export const ClaimActions = ({
 	};
 
 	const overLimitNotice = isOverLimit ? (
-		<p role="alert" className="text-xs font-medium leading-snug text-red-700">
-			You can't submit this claim because it is{" "}
-			{currencyFormatter.format(overBy)} above your available limit. Reduce or
-			remove bills to continue. You can still save it as a draft.
-		</p>
+		<Alert
+			type="banner"
+			variant="error"
+			title="This claim can't be submitted"
+			description={`It is ${currencyFormatter.format(overBy)} above your available limit. Reduce or remove bills to continue. You can still save it as a draft.`}
+		/>
 	) : null;
 
 	const stackedButtons = (

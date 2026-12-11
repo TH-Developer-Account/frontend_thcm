@@ -8,6 +8,7 @@ import {
 	FilePenLine,
 	FileSpreadsheet,
 	GitBranch,
+	History,
 	Lock,
 	MessageSquareText,
 	RefreshCcw,
@@ -24,7 +25,6 @@ import FormInput from "../../../components/forms/FormInput";
 import Radio from "../../../components/forms/Radio";
 import SelectInput from "../../../components/forms/SelectInput";
 import {
-	COVERAGE_OPTIONS,
 	ReimbursementClaimFormContext,
 	currencyFormatter,
 	toDatePickerValue,
@@ -33,6 +33,7 @@ import {
 	useReimbursementClaimFormContext,
 	type UseReimbursementClaimFormArgs,
 } from "../hooks/useReimbursementClaimForm";
+import ClaimActions, { useHasClaimActions } from "./ClaimActions";
 import ClaimHeadEntryTable from "./ClaimHeadEntryTable";
 import EligibilitySidePanel from "./EligibilitySidePanel";
 import PdfPreviewModal from "./PdfPreviewModal";
@@ -42,6 +43,7 @@ import ActionMenu from "../../../components/common/ActionMenu";
 import { Alert } from "../../../components/common/Alert";
 import type { AlertVariant } from "../../../components/common/common.types";
 import { formatDate } from "../../../utils/format";
+import DetailPageLayout from "../../../layout/DetailPageLayout";
 import { MEDICLAIM_BACKEND } from "../utils/mediclaimBackend.config";
 import { MAX_REASON_LENGTH } from "../utils/reimbursementClaim.schemas";
 // Shared approve / clarify footer. Adjust this path if the component lives
@@ -71,6 +73,11 @@ export type ReimbursementClaimFormProps = UseReimbursementClaimFormArgs & {
 	commentsSection?: ReactNode;
 	auditSection?: ReactNode;
 	workflowSection?: ReactNode;
+	/**
+	 * Show the approver / close actions in a right-hand column (sticky, next to
+	 * the claim) instead of in the card footer. Claimant buttons stay in the footer.
+	 */
+	actionsInSide?: boolean;
 	/** Accepted for call-site compatibility; the form renders its own layout. */
 	children?: ReactNode;
 };
@@ -100,6 +107,7 @@ const ReimbursementClaimFormContent = ({
 	commentsSection,
 	auditSection,
 	workflowSection,
+	actionsInSide = false,
 }: ReimbursementClaimFormContentProps) => {
 	const {
 		values,
@@ -134,6 +142,8 @@ const ReimbursementClaimFormContent = ({
 		hasApproveStageAction,
 		hasClarifyStageAction,
 		hasCloseAction,
+		coverageOptions,
+		spouseCovered,
 		handleChange,
 		handleSubmit,
 		handleSaveDraft,
@@ -207,7 +217,7 @@ const ReimbursementClaimFormContent = ({
 	// `w-full` makes the grid span the whole card even when the parent
 	// secondary-header is a flex container.
 	const headerFields = (
-		<div className="grid w-full grid-cols-1 gap-5 px-5 py-4 xl:grid-cols-[minmax(0,1fr)_420px]">
+		<div className="flex w-full flex-col gap-5 px-5 py-4">
 			{/* Employee / claim information */}
 			<div className="min-w-0">
 				<div className="mb-4 flex items-center gap-2">
@@ -217,7 +227,7 @@ const ReimbursementClaimFormContent = ({
 					</h3>
 				</div>
 
-				<div className="grid grid-cols-1 gap-x-4 gap-y-4 md:grid-cols-2 2xl:grid-cols-3">
+				<div className="grid grid-cols-1 gap-x-4 gap-y-4 md:grid-cols-2 xl:grid-cols-4">
 					<FormInput
 						mode="view"
 						name="employeeName"
@@ -278,21 +288,40 @@ const ReimbursementClaimFormContent = ({
 						}
 					/>
 
-					<Radio
-						groupLabel="Coverage Type"
-						name="coverageType"
-						options={COVERAGE_OPTIONS}
-						selectedValue={values.coverageType}
-						disabled={isReadOnly}
-						error={errors.coverageType}
-						required
-						onChange={(value) =>
-							handleChange(
-								"coverageType",
-								value as (typeof COVERAGE_OPTIONS)[number]["value"],
-							)
-						}
-					/>
+					{isReadOnly ? (
+						<FormInput
+							mode="view"
+							name="coverageType"
+							label="Coverage Type"
+							value={
+								coverageOptions.find(
+									(option) => option.value === values.coverageType,
+								)?.label ?? "--"
+							}
+							readOnly
+						/>
+					) : (
+						<Radio
+							groupLabel="Coverage Type"
+							name="coverageType"
+							options={coverageOptions}
+							selectedValue={values.coverageType}
+							error={errors.coverageType}
+							required
+							onChange={(value) =>
+								handleChange(
+									"coverageType",
+									value as (typeof coverageOptions)[number]["value"],
+								)
+							}
+						/>
+					)}
+					{spouseCovered === false && canEditClaimForm ? (
+						<p className="-mt-2 text-xs text-slate-500">
+							Spouse cover is not active this financial year (spouse premium not
+							paid), so only Self claims can be made.
+						</p>
+					) : null}
 
 					{showSpouse ? (
 						<FormInput
@@ -312,7 +341,7 @@ const ReimbursementClaimFormContent = ({
 			</div>
 
 			{/* Eligibility summary */}
-			<EligibilitySidePanel className="min-w-0 xl:self-stretch" />
+			<EligibilitySidePanel className="min-w-0" />
 		</div>
 	);
 
@@ -424,7 +453,7 @@ const ReimbursementClaimFormContent = ({
 					},
 				]
 			: []),
-		...(auditSection
+		...(auditSection && !actionsInSide
 			? [
 					{
 						id: "audit",
@@ -437,7 +466,8 @@ const ReimbursementClaimFormContent = ({
 			: []),
 	];
 
-	const canShowClose = canClose && hasCloseAction;
+	// With actionsInSide the approver / close controls move to the side column.
+	const canShowClose = !actionsInSide && canClose && hasCloseAction;
 	const showButtons =
 		canEditClaimForm || canApprove || canClarify || canShowClose;
 
@@ -491,10 +521,11 @@ const ReimbursementClaimFormContent = ({
 	).length;
 
 	const isApproverFooter =
-		(canApprove && hasApproveStageAction) ||
-		(canClarify && hasClarifyStageAction);
+		!actionsInSide &&
+		((canApprove && hasApproveStageAction) ||
+			(canClarify && hasClarifyStageAction));
 
-	return (
+	const claimCard = (
 		<div className="flex flex-col gap-3">
 			<form
 				className="flex min-w-0 flex-col gap-2"
@@ -674,17 +705,11 @@ const ReimbursementClaimFormContent = ({
 					secondaryHeader={
 						<div className="flex w-full min-w-0 flex-col gap-3">
 							{submittedMessage ? (
-								<div
-									className="flex items-start gap-2 rounded-md border border-line bg-surface-readonly p-3 text-sm text-iron"
-									role="status"
-								>
-									<CheckCircle2
-										aria-hidden="true"
-										className="shrink-0"
-										size={18}
-									/>
-									<span>{submittedMessage}</span>
-								</div>
+								<Alert
+									type="banner"
+									variant="success"
+									title={submittedMessage}
+								/>
 							) : null}
 							{headerFields}
 						</div>
@@ -702,6 +727,55 @@ const ReimbursementClaimFormContent = ({
 				onClose={onClosePdfPreview}
 			/>
 		</div>
+	);
+
+	if (!actionsInSide) return claimCard;
+
+	return (
+		<DetailPageLayout>
+			<DetailPageLayout.Body>
+				<DetailPageLayout.Main>{claimCard}</DetailPageLayout.Main>
+				<ReviewerActionsSide audit={auditSection} />
+			</DetailPageLayout.Body>
+		</DetailPageLayout>
+	);
+};
+
+/**
+ * Right-hand column: Approve / Send for Clarification (or Close Claim) with
+ * the audit trail underneath. Renders nothing when there is neither, so the
+ * claim keeps the full width.
+ */
+const ReviewerActionsSide = ({ audit }: { audit?: ReactNode }) => {
+	const hasActions = useHasClaimActions("reviewer");
+	if (!hasActions && !audit) return null;
+	return (
+		<DetailPageLayout.Side
+			label="Approval actions and audit trail"
+			// width="22rem"
+			sticky={false}
+		>
+			<div className="flex flex-col gap-4">
+				{hasActions ? <ClaimActions variant="reviewer" card /> : null}
+				{audit ? (
+					<Card
+						// className="cpp-view-panel"
+						accordion
+						defaultExpanded
+						title={
+							<span className="cpp-view-panel-title">
+								<History size={15} aria-hidden="true" />
+								Audit Trail
+							</span>
+						}
+						padding="none"
+						bodyClassName="cpp-view-panel-body"
+					>
+						{audit}
+					</Card>
+				) : null}
+			</div>
+		</DetailPageLayout.Side>
 	);
 };
 
@@ -721,6 +795,7 @@ const ReimbursementClaimForm = (props: ReimbursementClaimFormProps) => {
 		commentsSection,
 		auditSection,
 		workflowSection,
+		actionsInSide,
 		children: _children,
 		...formArgs
 	} = props;
@@ -742,6 +817,7 @@ const ReimbursementClaimForm = (props: ReimbursementClaimFormProps) => {
 				commentsSection={commentsSection}
 				auditSection={auditSection}
 				workflowSection={workflowSection}
+				actionsInSide={actionsInSide}
 				statusBanner={showAlertBanner ? statusBanner : null}
 			/>
 		</ReimbursementClaimFormContext.Provider>

@@ -20,13 +20,22 @@ const GuestReimbursementPage = () => {
 
 	const breadcrumbs = (
 		<PageHeader
-			headerText={isCreateMode ? "New Medical Reimbursement Claim" : "Medical Reimbursement Form"}
+			headerText={
+				isCreateMode
+					? "New Medical Reimbursement Claim"
+					: "Medical Reimbursement Form"
+			}
 			navigation={{
 				variant: "breadcrumbs",
 				ariaLabel: "Medical reimbursement form",
 				breadcrumbs: [
-					{ label: "Medical Reimbursement Forms", href: "/guest/medi-claim/listing" },
-					{ label: isCreateMode ? "Create Claim" : "Medical Reimbursement Form" },
+					{
+						label: "Medical Reimbursement Forms",
+						href: "/guest/medi-claim/listing",
+					},
+					{
+						label: isCreateMode ? "Create Claim" : "Medical Reimbursement Form",
+					},
 				],
 				separator: "›",
 			}}
@@ -36,7 +45,10 @@ const GuestReimbursementPage = () => {
 	if (guestClaim.isLoading) {
 		return (
 			<PageSectionLayout>
-				<p role="status" className="px-4 py-10 text-center text-sm text-fg-muted">
+				<p
+					role="status"
+					className="px-4 py-10 text-center text-sm text-fg-muted"
+				>
 					Loading medical reimbursement claim…
 				</p>
 			</PageSectionLayout>
@@ -72,11 +84,12 @@ const GuestReimbursementPage = () => {
 				{breadcrumbs}
 				<Alert
 					variant="info"
-					title="New claims are started by HR"
+					title="You can't start a new claim right now"
 					description={
-						MEDICLAIM_BACKEND.guestCreateClaim
+						guestClaim.cannotCreateReason ??
+						(MEDICLAIM_BACKEND.guestCreateClaim
 							? "Your first medical claim is started by HR — you'll receive an email with a link to the claim form. After that you can raise new claims from here."
-							: "New medical claims are started by HR — you'll receive an email with a link to the claim form. Please contact HR to raise a new claim."
+							: "New medical claims are started by HR — you'll receive an email with a link to the claim form. Please contact HR to raise a new claim.")
 					}
 				/>
 			</PageSectionLayout>
@@ -104,6 +117,10 @@ const GuestReimbursementPage = () => {
 						: "Your claim has been resubmitted for approval."
 				}
 				initialValues={guestClaim.initialValues}
+				spouseCovered={guestClaim.spouseCovered}
+				eligibilityPendingAmount={guestClaim.holdProps.eligibilityPendingAmount}
+				hospitalisationSummary={guestClaim.holdProps.hospitalisationSummary}
+				subLimits={guestClaim.holdProps.subLimits}
 				initialLineItems={guestClaim.initialLineItems}
 				statusLabel={guestClaim.detail?.status}
 				correctionReason={guestClaim.correctionReason}

@@ -30,6 +30,7 @@ import {
 
 import {
 	HOSPITALISATION_CLAIM_HEAD,
+	PATIENT_OPTIONS,
 	getClaimHeadOptions,
 } from "../utils/claimHead.constants";
 import {
@@ -40,6 +41,7 @@ import {
 	type ClaimHeadRow,
 	type ClaimHeadValidationErrors,
 	type CoverageType,
+	type EgSubLimits,
 	type GradeOption,
 	type HospitalisationSummary,
 	type ReimbursementClaimActor,
@@ -161,6 +163,16 @@ export interface UseReimbursementClaimFormArgs {
 	 * nothing used.
 	 */
 	hospitalisationSummary?: HospitalisationSummary | null;
+	/**
+	 * EG sub-limits (API: liveEligibility.subLimits) — dental, health
+	 * check-up and spectacles. They sit inside the regular limit.
+	 */
+	subLimits?: EgSubLimits | null;
+	/**
+	 * From this year's retiree list. false = spouse premium not paid, so only
+	 * Self cover can be chosen. null / undefined = no list entry: no limit.
+	 */
+	spouseCovered?: boolean | null;
 	/** Label for the eligibility year, e.g. "FY 2026-27". */
 	eligibilityPeriodLabel?: string;
 	/** true → submit is blocked when the claimed total exceeds the balance. */
@@ -353,6 +365,8 @@ export function useReimbursementClaimForm({
 	correctionReason,
 	eligibilityPendingAmount,
 	hospitalisationSummary,
+	subLimits,
+	spouseCovered,
 	eligibilityPeriodLabel,
 	enforceEligibilityLimit = true,
 }: UseReimbursementClaimFormArgs) {
@@ -601,6 +615,9 @@ export function useReimbursementClaimForm({
 				heldAmount,
 				hospitalisationRemainingAmount: hospitalisation?.remaining,
 				hospitalisationHeldAmount: hospitalisation?.held,
+				// Only EG grades have sub-limits.
+				subLimits: allowsHospitalisation ? subLimits : null,
+				spouseCovered,
 				// Without a known cap we can't know the limit, so don't block.
 				enforceRemaining:
 					enforceEligibilityLimit && resolvedEligibleAmount !== null,
@@ -614,7 +631,30 @@ export function useReimbursementClaimForm({
 			hospitalisation?.held,
 			hospitalisation?.remaining,
 			resolvedEligibleAmount,
+			spouseCovered,
+			subLimits,
 		],
+	);
+
+	// Spouse premium not paid -> Self is the only cover on offer.
+	const coverageOptions = useMemo(
+		() =>
+			spouseCovered === false
+				? COVERAGE_OPTIONS.filter((option) => option.value === "SELF")
+				: COVERAGE_OPTIONS,
+		[spouseCovered],
+	);
+
+	// Who a spectacles bill can be for, given the claim's cover.
+	const patientOptions = useMemo(
+		() =>
+			PATIENT_OPTIONS.filter(
+				(option) =>
+					values.coverageType === "BOTH" ||
+					values.coverageType === "" ||
+					option.value === values.coverageType,
+			),
+		[values.coverageType],
 	);
 	const rowSchema = useMemo(
 		() =>
@@ -1392,6 +1432,14 @@ export function useReimbursementClaimForm({
 		allowsHospitalisation,
 		/** Separate hospitalisation limit; null for non-EG grades. */
 		hospitalisation,
+		/** EG sub-limits (dental / check-up / spectacles); null for other grades. */
+		subLimits: allowsHospitalisation ? (subLimits ?? null) : null,
+		/** true / false from the retiree list; null = not on a list (no rule). */
+		spouseCovered: spouseCovered ?? null,
+		/** Cover choices on offer (Self only when the spouse premium is unpaid). */
+		coverageOptions,
+		/** Who a spectacles bill can be for, given the chosen cover. */
+		patientOptions,
 		/** Bills on this claim split by bucket. */
 		standardTotal,
 		hospitalisationTotal,

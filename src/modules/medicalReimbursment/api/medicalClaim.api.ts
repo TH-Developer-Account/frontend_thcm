@@ -11,8 +11,7 @@ import type {
 	MedicalClaimMutationResponse,
 	ReviewedBill,
 } from "../types/medicalClaimListing.types";
-import { createExportApi, createImportApi } from "../../../common/common.api";
-import type { MedicalClaimImportError } from "../types/medicalClaimInitiation.types";
+import { createExportApi } from "../../../common/common.api";
 import {
 	MEDICLAIM_BACKEND,
 	MEDICLAIM_MAX_PAGE_SIZE,
@@ -21,11 +20,6 @@ import {
 const MEDICAL_CLAIM_URL = "/medi-claim";
 const medicalExportApi = createExportApi(`${MEDICAL_CLAIM_URL}/export`, {
 	enqueuePath: "",
-});
-const medicalImportApi = createImportApi<MedicalClaimImportError>("/import", {
-	enqueuePath: "/medical-claims",
-	statusPath: "/status/medical-claims",
-	statusJobIdMode: "query",
 });
 
 type ApiDataResponse<T> = {
@@ -288,10 +282,6 @@ export const medicalClaimApi = {
 		);
 		return url;
 	},
-
-	// --- Import (shared factory) ---
-	enqueueInitiationImport: medicalImportApi.enqueueImport,
-	getInitiationImportStatus: medicalImportApi.getImportStatus,
 
 	// --- Export (shared factory) ---
 	enqueueListingExport: medicalExportApi.enqueueBulkExport,

@@ -9,6 +9,9 @@ const ReimbursementPage = lazy(
 const MedicalClaimListingPage = lazy(
 	() => import("../modules/medicalReimbursment/pages/MedicalClaimListingPage"),
 );
+const MedicalEnrollmentPage = lazy(
+	() => import("../modules/medicalReimbursment/pages/MedicalEnrollmentPage"),
+);
 const MedicalClaimInitiationPage = lazy(
 	() =>
 		import("../modules/medicalReimbursment/pages/MedicalClaimInitiationPage"),
@@ -21,6 +24,8 @@ export default function MedicalRoutes() {
 				<Route path="listing" element={<MedicalClaimListingPage />} />
 
 				<Route path="initiate" element={<MedicalClaimInitiationPage />} />
+
+				<Route path="enrollment" element={<MedicalEnrollmentPage />} />
 
 				{/* Initiation list = the "Awaiting employee" tab of the listing. */}
 				<Route
