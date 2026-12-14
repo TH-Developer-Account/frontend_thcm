@@ -58,6 +58,7 @@ type EpcMasters = {
   vertical?: Option[];
   eventNames?: Option[];
   budgetMasters?: Option[];
+  currentFiscalYear?: String;
 };
 
 /**
@@ -240,11 +241,13 @@ export default function EpcFormFields({
   }, [selectedDepartment, masters?.vertical]);
 
   const budgetCodeOptions = React.useMemo<Option[]>(() => {
-    return (masters?.budgetMasters ?? []).map((budget) => ({
-      ...budget,
-      value: budget.value,
-      label: budget.code || budget.label || budget.value,
-    }));
+    return (masters?.budgetMasters ?? [])
+      .filter((each) => each.fiscalYear === masters?.currentFiscalYear)
+      .map((budget) => ({
+        ...budget,
+        value: budget.value,
+        label: budget.code || budget.label || budget.value,
+      }));
   }, [masters?.budgetMasters]);
 
   /** Zone (region option `value`) a budget belongs to; null = head-office budget. */
@@ -267,6 +270,7 @@ export default function EpcFormFields({
   // zone budget sets the zone).
   const budgetDescriptionOptions = React.useMemo<Option[]>(() => {
     return (masters?.budgetMasters ?? [])
+      .filter((each) => each.fiscalYear === masters?.currentFiscalYear)
       .filter((budget) => {
         if (!selectedRegionId) return true;
 
