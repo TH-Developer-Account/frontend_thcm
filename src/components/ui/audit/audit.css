@@ -184,16 +184,22 @@
 		min-width: 0;
 	}
 
+	/* The list scrolls inside its own padding (--space-3), so a header stuck at
+	   top:0 floated below the edge and entries showed through above it. Stick
+	   at the true top instead, and pad the header back down so its text keeps
+	   its place. It paints the same colour as the list, fully opaque. */
 	.audit-timeline-date {
 		position: sticky;
-		top: 0;
-		z-index: 1;
+		top: calc(var(--space-3) * -1);
+		z-index: 2;
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
-		margin: 0 0 var(--space-2);
-		padding: var(--space-1) var(--space-1);
-		background-color: var(--color-bg-surface);
+		margin: calc(var(--space-3) * -1) calc(var(--space-3) * -1) var(--space-2);
+		padding: calc(var(--space-3) + var(--space-1)) var(--space-4) var(--space-2);
+		background-color: var(--comment-panel-bg, var(--color-bg-surface));
+		border-bottom: var(--border-width-default) solid
+			var(--color-border-subtle, transparent);
 		color: var(--color-text-secondary);
 		font-size: var(--font-size-xs);
 		font-weight: var(--font-weight-semibold);

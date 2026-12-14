@@ -17,6 +17,7 @@ import type {
 } from "../types/medicalClaimListing.types";
 import {
 	MEDICAL_CLAIM_LISTING_FILTER_TABS,
+	MEDICAL_CLAIM_ALL_CLAIMS_TAB,
 	type MedicalClaimStatusFilter,
 	type MedicalClaimStatusOption,
 } from "../utils/medicalClaimListing.constants";
@@ -45,6 +46,8 @@ interface MedicalClaimListingTableProps {
 	onViewRow: (row: MedicalClaimListingRow) => void;
 	onExport: () => void;
 	isExporting?: boolean;
+	/** Admins only: shows the read-only "All claims" tab. */
+	canViewAllClaims?: boolean;
 }
 
 const SKELETON_ROW_COUNT = 8;
@@ -54,6 +57,7 @@ const SEARCH_PLACEHOLDER: Record<MedicalClaimListingTab, string> = {
 	claims: "Search by employee, reference or ticket number",
 	pendingOnMe: "Search by employee, reference or ticket number",
 	approvedByMe: "Search by employee, reference or ticket number",
+	allClaims: "Search by employee, reference or ticket number",
 };
 
 export default function MedicalClaimListingTable({
@@ -79,8 +83,17 @@ export default function MedicalClaimListingTable({
 	onViewRow,
 	onExport,
 	isExporting,
+	canViewAllClaims = false,
 }: MedicalClaimListingTableProps) {
-	const columns = useMemo(
+	const tabItems = useMemo(
+			() =>
+				canViewAllClaims
+					? [...MEDICAL_CLAIM_LISTING_FILTER_TABS, MEDICAL_CLAIM_ALL_CLAIMS_TAB]
+					: [...MEDICAL_CLAIM_LISTING_FILTER_TABS],
+			[canViewAllClaims],
+		);
+
+		const columns = useMemo(
 		() =>
 			getMedicalClaimListingColumns({ onView: onViewRow, tab: selectedFilter }),
 		[onViewRow, selectedFilter],
@@ -93,7 +106,7 @@ export default function MedicalClaimListingTable({
 				<FilterTabs
 					id="medical-claim-listing-filter-tabs"
 					ariaLabel="Filter medical claim listings"
-					items={MEDICAL_CLAIM_LISTING_FILTER_TABS}
+					items={tabItems}
 					value={selectedFilter}
 					onChange={onFilterChange}
 					className="border-b-none px-0 py-0"

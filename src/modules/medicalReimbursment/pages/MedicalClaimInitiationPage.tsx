@@ -1,8 +1,10 @@
 import { Link, useNavigate, useParams } from "react-router-dom";
 
+import { useAuth } from "../../../context/Auth/useAuth";
 import { PageHeader } from "../../../components/ui/PageHeader";
 import PageSectionLayout from "../../../layout/PageSectionLayout";
 import MedicalClaimInitiationForm from "../components/MedicalClaimInitiationForm";
+import { MEDICAL_ENROLLMENT_ACCESS } from "../utils/medical-claim.sidebar";
 import type { MedicalClaimInitiationFormMode } from "../types/medicalClaimInitiation.types";
 
 type MedicalClaimInitiationPageProps = {
@@ -13,6 +15,12 @@ const MedicalClaimInitiationPage = ({
 	mode,
 }: MedicalClaimInitiationPageProps) => {
 	const navigate = useNavigate();
+	const { can } = useAuth();
+	const canOpenEnrollment = can(
+		MEDICAL_ENROLLMENT_ACCESS.action,
+		MEDICAL_ENROLLMENT_ACCESS.app,
+		MEDICAL_ENROLLMENT_ACCESS.module,
+	);
 	const { claimId } = useParams<{ claimId: string }>();
 
 	const isViewMode = mode === "view";
@@ -52,15 +60,20 @@ const MedicalClaimInitiationPage = ({
 			{!isViewMode ? (
 				<p className="mb-3 text-sm text-iron">
 					Start a single claim here. Each employee gets a secure link to submit
-					their claim. To start many at once, upload this year&apos;s list on
-					the{" "}
-					<Link
-						to="/medi-claim/enrollment"
-						className="font-medium text-brand hover:underline"
-					>
-						Retiree Enrollment
-					</Link>{" "}
-					page.
+					their claim.
+					{canOpenEnrollment ? (
+						<>
+							{" "}
+							To start many at once, upload this year&apos;s list on the{" "}
+							<Link
+								to="/medi-claim/enrollment"
+								className="font-medium text-brand hover:underline"
+							>
+								Retiree Enrollment
+							</Link>{" "}
+							page.
+						</>
+					) : null}
 				</p>
 			) : null}
 

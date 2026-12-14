@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from "react";
-import { Eye, Mail, Pencil, Send } from "lucide-react";
+import { Eye, KeyRound, Mail, Pencil, Send } from "lucide-react";
 import type { ColumnDef } from "@tanstack/react-table";
 
 import ActionMenu, {
@@ -46,6 +46,8 @@ type ColumnHandlers = {
 	onEdit: (row: EnrollmentRow) => void;
 	onView: (row: EnrollmentRow) => void;
 	onResend: (row: EnrollmentRow) => void;
+	/** Administrators only: correct a locked email / mobile. */
+	onChangeContact?: (row: EnrollmentRow) => void;
 };
 
 const getColumns = ({
@@ -55,6 +57,7 @@ const getColumns = ({
 	onEdit,
 	onView,
 	onResend,
+	onChangeContact,
 }: ColumnHandlers): ColumnDef<EnrollmentRow>[] => [
 	{
 		accessorKey: "ticketNumber",
@@ -226,6 +229,13 @@ const getColumns = ({
 					Icon: Pencil,
 					onClick: onEdit,
 				},
+				{
+					id: "change-contact",
+					label: "Change email / mobile",
+					Icon: KeyRound,
+					hidden: !onChangeContact || item.claimCount === 0,
+					onClick: (row) => onChangeContact?.(row),
+				},
 			];
 
 			return (
@@ -263,6 +273,8 @@ type EnrollmentListingTableProps = {
 	onEdit: (row: EnrollmentRow) => void;
 	onView: (row: EnrollmentRow) => void;
 	onResend: (row: EnrollmentRow) => void;
+	/** Administrators only. Omit for everyone else. */
+	onChangeContact?: (row: EnrollmentRow) => void;
 	/** Shown instead of the empty message when the year has no list yet. */
 	yearLabel: string;
 	/** Extra controls in the card header, left of the search (year picker, Initiate all). */
@@ -294,6 +306,7 @@ export default function EnrollmentListingTable({
 	onEdit,
 	onView,
 	onResend,
+	onChangeContact,
 	yearLabel,
 	toolbar,
 }: EnrollmentListingTableProps) {
@@ -306,8 +319,17 @@ export default function EnrollmentListingTable({
 				onEdit,
 				onView,
 				onResend,
+				onChangeContact,
 			}),
-		[canInitiate, initiatingId, onEdit, onInitiate, onResend, onView],
+		[
+			canInitiate,
+			initiatingId,
+			onChangeContact,
+			onEdit,
+			onInitiate,
+			onResend,
+			onView,
+		],
 	);
 
 	const tabs = useMemo(

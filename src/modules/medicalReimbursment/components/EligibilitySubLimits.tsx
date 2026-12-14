@@ -33,9 +33,12 @@ type EligibilitySubLimitsProps = {
 };
 
 /**
- * EG sub-limits (dental, health check-up, spectacles). They are part of the
- * non-hospitalisation limit, so this block only shows how much of each is
- * used. Renders nothing for grades without sub-limits.
+ * EG sub-limits (dental, health check-up, spectacles). They sit inside the
+ * non-hospitalisation limit. Each capped head shows what is already used; when
+ * this claim has bills for it, the lines below show what this claim takes and
+ * what is left after it. The figures use the same numbers as the add-time
+ * check, so the panel and the error message never disagree.
+ * Renders nothing for grades without sub-limits.
  */
 const EligibilitySubLimits = ({ className = "" }: EligibilitySubLimitsProps) => {
 	const { subLimits, savedClaims } = useReimbursementClaimFormContext();
@@ -70,14 +73,31 @@ const EligibilitySubLimits = ({ className = "" }: EligibilitySubLimitsProps) => 
 				Sub-limits · included in the non-hospitalisation limit
 			</p>
 			{rows.map(({ label, bucket, claiming }) => {
-				const over = bucket.used + claiming > bucket.annualCap + 0.001;
+				const left = round2(bucket.availableAmount - claiming);
+				const over = left < -0.001;
 				return (
-					<Line
-						key={label}
-						label={`${label} (max ${format(bucket.annualCap)})`}
-						value={`${format(Math.min(bucket.used + claiming, bucket.annualCap))} used`}
-						valueClassName={over ? "text-red-700" : "text-iron-dark"}
-					/>
+					<div key={label}>
+						<Line
+							label={`${label} (max ${format(bucket.annualCap)})`}
+							value={`${format(bucket.used)} used`}
+						/>
+						{claiming > 0 ? (
+							<>
+								<Line
+									label="This claim"
+									value={`− ${format(claiming)}`}
+									valueClassName={over ? "text-red-700" : "text-orange-700"}
+								/>
+								<Line
+									label={over ? "Over by" : "Left after this claim"}
+									value={format(Math.abs(left))}
+									valueClassName={over ? "text-red-700" : "text-iron-dark"}
+								/>
+							</>
+						) : (
+							<Line label="Available" value={format(bucket.availableAmount)} />
+						)}
+					</div>
 				);
 			})}
 			<Line

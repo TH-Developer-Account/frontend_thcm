@@ -138,6 +138,14 @@ export const breadcrumbRoutes: BreadcrumbRoute[] = [
 		],
 	},
 	{
+		pattern: "/medi-claim/enrollment/add",
+		getBreadcrumbs: () => [
+			{ label: "Medical Claims", href: "/medi-claim/listing" },
+			{ label: "Retiree Enrollment", href: "/medi-claim/enrollment" },
+			{ label: "Add retirees" },
+		],
+	},
+	{
 		pattern: "/medi-claim/initiate",
 		getBreadcrumbs: () => [
 			{ label: "Medical Claims", href: "/medi-claim/listing" },

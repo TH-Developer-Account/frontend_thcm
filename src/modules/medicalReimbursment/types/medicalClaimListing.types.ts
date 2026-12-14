@@ -4,7 +4,9 @@ export type MedicalClaimListingTab =
 	| "initiation"
 	| "claims"
 	| "pendingOnMe"
-	| "approvedByMe";
+	| "approvedByMe"
+	/** Admins only: every claim, read-only (no actions). */
+	| "allClaims";
 
 /** Statuses the backend can return (see mediclaim.validation.ts). */
 export type MedicalClaimStatus =

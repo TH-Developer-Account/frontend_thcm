@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { Send } from "lucide-react";
+import { Send, UserPlus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import PageSectionLayout from "../../../layout/PageSectionLayout";
@@ -8,11 +8,11 @@ import { Alert } from "../../../components/common/Alert";
 import Button from "../../../components/common/Button";
 import SelectInput from "../../../components/forms/SelectInput";
 import type { Option } from "../../../components/forms/input.types";
-import { useToast } from "../../../context/Auth/AuthContext";
+import { useAuth, useToast } from "../../../context/Auth/AuthContext";
 import { getApiErrorMessage } from "../../../utils/apiError.helper";
 
 import EnrollmentListingTable from "../components/EnrollmentListingTable";
-import EnrollmentImportCard from "../components/EnrollmentImportCard";
+import EnrollmentContactDialog from "../components/EnrollmentContactDialog";
 import EnrollmentFormDialog from "../components/EnrollmentFormDialog";
 import YearEndBanner from "../components/YearEndBanner";
 import InitiateAllDialog from "../components/InitiateAllDialog";
@@ -27,8 +27,9 @@ import {
 import type { EnrollmentRow } from "../types/medicalEnrollment.types";
 
 /**
- * The yearly retiree list. HR uploads it once a year (or adds people by
- * hand); claims are started from here, one at a time or all at once.
+ * The yearly retiree list. Retirees are added on the "Add retirees" page
+ * (HR and administrators); claims are started from here, one at a time or
+ * all at once.
  */
 export default function MedicalEnrollmentPage() {
 	const listing = useMedicalEnrollmentListing();
@@ -36,11 +37,17 @@ export default function MedicalEnrollmentPage() {
 	const navigate = useNavigate();
 	const { showToast } = useToast();
 	const resendLink = useResendMedicalClaimLinkMutation();
+	const { isSuperAdmin, canManageApp } = useAuth();
+	const isAdmin = isSuperAdmin || canManageApp("MEDICAL_CLAIM");
 
 	const [initiateAllOpen, setInitiateAllOpen] = useState(false);
 	const [editing, setEditing] = useState<EnrollmentRow | null>(null);
+	const [changingContact, setChangingContact] = useState<EnrollmentRow | null>(
+		null,
+	);
 
-	const { financialYear, currentFinancialYear, isCurrentYear, yearEnd } = listing;
+	const { financialYear, currentFinancialYear, isCurrentYear, yearEnd } =
+		listing;
 
 	const yearOptions: Option[] =
 		currentFinancialYear === null
@@ -120,10 +127,6 @@ export default function MedicalEnrollmentPage() {
 				<YearEndBanner yearEnd={yearEnd} className="mb-3" />
 			) : null}
 
-			<div className="mb-4">
-				<EnrollmentImportCard financialYear={financialYear} />
-			</div>
-
 			<EnrollmentListingTable
 				tab={listing.tab}
 				onTabChange={listing.handleTabChange}
@@ -150,16 +153,22 @@ export default function MedicalEnrollmentPage() {
 				onEdit={openEdit}
 				onView={viewClaim}
 				onResend={resend}
-				yearLabel={financialYear ? `FY ${financialYearLabel(financialYear)}` : "this year"}
+				onChangeContact={isAdmin ? setChangingContact : undefined}
+				yearLabel={
+					financialYear
+						? `FY ${financialYearLabel(financialYear)}`
+						: "this year"
+				}
 				toolbar={
 					<>
 						<div className="w-48">
 							<SelectInput<Option>
 								inputId="enrollment-financial-year"
-								label="Financial year"
+								// label="Financial year"
 								options={yearOptions}
 								value={
-									yearOptions.find((o) => o.value === String(financialYear)) ?? null
+									yearOptions.find((o) => o.value === String(financialYear)) ??
+									null
 								}
 								onChange={(option) =>
 									option && listing.handleYearChange(Number(option.value))
@@ -167,6 +176,18 @@ export default function MedicalEnrollmentPage() {
 								isSearchable={false}
 							/>
 						</div>
+						<Button
+							type="button"
+							text="Add retirees"
+							Icon={UserPlus}
+							iconPosition="left"
+							iconSize={16}
+							appearance="standard"
+							variant="outline"
+							size="sm"
+							disabled={currentFinancialYear === null}
+							onClick={() => navigate("/medi-claim/enrollment/add")}
+						/>
 						<Button
 							type="button"
 							text="Initiate all"
@@ -193,6 +214,10 @@ export default function MedicalEnrollmentPage() {
 				financialYear={financialYear}
 				editing={editing}
 				onClose={() => setEditing(null)}
+			/>
+			<EnrollmentContactDialog
+				row={changingContact}
+				onClose={() => setChangingContact(null)}
 			/>
 			<InitiateAllDialog
 				open={initiateAllOpen}

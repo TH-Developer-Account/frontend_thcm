@@ -12,8 +12,8 @@ import {
  *
  * The server checks again and is the authority; checking here lets HR fix the
  * sheet before it is uploaded. The rules mirror the server's
- * `validateEnrollmentRow`: only ticket number and name are mandatory, every
- * other cell is optional but must be well-formed when filled.
+ * `validateEnrollmentRow`: ticket number, name, grade, email and mobile are
+ * mandatory, every other cell is optional but must be well-formed when filled.
  */
 
 export const MAX_ENROLLMENT_ROWS = 1000;
@@ -22,6 +22,9 @@ export const MAX_ENROLLMENT_ROWS = 1000;
 export const REQUIRED_ENROLLMENT_COLUMNS: EnrollmentImportColumn[] = [
 	"ticketNumber",
 	"employeeName",
+	"grade",
+	"email",
+	"mobile",
 ];
 
 export const ENROLLMENT_COLUMN_LABELS: Record<EnrollmentImportColumn, string> =
@@ -102,6 +105,7 @@ export function resolveEnrollmentColumns(headers: string[]) {
 const NAME_PATTERN = /^[\p{L}][\p{L} .'-]*$/u;
 const TICKET_PATTERN = /^[A-Z0-9-]{2,30}$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const GRADE_PATTERN = /^[A-Z0-9][A-Z0-9 -]{0,19}$/;
 
 const YES = new Set(["yes", "y", "true", "1", "paid", "covered"]);
 const NO = new Set(["no", "n", "false", "0", "unpaid", "notcovered"]);
@@ -213,14 +217,22 @@ export function validateEnrollmentRows(
 			errors.employeeName = "Name may only contain letters, spaces and . ' -";
 		values.employeeName = name;
 
-		if (values.email) {
+		const grade = values.grade.trim().toUpperCase();
+		if (!grade) errors.grade = "Grade is required";
+		else if (!GRADE_PATTERN.test(grade))
+			errors.grade = "Grade may only contain letters, numbers, spaces and hyphens";
+		values.grade = grade;
+
+		if (!values.email.trim()) errors.email = "Email is required";
+		else {
 			const email = normalizeEmail(values.email);
 			if (EMAIL_PATTERN.test(email)) values.email = email;
 			else errors.email = "Invalid email format";
 		}
 
 		let mobile: string | null = null;
-		if (values.mobile) {
+		if (!values.mobile.trim()) errors.mobile = "Mobile is required";
+		else {
 			mobile = normalizeMobile(values.mobile);
 			if (mobile) values.mobile = mobile;
 			else
@@ -247,10 +259,6 @@ export function validateEnrollmentRows(
 			warnings.push("Spouse is covered but no spouse name was given");
 		if (spouseCovered === false && (spousePremium ?? 0) > 0)
 			warnings.push("A spouse premium is listed but spouse covered is NO");
-		if (!values.email || !mobile)
-			warnings.push(
-				"Email or mobile is missing. This retiree can be added, but cannot be initiated until both are filled.",
-			);
 
 		// Same ticket / mobile twice in one file: the first row wins.
 		if (!errors.ticketNumber) {

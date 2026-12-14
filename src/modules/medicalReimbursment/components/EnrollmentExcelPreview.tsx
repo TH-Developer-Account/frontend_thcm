@@ -4,6 +4,9 @@ import type { EnrollmentImportColumn } from "../types/medicalEnrollment.types";
 const REQUIRED: ReadonlySet<EnrollmentImportColumn> = new Set([
 	"ticketNumber",
 	"employeeName",
+	"grade",
+	"email",
+	"mobile",
 ]);
 
 const EXAMPLE_ROWS: Array<Record<EnrollmentImportColumn, string>> = [

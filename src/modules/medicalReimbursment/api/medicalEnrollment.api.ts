@@ -115,6 +115,18 @@ export const medicalEnrollmentApi = {
 		return data;
 	},
 
+	/** Administrators only: correct a locked email / mobile, with a reason. */
+	changeContact: async (
+		id: string,
+		body: { email?: string; mobile?: string; reason: string },
+	): Promise<OneApiResponse> => {
+		const { data } = await ServerAxios.post<OneApiResponse>(
+			`${ENROLLMENT_URL}/${id}/contact`,
+			body,
+		);
+		return data;
+	},
+
 	initiateOne: async (
 		id: string,
 		options?: { allowAdditional?: boolean },

@@ -17,22 +17,25 @@ type Props = {
 	) => void;
 	/** Editing: the ticket number never changes. */
 	ticketLocked?: boolean;
-	/** Editing: a saved mobile cannot change. */
-	mobileLocked?: boolean;
+	/**
+	 * Email and mobile are fixed once a claim has been started for the
+	 * retiree. Only an administrator can correct them (separate dialog).
+	 */
+	contactLocked?: boolean;
 	disabled?: boolean;
 	className?: string;
 };
 
 /**
  * The retiree fields, shared by the "Single" tab of the import card and the
- * edit dialog. Only ticket number and name are required.
+ * edit dialog. Ticket number, name, grade, email and mobile are required.
  */
 export default function EnrollmentFields({
 	values,
 	errors,
 	onChange,
 	ticketLocked = false,
-	mobileLocked = false,
+	contactLocked = false,
 	disabled = false,
 	className = "grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4",
 }: Props) {
@@ -71,9 +74,13 @@ export default function EnrollmentFields({
 				value={values.email}
 				onChange={text("email")}
 				error={errors.email}
-				optional
-				disabled={disabled}
-				helperText="The claim link is sent here. A retiree can change this."
+				required
+				disabled={disabled || contactLocked}
+				helperText={
+					contactLocked
+						? "Fixed once a claim is started. Ask an administrator to change it."
+						: "The claim link is sent here. It can't be changed after initiation."
+				}
 			/>
 			<FormInput
 				label="Mobile"
@@ -81,13 +88,13 @@ export default function EnrollmentFields({
 				value={values.mobile}
 				onChange={text("mobile")}
 				error={errors.mobile}
-				optional
-				disabled={disabled || mobileLocked}
+				required
+				disabled={disabled || contactLocked}
 				maxLength={15}
 				helperText={
-					mobileLocked
-						? "Mobile cannot be changed once it is saved."
-						: "10-digit number starting 6-9."
+					contactLocked
+						? "Fixed once a claim is started. Ask an administrator to change it."
+						: "10-digit number starting 6-9. It is the retiree's login and can't be changed after initiation."
 				}
 			/>
 			<FormInput
@@ -95,10 +102,11 @@ export default function EnrollmentFields({
 				name="grade"
 				value={values.grade}
 				onChange={text("grade")}
-				optional
+				error={errors.grade}
+				required
 				disabled={disabled}
 				placeholder="e.g. EG-1A"
-				helperText="Leave blank to use the grade on record."
+				helperText="Decides the yearly limit."
 			/>
 			<FormInput
 				label="Location"

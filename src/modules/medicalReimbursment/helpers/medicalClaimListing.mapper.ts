@@ -199,6 +199,8 @@ export const getMedicalAuditMessage = (entry: AuditLogEntry): string => {
 				`${actorName} reviewed bill line items.`,
 			MEDICAL_CLAIM_CLOSED: ({ actorName }) =>
 				`${actorName} closed the medical claim.`,
+			MEDICAL_RETIREE_CONTACT_CHANGED: ({ actorName }) =>
+				`${actorName} changed the retiree's email or mobile.`,
 		},
 	});
 };

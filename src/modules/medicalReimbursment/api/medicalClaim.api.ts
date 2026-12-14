@@ -50,6 +50,13 @@ export type BillRemarksPayload = {
 
 type ListingPage = MedicalClaimListingResult;
 
+/**
+ * The admin "All claims" tab reuses the backend's `claims` tab key, which the
+ * page already accepts. Verify it returns every claimant's claims.
+ */
+const toBackendTab = (tab: MedicalClaimListingParams["tab"]): string =>
+	tab === "allClaims" ? "claims" : tab;
+
 const fetchListingPage = async (
 	params: MedicalClaimListingParams,
 ): Promise<ListingPage> => {
@@ -57,7 +64,7 @@ const fetchListingPage = async (
 		MedicalClaimListingApiResponse | MedicalClaimListItem[]
 	>(MEDICAL_CLAIM_URL, {
 		params: {
-			tab: params.tab,
+			tab: toBackendTab(params.tab),
 			search: params.search?.trim() || undefined,
 			...(MEDICLAIM_BACKEND.listingStatusFilter && params.status
 				? { status: params.status }
@@ -284,7 +291,8 @@ export const medicalClaimApi = {
 	},
 
 	// --- Export (shared factory) ---
-	enqueueListingExport: medicalExportApi.enqueueBulkExport,
+	enqueueListingExport: <T extends { tab: MedicalClaimListingParams["tab"] }>(params: T) =>
+		medicalExportApi.enqueueBulkExport({ ...params, tab: toBackendTab(params.tab) }),
 	getExportStatus: medicalExportApi.getExportStatus,
 	downloadExportFile: medicalExportApi.downloadExportFile,
 

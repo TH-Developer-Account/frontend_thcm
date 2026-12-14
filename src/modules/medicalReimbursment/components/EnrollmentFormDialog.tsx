@@ -25,7 +25,10 @@ type Props = {
 	onClose: () => void;
 };
 
-/** Edit one retiree. Adding is done in the import card above the list. */
+/**
+ * Edit one retiree. Adding is done on the "Add retirees" page. Before a claim
+ * is started everything is editable; after that email and mobile are locked.
+ */
 export default function EnrollmentFormDialog({
 	open,
 	financialYear,
@@ -116,7 +119,7 @@ export default function EnrollmentFormDialog({
 					errors={errors}
 					onChange={onChange}
 					ticketLocked
-					mobileLocked={Boolean(editing?.mobile)}
+					contactLocked={(editing?.claimCount ?? 0) > 0}
 					disabled={isSaving}
 					className="grid grid-cols-1 gap-3 sm:grid-cols-2"
 				/>

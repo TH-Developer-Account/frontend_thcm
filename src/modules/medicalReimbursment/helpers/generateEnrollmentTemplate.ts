@@ -45,20 +45,20 @@ const FIELD_GUIDE_ROWS: string[][] = [
 	[
 		"email",
 		"Email",
-		"For initiation",
-		"Can be left blank when the list is uploaded, but a claim link cannot be sent until it is filled. May differ from last year.",
+		"Yes",
+		"The claim link is sent here. Fixed once the claim is initiated (only an administrator can correct it after that).",
 	],
 	[
 		"mobile",
 		"Text",
-		"For initiation",
-		"10-digit Indian mobile starting 6-9. Must be unique in the file. Leave blank if unknown.",
+		"Yes",
+		"10-digit Indian mobile starting 6-9. Must be unique in the file. It is the retiree's login, so it is fixed once the claim is initiated (only an administrator can correct it after that).",
 	],
 	[
 		"grade",
 		"Text",
-		"No",
-		"Grade on record, e.g. EG-1A or TM-3. If blank, the grade already on the retiree's record is used.",
+		"Yes",
+		"Grade, e.g. EG-1A or TM-3. Decides the yearly limit.",
 	],
 	["location", "Text", "No", "Plant or location."],
 	[

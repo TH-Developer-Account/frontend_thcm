@@ -1,6 +1,7 @@
 import { Suspense, lazy } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import FullScreenLoader from "./FullScreenLoader";
+import EnrollmentGuard from "../modules/medicalReimbursment/components/EnrollmentGuard";
 import MedicalClaimInitiationForm from "../modules/medicalReimbursment/components/MedicalClaimInitiationForm";
 
 const ReimbursementPage = lazy(
@@ -11,6 +12,9 @@ const MedicalClaimListingPage = lazy(
 );
 const MedicalEnrollmentPage = lazy(
 	() => import("../modules/medicalReimbursment/pages/MedicalEnrollmentPage"),
+);
+const EnrollmentAddPage = lazy(
+	() => import("../modules/medicalReimbursment/pages/EnrollmentAddPage"),
 );
 const MedicalClaimInitiationPage = lazy(
 	() =>
@@ -25,7 +29,22 @@ export default function MedicalRoutes() {
 
 				<Route path="initiate" element={<MedicalClaimInitiationPage />} />
 
-				<Route path="enrollment" element={<MedicalEnrollmentPage />} />
+				<Route
+					path="enrollment"
+					element={
+						<EnrollmentGuard>
+							<MedicalEnrollmentPage />
+						</EnrollmentGuard>
+					}
+				/>
+				<Route
+					path="enrollment/add"
+					element={
+						<EnrollmentGuard>
+							<EnrollmentAddPage />
+						</EnrollmentGuard>
+					}
+				/>
 
 				{/* Initiation list = the "Awaiting employee" tab of the listing. */}
 				<Route

@@ -67,7 +67,7 @@ export type ReimbursementClaimFormProps = UseReimbursementClaimFormArgs & {
 	/** Signed URL of the PDF being previewed (null = modal closed). */
 	pdfUrl?: string | null;
 	onClosePdfPreview?: () => void;
-	statusBanner?: StatusBanner;
+	statusBanner?: StatusBanner | null;
 	showAlertBanner?: boolean;
 	/** Optional sections rendered after the claim details (supplied by the page). */
 	commentsSection?: ReactNode;

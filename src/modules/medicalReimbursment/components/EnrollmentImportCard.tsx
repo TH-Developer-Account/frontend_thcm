@@ -114,7 +114,7 @@ export default function EnrollmentImportCard({ financialYear }: Props) {
 				<div className="bottom-buttons-bar-between">
 					<span className="text-xs text-zinc-500">
 						Saves the list only. Nobody is emailed until you initiate their
-						claim.
+						claim. All fields marked required must be filled.
 					</span>
 					<div className="bottom-buttons-bar-between">
 						{tab === "single" ? (

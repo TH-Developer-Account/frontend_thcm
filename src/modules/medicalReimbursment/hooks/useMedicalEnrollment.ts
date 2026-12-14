@@ -284,8 +284,9 @@ const NAME = /^[\p{L}][\p{L} .'-]*$/u;
 const TICKET = /^[A-Z0-9-]{2,30}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MOBILE = /^[6-9]\d{9}$/;
+const GRADE = /^[A-Z0-9][A-Z0-9 -]{0,19}$/;
 
-/** Same rules as the upload: only ticket and name are mandatory. */
+/** Same rules as the upload: ticket, name, grade, email and mobile are mandatory. */
 export const validateEnrollmentForm = (
 	values: EnrollmentFormValues,
 	mode: "create" | "edit",
@@ -301,12 +302,18 @@ export const validateEnrollmentForm = (
 	else if (!NAME.test(name))
 		errors.employeeName = "Letters, spaces and . ' - only";
 
+	const grade = values.grade.trim();
+	if (!grade) errors.grade = "Grade is required";
+	else if (!GRADE.test(grade.toUpperCase()))
+		errors.grade = "Letters, numbers, spaces and hyphens only";
+
 	const email = values.email.trim();
-	if (email && !EMAIL.test(email)) errors.email = "Enter a valid email";
+	if (!email) errors.email = "Email is required";
+	else if (!EMAIL.test(email)) errors.email = "Enter a valid email";
 
 	const mobile = values.mobile.replace(/\D/g, "").slice(-10);
-	if (values.mobile.trim() && !MOBILE.test(mobile))
-		errors.mobile = "10-digit mobile starting 6-9";
+	if (!values.mobile.trim()) errors.mobile = "Mobile is required";
+	else if (!MOBILE.test(mobile)) errors.mobile = "10-digit mobile starting 6-9";
 
 	const spouse = values.spouseName.trim();
 	if (spouse && !NAME.test(spouse))
@@ -368,6 +375,44 @@ type ErrorWithStatus = { response?: { status?: number } };
  * claim gets a 409: the page asks "start another?" and calls again with
  * allowAdditional. The server holds the money of the earlier claim.
  */
+export const useEnrollmentContactChange = (onDone: () => void) => {
+	const { showToast } = useToast();
+	const queryClient = useQueryClient();
+
+	const mutation = useMutation({
+		mutationFn: (input: {
+			id: string;
+			email?: string;
+			mobile?: string;
+			reason: string;
+		}) =>
+			medicalEnrollmentApi.changeContact(input.id, {
+				email: input.email,
+				mobile: input.mobile,
+				reason: input.reason,
+			}),
+		onSuccess: () => {
+			invalidateEnrollments(queryClient);
+			invalidateMedicalClaims(queryClient);
+			showToast({
+				type: "success",
+				title: "Contact details changed",
+				description:
+					"The retiree's login and claims were updated. Use Re-send link if a claim is still waiting on them.",
+			});
+			onDone();
+		},
+		onError: (error) =>
+			showToast({
+				type: "error",
+				title: "Could not change the details",
+				description: getApiErrorMessage(error, "Please try again."),
+			}),
+	});
+
+	return { change: mutation.mutate, isChanging: mutation.isPending };
+};
+
 export const useInitiateEnrollment = () => {
 	const { showToast } = useToast();
 	const queryClient = useQueryClient();
