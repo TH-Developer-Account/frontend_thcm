@@ -7,6 +7,7 @@ export const MEDICAL_CLAIM_STATUS_LABELS: Record<MedicalClaimStatus, string> = {
 	APPROVED: "Approved",
 	REJECTED: "Rejected",
 	CLOSED: "Closed",
+	EXPIRED: "Expired",
 };
 
 export const normalizeStatus = (status?: string | null): string =>

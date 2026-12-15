@@ -1,3 +1,4 @@
+import { Alert } from "../../../components/common/Alert";
 import { useMemo, type ReactNode } from "react";
 import { Pencil, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
 
@@ -12,6 +13,8 @@ import SimpleViewTable, {
 
 import {
 	HOSPITALISATION_CLAIM_HEAD,
+	OPHTHALMIC_CLAIM_HEAD,
+	PATIENT_OPTIONS,
 	getClaimHeadLabel,
 } from "../utils/claimHead.constants";
 
@@ -120,6 +123,7 @@ export const ClaimHeadEntryTable = () => {
 		claimRows: items,
 		savedClaims,
 		claimHeadOptions,
+		allowsHospitalisation: isEgGrade,
 		isLoading: loading,
 		editingClaimId: editingId,
 		savingClaimId: savingId,
@@ -146,6 +150,8 @@ export const ClaimHeadEntryTable = () => {
 		eligibility,
 		hospitalisation,
 		resolvedEligibleAmount,
+		patientOptions,
+		getBillLimitProblem,
 	} = useReimbursementClaimFormContext();
 
 	// The claimant (public / guest) never sees approver tools: no approved
@@ -201,12 +207,14 @@ export const ClaimHeadEntryTable = () => {
 			{
 				id: "serialNumber",
 				header: "S.No",
+				minWidth: 56,
 				enableSorting: false,
 				cell: ({ row }) => row.index + 1,
 			},
 			{
 				accessorKey: "claimHead",
-				widthUnits: 1,
+				widthUnits: 2,
+				minWidth: 130,
 				header: "Claim Head",
 				cell: ({ row }) => {
 					const label = getClaimHeadLabel(row.original.claimHead);
@@ -217,9 +225,29 @@ export const ClaimHeadEntryTable = () => {
 					);
 				},
 			},
+			// EG only: spectacles are limited per person, so show whose bill it is.
+			...(isEgGrade
+				? [
+						{
+							id: "patient",
+							header: "Patient",
+							minWidth: 90,
+							cell: ({ row }: { row: { original: ClaimHeadRow } }) => (
+								<span className="whitespace-nowrap">
+									{row.original.claimHead === OPHTHALMIC_CLAIM_HEAD
+										? (PATIENT_OPTIONS.find(
+												(option) => option.value === row.original.patient,
+											)?.label ?? "--")
+										: "--"}
+								</span>
+							),
+						},
+					]
+				: []),
 			{
 				accessorKey: "billNumber",
 				header: "Bill No.",
+				minWidth: 110,
 				cell: ({ row }) => {
 					const value = row.original.billNumber || "--";
 					return (
@@ -231,7 +259,8 @@ export const ClaimHeadEntryTable = () => {
 			},
 			{
 				accessorKey: "billName",
-				widthUnits: 1,
+				widthUnits: 2,
+				minWidth: 130,
 				header: "Bill Description",
 				cell: ({ row }) => {
 					const value = row.original.billName || "--";
@@ -245,6 +274,7 @@ export const ClaimHeadEntryTable = () => {
 			{
 				accessorKey: "billDate",
 				header: "Bill Date",
+				minWidth: 100,
 				cell: ({ row }) => (
 					<span className="whitespace-nowrap">
 						{formatDate(row.original.billDate)}
@@ -255,6 +285,7 @@ export const ClaimHeadEntryTable = () => {
 				accessorKey: "fileName",
 				header: "Attachment",
 				widthUnits: 2,
+				minWidth: 170,
 				enableSorting: false,
 				cell: ({ row }) => {
 					const fileValue = row.original.attachment;
@@ -280,12 +311,15 @@ export const ClaimHeadEntryTable = () => {
 			{
 				accessorKey: "amount",
 				header: "Claimed Amount",
+				minWidth: 120,
 				cell: ({ row }) => {
 					const amount = Number(row.original.amount || 0);
 					const over = overLimitByRowId[row.original.id];
 					return (
 						<span className="block">
-							<span className={`font-medium ${over ? "text-red-700" : ""}`}>
+							<span
+								className={`whitespace-nowrap font-medium ${over ? "text-red-700" : ""}`}
+							>
 								₹ {amount.toLocaleString("en-IN")}
 							</span>
 							{over ? (
@@ -306,6 +340,7 @@ export const ClaimHeadEntryTable = () => {
 			tableColumns.push({
 				id: "approvedClaimAmount",
 				header: "Approved Amount",
+				minWidth: 130,
 				enableSorting: false,
 				cell: ({ row }) => {
 					const claim = row.original;
@@ -314,7 +349,7 @@ export const ClaimHeadEntryTable = () => {
 					// Read-only viewers only see an amount once a bill is approved.
 					if (reviewLocked) {
 						return (
-							<span className="font-medium">
+							<span className="whitespace-nowrap font-medium">
 								{isApproved
 									? `₹ ${Number(resolveApprovedAmount(claim) || 0).toLocaleString("en-IN")}`
 									: "--"}
@@ -323,7 +358,7 @@ export const ClaimHeadEntryTable = () => {
 					}
 
 					return (
-						<ReviewCell locked={false} className="min-w-10">
+						<ReviewCell locked={false} className="min-w-24">
 							<FormInput
 								// Pre-filled with the claimed amount, so ticking
 								// "Approve" without typing approves the full amount.
@@ -346,7 +381,8 @@ export const ClaimHeadEntryTable = () => {
 				header: "Remarks",
 				// Read-only viewers only see short text, so the column doesn't
 				// need the extra width the editable input gets.
-				widthUnits: reviewLocked ? 1 : 2,
+				widthUnits: reviewLocked ? 1 : 3,
+				minWidth: reviewLocked ? 110 : 180,
 				enableSorting: false,
 				cell: ({ row }) => {
 					const claim = row.original;
@@ -372,7 +408,7 @@ export const ClaimHeadEntryTable = () => {
 					const disabled = loading || isApproving || isApproved;
 
 					return (
-						<ReviewCell locked={false} className="flex min-w-56 items-center">
+						<ReviewCell locked={false} className="flex min-w-36 items-center">
 							{/* React's onBlur bubbles, so this catches the input
 							    losing focus without relying on FormInput's props. */}
 							<div
@@ -406,6 +442,7 @@ export const ClaimHeadEntryTable = () => {
 			tableColumns.push({
 				id: "review",
 				header: "Approved",
+				minWidth: 120,
 				enableSorting: false,
 				cell: ({ row }) => {
 					const claim = row.original;
@@ -423,7 +460,7 @@ export const ClaimHeadEntryTable = () => {
 					return (
 						<ReviewCell
 							locked={reviewLocked}
-							className="flex items-center justify-center gap-1.5 text-center"
+							className="flex items-center justify-center gap-1.5 whitespace-nowrap text-center"
 						>
 							<Checkbox
 								name={`bill-approved-${claim.id}`}
@@ -536,123 +573,178 @@ export const ClaimHeadEntryTable = () => {
 		[columns],
 	);
 
+	// First bill that would breach a limit, shown in the banner above the entries.
+	const billLimitWarning =
+		canEditClaimRows && !isViewMode
+			? (items.map((item) => getBillLimitProblem(item)).find(Boolean) ?? null)
+			: null;
+
 	return (
 		<div className="flex flex-col gap-4">
+			{billLimitWarning ? (
+				<Alert
+					type="banner"
+					variant="error"
+					title="This bill can't be added"
+					description={billLimitWarning}
+				/>
+			) : null}
+
 			{errors.form ? (
-				<p className="lead-entry-error-banner" role="alert">
-					{errors.form}
-				</p>
+				<Alert type="banner" variant="error" title={errors.form} />
 			) : null}
 
 			{canEditClaimRows && !isViewMode
 				? items.map((item) => {
 						const isSaving = savingId === item.id;
 						const isEditing = editingId === item.id;
+						const showSpectacles =
+							isEgGrade && item.claimHead === OPHTHALMIC_CLAIM_HEAD;
+						// Why this bill can't be added (it would pass a limit or a
+						// sub-limit). Shown in the banner above the entries and blocks the Add button.
+						const limitProblem = getBillLimitProblem(item);
 
+						// Six columns on wide screens. Each field sits in its own
+						// min-w-0 cell so labels and inputs can't run into each other.
 						return (
 							<div
 								key={item.id}
-								className="grid grid-cols-1 items-end gap-3 bg-page p-4 sm:grid-cols-2 xl:grid-cols-[1.1fr_1fr_1.1fr_1fr_0.8fr_1.8fr_auto]"
+								className="grid grid-cols-1 items-end gap-3 bg-page p-4 sm:grid-cols-2 xl:grid-cols-6"
 							>
-								<SelectInput
-									placeholder="Claim Head"
-									label="Claim Head"
-									options={claimHeadOptions}
-									value={
-										claimHeadOptions.find(
-											(option) => option.value === item.claimHead,
-										) ?? null
-									}
-									onChange={(option) =>
-										onChange(
-											item.id,
-											"claimHead",
-											(option?.value as ClaimHead) ?? "",
-										)
-									}
-									error={errors[`claimHead-${item.id}`]}
-								/>
-
-								<FormInput
-									value={item.billNumber}
-									label="Bill Number"
-									placeholder="e.g. MI-5532"
-									maxLength={50}
-									onChange={(event) =>
-										onChange(
-											item.id,
-											"billNumber",
-											sanitizeBillNumberInput(event.target.value),
-										)
-									}
-									error={errors[`billNumber-${item.id}`]}
-								/>
-
-								<FormInput
-									value={item.billName}
-									placeholder="Bill Description"
-									label="Bill Description"
-									maxLength={150}
-									onChange={(event) =>
-										onChange(item.id, "billName", event.target.value)
-									}
-									error={errors[`billName-${item.id}`]}
-								/>
-
-								<DatePickerInput
-									label="Date"
-									mode="single"
-									value={toDatePickerValue(item.billDate)}
-									onChange={(nextValue) => {
-										if (nextValue instanceof Date) {
-											onChange(item.id, "billDate", toDateString(nextValue));
+								<div className="min-w-0 sm:col-span-2 xl:col-span-2">
+									<SelectInput
+										placeholder="Claim Head"
+										label="Claim Head"
+										options={claimHeadOptions}
+										value={
+											claimHeadOptions.find(
+												(option) => option.value === item.claimHead,
+											) ?? null
 										}
-									}}
-									error={errors[`billDate-${item.id}`]}
-									placeholder="Bill Date"
-									toDate={new Date()}
-								/>
+										onChange={(option) =>
+											onChange(
+												item.id,
+												"claimHead",
+												(option?.value as ClaimHead) ?? "",
+											)
+										}
+										error={errors[`claimHead-${item.id}`]}
+									/>
+								</div>
 
-								<FormInput
-									value={item.amount}
-									label="Amount"
-									inputMode="decimal"
-									placeholder="0.00"
-									onChange={(event) =>
-										onChange(
-											item.id,
-											"amount",
-											sanitizeAmountInput(event.target.value),
-										)
-									}
-									error={errors[`amount-${item.id}`]}
-								/>
+								{showSpectacles ? (
+									<div className="min-w-0">
+										<SelectInput
+											placeholder="Self or Spouse"
+											label="Spectacles for"
+											options={patientOptions}
+											value={
+												PATIENT_OPTIONS.find(
+													(option) => option.value === item.patient,
+												) ?? null
+											}
+											onChange={(option) =>
+												onChange(item.id, "patient", option?.value ?? "")
+											}
+											error={errors[`patient-${item.id}`]}
+										/>
+									</div>
+								) : null}
 
-								<FileUploadField
-									label="Upload bill"
-									kind="mediclaimDocument"
-									value={item.attachment ?? null}
-									onChange={(nextValue) =>
-										onChange(item.id, "attachment", nextValue)
-									}
-									error={errors[`file-${item.id}`]}
-									disabled={isSaving}
-									inputName={`attachment-${item.id}`}
-									showActions
-									previewVariant="line"
-								/>
+								<div className="min-w-0">
+									<FormInput
+										value={item.billNumber}
+										label="Bill Number"
+										placeholder="e.g. MI-5532"
+										maxLength={50}
+										onChange={(event) =>
+											onChange(
+												item.id,
+												"billNumber",
+												sanitizeBillNumberInput(event.target.value),
+											)
+										}
+										error={errors[`billNumber-${item.id}`]}
+									/>
+								</div>
 
-								<div className="flex items-center gap-1.5 pb-0.5">
+								<div
+									className={`min-w-0 ${showSpectacles ? "" : "xl:col-span-2"}`}
+								>
+									<FormInput
+										value={item.billName}
+										placeholder="Bill Description"
+										label="Bill Description"
+										maxLength={150}
+										onChange={(event) =>
+											onChange(item.id, "billName", event.target.value)
+										}
+										error={errors[`billName-${item.id}`]}
+									/>
+								</div>
+
+								<div className="min-w-0">
+									<DatePickerInput
+										label="Date"
+										mode="single"
+										value={toDatePickerValue(item.billDate)}
+										onChange={(nextValue) => {
+											if (nextValue instanceof Date) {
+												onChange(item.id, "billDate", toDateString(nextValue));
+											}
+										}}
+										error={errors[`billDate-${item.id}`]}
+										placeholder="Bill Date"
+										toDate={new Date()}
+									/>
+								</div>
+
+								<div className="min-w-0">
+									<FormInput
+										value={item.amount}
+										label="Amount"
+										inputMode="decimal"
+										placeholder="0.00"
+										onChange={(event) =>
+											onChange(
+												item.id,
+												"amount",
+												sanitizeAmountInput(event.target.value),
+											)
+										}
+										error={errors[`amount-${item.id}`]}
+									/>
+								</div>
+
+								<div className="min-w-0 sm:col-span-2 xl:col-span-4">
+									<FileUploadField
+										label=""
+										kind="mediclaimDocument"
+										value={item.attachment ?? null}
+										onChange={(nextValue) =>
+											onChange(item.id, "attachment", nextValue)
+										}
+										error={errors[`file-${item.id}`]}
+										disabled={isSaving}
+										inputName={`attachment-${item.id}`}
+										showActions
+										previewVariant="chip"
+									/>
+								</div>
+
+								<div className="flex items-center justify-start gap-1.5 pb-0.5 sm:col-span-2 xl:col-span-1">
 									<Button
 										type="button"
 										Icon={isEditing ? Save : Plus}
 										appearance="icon"
 										variant="outline"
 										size="sm"
-										disabled={isSaving || loading}
+										disabled={isSaving || loading || Boolean(limitProblem)}
 										onClick={() => onSaveRow(item)}
 										aria-label={isEditing ? "Update Claim" : "Add Claim"}
-										title={isEditing ? "Update bill" : "Add bill"}
+										title={
+											limitProblem ?? (isEditing ? "Update bill" : "Add bill")
+										}
 									/>
 									<Button
 										type="button"

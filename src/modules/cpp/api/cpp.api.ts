@@ -26,6 +26,11 @@ export const cppApi = {
 					page_size: params.pageSize,
 					sortBy: params.sortBy,
 					sortOrder: params.sortOrder,
+					searchBy: params.searchBy,
+					categories: params.categories,
+					plants: params.plants,
+					updatedFrom: params.updatedFrom,
+					updatedTo: params.updatedTo,
 				},
 			},
 		);

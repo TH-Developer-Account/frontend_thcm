@@ -16,8 +16,12 @@ export const MEDICLAIM_BACKEND = {
 	 */
 	gradesEndpoint: true,
 
-	/** GET /medi-claim/guest/profile + POST /medi-claim/guest/submit. false → guests can't start a claim; HR initiates every claim. */
-	guestCreateClaim: false,
+	/**
+	 * GET /medi-claim/guest/profile + POST /medi-claim/guest/submit. HR initiates
+	 * a retiree once a year; after that the retiree starts further claims from
+	 * the portal until their limit is used. false → HR initiates every claim.
+	 */
+	guestCreateClaim: true,
 
 	/** POST /guest/reset-password. false → "Forgot password" shows a contact-HR message. */
 	guestPasswordReset: false,
@@ -31,8 +35,8 @@ export const MEDICLAIM_BACKEND = {
 	/** POST /:id/close allows the external approver. false → only the initiator can close. */
 	externalApproverClose: false,
 
-	/** Eligibility counted per financial year (Apr–Mar). false → calendar year (Jan–Dec), as the backend counts it. */
-	financialYearEligibility: false,
+	/** Eligibility counted per financial year (Apr–Mar). Matches the backend's FINANCIAL_YEAR_ELIGIBILITY = true. */
+	financialYearEligibility: true,
 } as const;
 
 /** Label for the eligibility period, matching how the backend counts settled amounts. */

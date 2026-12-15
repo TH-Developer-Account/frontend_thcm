@@ -14,22 +14,37 @@ import { PageHeader } from "../../../components/ui/PageHeader";
 import { Alert } from "../../../components/common/Alert";
 import { navigateToDownloadUrl } from "../../../utils/exportJob.helper";
 import { getApiErrorMessage } from "../../../utils/apiError.helper";
+import { useAuth } from "../../../context/Auth/AuthContext";
 
-const TABS: MedicalClaimListingTab[] = ["claims", "initiation", "pendingOnMe", "approvedByMe"];
+const TABS: MedicalClaimListingTab[] = [
+	"claims",
+	"allClaims",
+	"initiation",
+	"pendingOnMe",
+	"approvedByMe",
+];
 
 /** Tab shown when the listing is opened without ?tab= (e.g. from the home card). */
 export const DEFAULT_MEDICAL_CLAIM_TAB: MedicalClaimListingTab = "pendingOnMe";
 
-const toTab = (value: string | null): MedicalClaimListingTab =>
-	value && TABS.includes(value as MedicalClaimListingTab)
+const toTab = (
+	value: string | null,
+	canViewAllClaims: boolean,
+): MedicalClaimListingTab => {
+	// "All claims" is admin-only: anyone else falls back to the default tab.
+	if (value === "allClaims" && !canViewAllClaims) return DEFAULT_MEDICAL_CLAIM_TAB;
+	return value && TABS.includes(value as MedicalClaimListingTab)
 		? (value as MedicalClaimListingTab)
 		: DEFAULT_MEDICAL_CLAIM_TAB;
+};
 
 const MedicalClaimListingPage = () => {
 	const navigate = useNavigate();
 	const [searchParams, setSearchParams] = useSearchParams();
+	const { isSuperAdmin, canManageApp } = useAuth();
+	const canViewAllClaims = Boolean(isSuperAdmin || canManageApp("MEDICAL_CLAIM"));
 	const tabParam = searchParams.get("tab");
-	const urlTab = toTab(tabParam);
+	const urlTab = toTab(tabParam, canViewAllClaims);
 
 	const listing = useMedicalClaimListing({ initialTab: urlTab });
 	const { tab: currentTab, handleTabChange: changeListingTab } = listing;
@@ -155,6 +170,7 @@ const MedicalClaimListingPage = () => {
 				onPageChange={listing.setPageIndex}
 				onPageSizeChange={listing.handlePageSizeChange}
 				onViewRow={handleViewRow}
+				canViewAllClaims={canViewAllClaims}
 			/>
 		</PageSectionLayout>
 	);

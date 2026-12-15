@@ -40,6 +40,8 @@ export const getMedicalClaimListingColumns = ({
 	tab?: MedicalClaimListingTab;
 }): ColumnDef<MedicalClaimListingRow>[] => {
 	const isInitiationTab = tab === "initiation";
+	/** Admin "All claims" is a plain listing: no links into a claim and no actions. */
+	const isReadOnly = tab === "allClaims";
 
 	const columns: ColumnDef<MedicalClaimListingRow>[] = [
 		{
@@ -49,11 +51,14 @@ export const getMedicalClaimListingColumns = ({
 				headerClassName: "vendor-reference-number",
 				cellClassName: "vendor-reference-number",
 			},
-			cell: ({ row }) => (
-				<NavLink to={getMedicalClaimRowRoute(row.original)} className="epc-number-link">
-					{row.original.referenceNumber || "--"}
-				</NavLink>
-			),
+			cell: ({ row }) =>
+				isReadOnly ? (
+					<span>{row.original.referenceNumber || "--"}</span>
+				) : (
+					<NavLink to={getMedicalClaimRowRoute(row.original)} className="epc-number-link">
+						{row.original.referenceNumber || "--"}
+					</NavLink>
+				),
 		},
 		{ accessorKey: "employeeName", header: "Employee Name" },
 		{ accessorKey: "ticketNumber", header: "Ticket No." },
@@ -100,7 +105,10 @@ export const getMedicalClaimListingColumns = ({
 			header: isInitiationTab ? "Link Sent On" : "Created On",
 			cell: ({ row }) => formatDate(row.original.createdAt),
 		},
-		{
+	);
+
+	if (!isReadOnly) {
+		columns.push({
 			id: "actions",
 			header: "Actions",
 			enableSorting: false,
@@ -120,8 +128,8 @@ export const getMedicalClaimListingColumns = ({
 					/>
 				);
 			},
-		},
-	);
+		});
+	}
 
 	return columns;
 };

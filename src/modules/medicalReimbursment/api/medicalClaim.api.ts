@@ -11,8 +11,7 @@ import type {
 	MedicalClaimMutationResponse,
 	ReviewedBill,
 } from "../types/medicalClaimListing.types";
-import { createExportApi, createImportApi } from "../../../common/common.api";
-import type { MedicalClaimImportError } from "../types/medicalClaimInitiation.types";
+import { createExportApi } from "../../../common/common.api";
 import {
 	MEDICLAIM_BACKEND,
 	MEDICLAIM_MAX_PAGE_SIZE,
@@ -21,11 +20,6 @@ import {
 const MEDICAL_CLAIM_URL = "/medi-claim";
 const medicalExportApi = createExportApi(`${MEDICAL_CLAIM_URL}/export`, {
 	enqueuePath: "",
-});
-const medicalImportApi = createImportApi<MedicalClaimImportError>("/import", {
-	enqueuePath: "/medical-claims",
-	statusPath: "/status/medical-claims",
-	statusJobIdMode: "query",
 });
 
 type ApiDataResponse<T> = {
@@ -56,6 +50,13 @@ export type BillRemarksPayload = {
 
 type ListingPage = MedicalClaimListingResult;
 
+/**
+ * The admin "All claims" tab reuses the backend's `claims` tab key, which the
+ * page already accepts. Verify it returns every claimant's claims.
+ */
+const toBackendTab = (tab: MedicalClaimListingParams["tab"]): string =>
+	tab === "allClaims" ? "claims" : tab;
+
 const fetchListingPage = async (
 	params: MedicalClaimListingParams,
 ): Promise<ListingPage> => {
@@ -63,7 +64,7 @@ const fetchListingPage = async (
 		MedicalClaimListingApiResponse | MedicalClaimListItem[]
 	>(MEDICAL_CLAIM_URL, {
 		params: {
-			tab: params.tab,
+			tab: toBackendTab(params.tab),
 			search: params.search?.trim() || undefined,
 			...(MEDICLAIM_BACKEND.listingStatusFilter && params.status
 				? { status: params.status }
@@ -289,12 +290,9 @@ export const medicalClaimApi = {
 		return url;
 	},
 
-	// --- Import (shared factory) ---
-	enqueueInitiationImport: medicalImportApi.enqueueImport,
-	getInitiationImportStatus: medicalImportApi.getImportStatus,
-
 	// --- Export (shared factory) ---
-	enqueueListingExport: medicalExportApi.enqueueBulkExport,
+	enqueueListingExport: <T extends { tab: MedicalClaimListingParams["tab"] }>(params: T) =>
+		medicalExportApi.enqueueBulkExport({ ...params, tab: toBackendTab(params.tab) }),
 	getExportStatus: medicalExportApi.getExportStatus,
 	downloadExportFile: medicalExportApi.downloadExportFile,
 

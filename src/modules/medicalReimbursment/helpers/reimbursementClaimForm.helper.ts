@@ -134,6 +134,8 @@ export type SerializedBill = {
 	billName: string;
 	billDate?: string;
 	amount: number;
+	/** SELF | SPOUSE — sent for spectacles (limited per person). */
+	patient?: "SELF" | "SPOUSE";
 	attachmentIndex: number | null;
 };
 
@@ -210,6 +212,9 @@ export const buildMedicalClaimFormData = (
 			billName: item.billName.trim(),
 			billDate: item.billDate || undefined,
 			amount: Number.isFinite(amount) ? amount : 0,
+			...(item.claimHead === "OPHTHALMIC_TREATMENT" && item.patient
+				? { patient: item.patient }
+				: {}),
 			attachmentIndex,
 		};
 	});

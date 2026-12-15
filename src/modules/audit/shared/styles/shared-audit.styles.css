@@ -15,11 +15,6 @@
 		gap: var(--space-4, 1rem);
 	}
 
-	/* A back button keeps its own width inside the column. */
-	.audit-page > .page-section-layout-inner > .page-navigation-button {
-		align-self: flex-start;
-	}
-
 	.audit-page-narrow {
 		max-width: 56rem;
 		margin-inline: auto;
@@ -665,7 +660,31 @@
 		}
 	}
 
+	/* Submit screen: progress and what is missing beside the section summary. */
+	.audit-submit-grid,
+	.audit-report-grid {
+		display: grid;
+		gap: var(--space-3, 0.75rem);
+	}
+
 	@media (min-width: 768px) {
+		.audit-submit-grid {
+			grid-template-columns: 20rem minmax(0, 1fr);
+			align-items: start;
+			gap: var(--space-4, 1rem);
+		}
+
+		.audit-submit-side {
+			position: sticky;
+			top: var(--space-4, 1rem);
+		}
+
+		.audit-report-grid {
+			grid-template-columns: 16rem minmax(0, 1fr);
+			align-items: start;
+			gap: var(--space-4, 1rem);
+		}
+
 		.audit-timeline {
 			flex-direction: row;
 		}

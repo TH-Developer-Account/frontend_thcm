@@ -40,20 +40,82 @@ export const CPP_REASONS = [
 export const NEW_PART_REASON = "New part – first time purchase";
 
 export const CPP_EFFECTS = ["Quality", "Cost", "Delivery"] as const;
-export const CPP_MODELS = [
-	"ZX130",
-	"ZX210",
-	"ZX350",
-	"ZW180",
-	"ZW220",
-	"EX200",
+// FY 26-27 model codes, by plant.
+const CPP_MODELS_DWD = [
+	"TMX20",
+	"ZX23U",
+	"NX30",
+	"ZX33U",
+	"ZX38U",
+	"ZX40U",
+	"NX50",
+	"EX70 Prime",
+	"NX80",
+	"EX130 PRIME",
+	"ZX140 ULTRA",
+	"EX200 INFRA S-D",
+	"EX200 PRIME -D",
+	"EX210 INFRA S -D",
+	"EX210 PRIME-D",
+	"EX210-5G (EXPORT) - D",
+	"EX215-D",
+	"ZX220U-D",
+	"SHINRAI Prime 2WD",
+	"SHINRAI Prime 4WD",
+	"SHINRAI Power",
+	"SHINRAI Pro",
+	"SHINRAI Power-Exp",
 ];
+
+const CPP_MODELS_KGP = [
+	"EX200 Infra-K",
+	"EX200 PRIME -K",
+	"EX210 Infra-K",
+	"EX210 PRIME -K",
+	"EX215-K",
+	"EX218",
+	"ZX220U-K",
+	"220G-Exp-K",
+	"EX350LC",
+	"ZX370-5A",
+	"ZX400GI",
+	"ZX490 ULTRA",
+	"ZX550",
+	"ZX670",
+	"ZX890",
+	"EX1200",
+	"EX1200-7",
+	"TL340H",
+	"ZW225",
+	"ZW310",
+	"ZW550 6.2 Cum",
+	"EX1900 8.8 Cum",
+	"EX1900 12 Cum",
+	"EX1900 14 Cum",
+];
+
+export const CPP_MODELS = [...CPP_MODELS_DWD, ...CPP_MODELS_KGP];
 
 /** Only offered for Indirect material. */
 export const CPP_MODEL_NA = "N/A";
-/** Model options for the material type: Indirect adds N/A. */
-export const getModelOptions = (materialType: string): string[] =>
-	materialType === "Indirect" ? [...CPP_MODELS, CPP_MODEL_NA] : CPP_MODELS;
+
+/** Models of the request's plant. Spares gets both plants; no plant, no models. */
+export const getPlantModels = (plant: string): string[] => {
+	if (plant === "DWD") return CPP_MODELS_DWD;
+	if (plant === "KGP") return CPP_MODELS_KGP;
+	if (plant === "Spares") return [...CPP_MODELS_DWD, ...CPP_MODELS_KGP];
+	return [];
+};
+
+/** Model options for the plant and material type: Indirect adds N/A. */
+export const getModelOptions = (
+	plant: string,
+	materialType: string,
+): string[] => {
+	if (!plant) return [];
+	const models = getPlantModels(plant);
+	return materialType === "Indirect" ? [...models, CPP_MODEL_NA] : models;
+};
 
 export const CPP_PLANTS: CppPlant[] = ["DWD", "KGP", "SPARE"];
 export const CPP_PLANT_CODES: Record<CppPlant, string> = {

@@ -11,6 +11,7 @@ import {
 import {
 	deriveAnnualCap,
 	toEligibilityHoldProps,
+	toSpouseCovered,
 	toMedicalClaimFormValues,
 	toMedicalClaimLineItems,
 } from "../../medicalReimbursment/helpers/medicalClaimListing.mapper";
@@ -123,6 +124,7 @@ export function useGuestMedicalClaimView(claimId = "") {
 				? Number(live.inProgressAmount) || 0
 				: undefined,
 			hospitalisationSummary: live?.hospitalisation ?? null,
+			subLimits: live?.subLimits ?? null,
 		};
 	}, [detail, profile?.liveEligibility]);
 
@@ -205,11 +207,14 @@ export function useGuestMedicalClaimView(claimId = "") {
 		initialLineItems,
 		gradeOptions,
 		holdProps,
+		// null for a new claim: the server checks it against the list on submit.
+		spouseCovered: toSpouseCovered(detail),
 		permissions,
 		correctionReason: detail?.correctionReason ?? null,
 
 		canEdit: access.canEdit,
 		canCreate: access.canCreate,
+		cannotCreateReason: profile?.reason ?? null,
 
 		submitClaim,
 		refetch: isCreateMode ? profileQuery.refetch : detailQuery.refetch,

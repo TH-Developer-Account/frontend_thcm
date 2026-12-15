@@ -1,6 +1,12 @@
 import { z } from "zod";
 
-import { HOSPITALISATION_CLAIM_HEAD } from "./claimHead.constants";
+import type { EgSubLimits } from "../types/reimbursementClaim.types";
+import {
+	DENTAL_CLAIM_HEAD,
+	HEALTH_CHECKUP_CLAIM_HEAD,
+	HOSPITALISATION_CLAIM_HEAD,
+	OPHTHALMIC_CLAIM_HEAD,
+} from "./claimHead.constants";
 import { DEFAULT_COUNTRY_CODE } from "../../../utils/phone";
 /* -------------------------------------------------------------------------- */
 /* Medical claim — zod schemas (single source of truth for validation)         */
@@ -25,12 +31,14 @@ export const CLAIM_HEAD_VALUES = [
 ] as const;
 
 /**
- * Every head the API can return. EXCESS_HOSPITALISATION is selectable for EG
- * grades only (see `allowHospitalisation` on the row schema) and has its own
- * limit, tracked separately from the regular annual limit.
+ * Every head the API can return. EXCESS_HOSPITALISATION and DENTAL_TREATMENT
+ * are selectable for EG grades only (see `allowHospitalisation` on the row
+ * schema). Hospitalisation has its own limit; dental sits inside the regular
+ * annual limit with its own ₹20,000 cap.
  */
 export const ALL_CLAIM_HEAD_VALUES = [
 	...CLAIM_HEAD_VALUES,
+	"DENTAL_TREATMENT",
 	"EXCESS_HOSPITALISATION",
 ] as const;
 
@@ -387,6 +395,10 @@ export const createClaimHeadRowSchema = ({
 					(v) => allowHospitalisation || v !== HOSPITALISATION_CLAIM_HEAD,
 					"Hospitalisation cover is available for EG grades only.",
 				)
+				.refine(
+					(v) => allowHospitalisation || v !== DENTAL_CLAIM_HEAD,
+					"Dental cover is available for EG grades only.",
+				)
 				.pipe(
 					z.enum(ALL_CLAIM_HEAD_VALUES, {
 						message: "Select a valid claim head.",
@@ -409,6 +421,18 @@ export const createClaimHeadRowSchema = ({
 		})
 		.passthrough()
 		.superRefine((row, ctx) => {
+			// EG spectacles are limited per person, so the bill must say whose it is.
+			if (
+				allowHospitalisation &&
+				row.claimHead === OPHTHALMIC_CLAIM_HEAD &&
+				!row.patient
+			) {
+				ctx.addIssue({
+					code: "custom",
+					path: ["patient"],
+					message: "Select who the spectacles are for.",
+				});
+			}
 			if (!row.file && !row.attachment?.file && !row.attachment?.url) {
 				ctx.addIssue({
 					code: "custom",
@@ -455,12 +479,86 @@ export interface SubmitSchemaOptions
 	hospitalisationRemainingAmount?: number;
 	/** On hold in other in-progress hospitalisation claims (error text only). */
 	hospitalisationHeldAmount?: number;
+	/**
+	 * EG sub-limits from the API (liveEligibility.subLimits): dental,
+	 * health check-up and spectacles. null/undefined → not an EG grade.
+	 */
+	subLimits?: EgSubLimits | null;
+	/**
+	 * From this year's retiree list: false = spouse premium not paid, so
+	 * SPOUSE / BOTH cover is rejected. null / undefined = no list entry, no rule.
+	 */
+	spouseCovered?: boolean | null;
 	/** true -> claimed total above the available amount is a hard error. */
 	enforceRemaining?: boolean;
 }
 
 const billKey = (row: { claimHead?: string; billNumber?: string }) =>
 	`${row.claimHead ?? ""}::${(row.billNumber ?? "").trim().toUpperCase()}`;
+
+/**
+ * EG sub-limits — same rules and wording as the backend
+ * (mediclaim.sublimits.ts → evaluateSubLimits). Returns the first problem.
+ */
+export function evaluateSubLimits(
+	rows: Array<{ claimHead?: string; amount?: string; patient?: string | null }>,
+	subLimits: EgSubLimits,
+): string | null {
+	let dental = 0;
+	let healthCheckup = 0;
+	const spectacles = { SELF: 0, SPOUSE: 0 };
+	for (const row of rows) {
+		const amount = Number(row.amount) || 0;
+		if (row.claimHead === DENTAL_CLAIM_HEAD) dental += amount;
+		else if (row.claimHead === HEALTH_CHECKUP_CLAIM_HEAD) healthCheckup += amount;
+		else if (
+			row.claimHead === OPHTHALMIC_CLAIM_HEAD &&
+			(row.patient === "SELF" || row.patient === "SPOUSE")
+		) {
+			spectacles[row.patient] += amount;
+		}
+	}
+
+	if (dental > subLimits.dental.availableAmount + 0.001) {
+		return `Dental total ${inr.format(dental)} exceeds the ${inr.format(subLimits.dental.availableAmount)} available (limit ${inr.format(subLimits.dental.annualCap)} per family per financial year).`;
+	}
+	if (healthCheckup > subLimits.healthCheckup.availableAmount + 0.001) {
+		return `Health check-up total ${inr.format(healthCheckup)} exceeds the ${inr.format(subLimits.healthCheckup.availableAmount)} available (limit ${inr.format(subLimits.healthCheckup.annualCap)} per family per financial year).`;
+	}
+	for (const patient of ["SELF", "SPOUSE"] as const) {
+		const who = patient === "SELF" ? "self" : "spouse";
+		if (spectacles[patient] <= 0) continue;
+		if (subLimits.ophthalmic.blockedPatients.includes(patient)) {
+			return `Spectacles for ${who} were already claimed in this or the previous financial year. They can be claimed once in two financial years.`;
+		}
+		if (spectacles[patient] > subLimits.ophthalmic.perPersonCap + 0.001) {
+			return `Spectacles total ${inr.format(spectacles[patient])} for ${who} exceeds the ${inr.format(subLimits.ophthalmic.perPersonCap)} limit per person.`;
+		}
+	}
+	return null;
+}
+
+/**
+ * The person on a spectacles line must be someone the claim covers:
+ * Self cover -> Self only, Spouse cover -> Spouse only, Both -> either.
+ * Returns the first problem, or null.
+ */
+export function findSpectaclePatientProblem(
+	rows: Array<{ claimHead?: string; patient?: string | null }>,
+	coverageType?: string,
+): string | null {
+	if (coverageType !== "SELF" && coverageType !== "SPOUSE") return null;
+	const allowed = coverageType === "SELF" ? "SELF" : "SPOUSE";
+	for (const row of rows) {
+		if (row.claimHead !== OPHTHALMIC_CLAIM_HEAD) continue;
+		if (row.patient && row.patient !== allowed) {
+			return coverageType === "SELF"
+				? "A spectacles bill is marked for the spouse, but this claim covers Self only. Change the bill or the coverage type."
+				: "A spectacles bill is marked for Self, but this claim covers Spouse only. Change the bill or the coverage type.";
+		}
+	}
+	return null;
+}
 
 const holdNote = (held: number | undefined, what: string) =>
 	held && held > 0
@@ -472,6 +570,8 @@ export const createReimbursementClaimSubmitSchema = ({
 	heldAmount,
 	hospitalisationRemainingAmount,
 	hospitalisationHeldAmount,
+	subLimits,
+	spouseCovered,
 	enforceRemaining = true,
 	allowedGrades,
 	...rowOptions
@@ -484,7 +584,31 @@ export const createReimbursementClaimSubmitSchema = ({
 				.min(1, "Add at least one claim line item before submitting.")
 				.max(50, "A claim can have at most 50 bills."),
 		})
-		.superRefine(({ lineItems }, ctx) => {
+		.superRefine(({ values, lineItems }, ctx) => {
+			// Same rules as the server (mediclaim.enrollment.helper.ts).
+			if (
+				spouseCovered === false &&
+				(values.coverageType === "SPOUSE" || values.coverageType === "BOTH")
+			) {
+				ctx.addIssue({
+					code: "custom",
+					path: ["values", "coverageType"],
+					message:
+						"Spouse cover is not active this financial year (spouse premium not paid). Only Self claims can be made.",
+				});
+			}
+			const patientProblem = findSpectaclePatientProblem(
+				lineItems,
+				values.coverageType,
+			);
+			if (patientProblem) {
+				ctx.addIssue({
+					code: "custom",
+					path: ["lineItems"],
+					message: patientProblem,
+				});
+			}
+
 			const seen = new Set<string>();
 			for (const row of lineItems) {
 				const key = billKey(row);
@@ -532,6 +656,19 @@ export const createReimbursementClaimSubmitSchema = ({
 					code: "custom",
 					path: ["lineItems"],
 					message: `Hospitalisation total ${inr.format(hospitalisationTotal)} exceeds your available hospitalisation limit of ${inr.format(Math.max(hospitalisationRemainingAmount, 0))}.${holdNote(hospitalisationHeldAmount, "hospitalisation claims")}`,
+				});
+			}
+
+			// EG sub-limits (dental, health check-up, spectacles) — these sit
+			// inside the regular limit checked above.
+			const subLimitProblem = subLimits
+				? evaluateSubLimits(lineItems, subLimits)
+				: null;
+			if (subLimitProblem) {
+				ctx.addIssue({
+					code: "custom",
+					path: ["lineItems"],
+					message: subLimitProblem,
 				});
 			}
 		});

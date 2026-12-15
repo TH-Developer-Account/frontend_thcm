@@ -449,6 +449,7 @@ export const FileUploadField = React.memo((props: FileUploadFieldProps) => {
 					heightClassName={heightClassName}
 					disabled={disabled || readonly}
 					multiple={isMultiple}
+					compact={previewVariant === "chip"}
 					onClick={(event) => openFilePicker(event)}
 				/>
 			)}
@@ -516,6 +517,80 @@ const FileUploadPreviewCard = React.memo(
 		// Download is offered in view (read-only) mode whenever the file has a
 		// URL. In edit mode the user already has replace/remove/preview.
 		const showDownload = readonly && Boolean(value.url);
+
+		if (variant === "chip") {
+			const handlePreview = (event: React.MouseEvent) => {
+				event.preventDefault();
+				event.stopPropagation();
+				onPreview();
+			};
+
+			// One row at input height, so it can sit in a field row next to
+			// Amount and the Add/Reset buttons. Styled in .file-upload-preview-chip.
+			return (
+				<div className="file-upload-preview-chip">
+					<FileText aria-hidden="true" className="file-upload-chip-icon" />
+
+					<button
+						type="button"
+						className="file-upload-chip-name"
+						title={value.name}
+						disabled={!value.url}
+						onClick={handlePreview}
+					>
+						{value.name}
+					</button>
+
+					{showActions ? (
+						<div className="file-upload-chip-actions">
+							{!readonly && !disabled ? (
+								<Button
+									type="button"
+									appearance="icon"
+									variant="secondary"
+									size="sm"
+									Icon={RefreshCw}
+									aria-label={`Replace ${value.name}`}
+									onClick={onReplace}
+								/>
+							) : null}
+							<Button
+								type="button"
+								appearance="icon"
+								variant="secondary"
+								size="sm"
+								Icon={Eye}
+								aria-label={`Preview ${value.name}`}
+								onClick={handlePreview}
+								disabled={!value.url}
+							/>
+							{showDownload ? (
+								<Button
+									type="button"
+									appearance="icon"
+									variant="secondary"
+									size="sm"
+									Icon={Download}
+									aria-label={`Download ${value.name}`}
+									onClick={onDownload}
+								/>
+							) : null}
+							{!readonly && !disabled ? (
+								<Button
+									type="button"
+									appearance="icon"
+									variant="secondary"
+									size="sm"
+									Icon={Trash2}
+									aria-label={`Remove ${value.name}`}
+									onClick={onRemove}
+								/>
+							) : null}
+						</div>
+					) : null}
+				</div>
+			);
+		}
 
 		if (variant === "line") {
 			return (
@@ -790,6 +865,7 @@ type EmptyStateProps = {
 	heightClassName: string;
 	disabled: boolean;
 	multiple: boolean;
+	compact: boolean;
 	onClick: (event?: React.MouseEvent) => void;
 };
 
@@ -801,13 +877,18 @@ const FileUploadEmptyState = React.memo(
 		heightClassName,
 		disabled,
 		multiple,
+		compact = false,
 		onClick,
 	}: EmptyStateProps) => (
 		<button
 			type="button"
 			disabled={disabled}
 			onClick={onClick}
-			className={joinClassNames("file-upload-empty", heightClassName)}
+			className={joinClassNames(
+				"file-upload-empty",
+				compact && "file-upload-empty--compact",
+				heightClassName,
+			)}
 		>
 			<span className="file-upload-empty-icon">
 				<Upload aria-hidden="true" />
@@ -820,7 +901,9 @@ const FileUploadEmptyState = React.memo(
 				{/* Was screen-reader-only: sighted users never saw formats or limits. */}
 				<span className="file-upload-empty-description">
 					{description ??
-						(multiple ? "Select one or more files to upload" : "Select a file to upload")}
+						(multiple
+							? "Select one or more files to upload"
+							: "Select a file to upload")}
 				</span>
 			</span>
 		</button>

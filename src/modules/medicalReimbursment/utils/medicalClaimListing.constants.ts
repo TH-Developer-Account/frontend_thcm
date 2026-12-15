@@ -1,4 +1,4 @@
-import { CheckCircle2, Clock3, Send, ShieldCheck } from "lucide-react";
+import { CheckCircle2, Clock3, ListChecks, Send, ShieldCheck } from "lucide-react";
 
 import type {
 	MedicalClaimListingTab,
@@ -36,6 +36,21 @@ export const MEDICAL_CLAIM_LISTING_FILTER_TABS = [
 	tooltipLabel: string;
 	Icon: typeof ShieldCheck;
 }>;
+
+/** Admins only: every claim from every claimant, read-only (no actions). */
+export const MEDICAL_CLAIM_ALL_CLAIMS_TAB = {
+	value: "allClaims",
+	label: "All claims",
+	shortLabel: "All",
+	tooltipLabel: "View every medical claim (read-only)",
+	Icon: ListChecks,
+} as const satisfies {
+	value: MedicalClaimListingTab;
+	label: string;
+	shortLabel: string;
+	tooltipLabel: string;
+	Icon: typeof ShieldCheck;
+};
 
 export type MedicalClaimStatusFilter = "all" | MedicalClaimStatus;
 

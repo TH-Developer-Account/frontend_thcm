@@ -112,9 +112,12 @@ const CppListingPage = () => {
 				onFilterChange={handleTabChange}
 				search={listing.search}
 				onSearchChange={listing.handleSearchChange}
-				status={listing.status}
+				filters={listing.filters}
+				onFiltersChange={listing.handleFiltersChange}
+				onClearFilters={listing.handleClearFilters}
+				sorting={listing.sorting}
+				onSortingChange={listing.handleSortingChange}
 				statusOptions={listing.statusOptions}
-				onStatusChange={listing.handleStatusChange}
 				rows={rowsForTable}
 				isLoading={listing.isLoading}
 				isFetching={listing.isFetching}

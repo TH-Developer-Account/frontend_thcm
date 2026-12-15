@@ -16,6 +16,7 @@ import {
 	createClaimHeadRowSchema,
 	createReimbursementClaimSubmitSchema,
 	deriveEligibility,
+	evaluateSubLimits,
 	firstErrorMessage,
 	lineItemApprovalSchema,
 	reimbursementClaimDraftSchema,
@@ -30,6 +31,7 @@ import {
 
 import {
 	HOSPITALISATION_CLAIM_HEAD,
+	PATIENT_OPTIONS,
 	getClaimHeadOptions,
 } from "../utils/claimHead.constants";
 import {
@@ -40,6 +42,7 @@ import {
 	type ClaimHeadRow,
 	type ClaimHeadValidationErrors,
 	type CoverageType,
+	type EgSubLimits,
 	type GradeOption,
 	type HospitalisationSummary,
 	type ReimbursementClaimActor,
@@ -161,6 +164,16 @@ export interface UseReimbursementClaimFormArgs {
 	 * nothing used.
 	 */
 	hospitalisationSummary?: HospitalisationSummary | null;
+	/**
+	 * EG sub-limits (API: liveEligibility.subLimits) — dental, health
+	 * check-up and spectacles. They sit inside the regular limit.
+	 */
+	subLimits?: EgSubLimits | null;
+	/**
+	 * From this year's retiree list. false = spouse premium not paid, so only
+	 * Self cover can be chosen. null / undefined = no list entry: no limit.
+	 */
+	spouseCovered?: boolean | null;
 	/** Label for the eligibility year, e.g. "FY 2026-27". */
 	eligibilityPeriodLabel?: string;
 	/** true → submit is blocked when the claimed total exceeds the balance. */
@@ -317,6 +330,71 @@ const countedAmount = (item: ClaimHeadRow, settled: boolean): number =>
 		? Number(resolveApprovedAmount(item)) || 0
 		: Number(item.amount) || 0;
 
+/**
+ * Would adding this bill take the claim past a limit or an EG sub-limit?
+ * Runs the same rules as the submit check (createReimbursementClaimSubmitSchema)
+ * on the claim as it would be after the add. `existing` is the claim without
+ * the bill being added. Returns the message to show, or null when it fits.
+ */
+const findBillLimitProblem = (
+	bill: { claimHead: string; amount: string; patient?: string | null },
+	existing: ClaimHeadRow[],
+	limits: {
+		/** Regular limit left before this bill; null = not checked. */
+		standardRemaining: number | null;
+		/** Hospitalisation limit left before this bill (EG only); null = not checked. */
+		hospitalisationRemaining: number | null;
+		/** On hold in the retiree's other in-progress claims. */
+		heldAmount: number;
+		/** EG sub-limits; null = not checked. */
+		subLimits: EgSubLimits | null;
+	},
+): string | null => {
+	const amount = Number(bill.amount) || 0;
+	const onHold =
+		limits.heldAmount > 0
+			? ` ${currencyFormatter.format(limits.heldAmount)} is on hold for your other claims that are still in progress.`
+			: "";
+	const isHospitalisation = bill.claimHead === HOSPITALISATION_CLAIM_HEAD;
+
+	// Hospitalisation is its own bucket; every other head shares the regular limit.
+	if (isHospitalisation) {
+		if (limits.hospitalisationRemaining !== null) {
+			const total = roundMoney(
+				existing
+					.filter((item) => item.claimHead === HOSPITALISATION_CLAIM_HEAD)
+					.reduce((sum, item) => sum + (Number(item.amount) || 0), 0) + amount,
+			);
+			if (total > limits.hospitalisationRemaining + 0.001) {
+				return `Hospitalisation total ${currencyFormatter.format(total)} would exceed your available hospitalisation limit of ${currencyFormatter.format(Math.max(limits.hospitalisationRemaining, 0))}.${onHold}`;
+			}
+		}
+	} else if (limits.standardRemaining !== null) {
+		const total = roundMoney(
+			existing
+				.filter((item) => item.claimHead !== HOSPITALISATION_CLAIM_HEAD)
+				.reduce((sum, item) => sum + (Number(item.amount) || 0), 0) + amount,
+		);
+		if (total > limits.standardRemaining + 0.001) {
+			return `Claimed total ${currencyFormatter.format(total)} would exceed your available balance of ${currencyFormatter.format(Math.max(limits.standardRemaining, 0))}.${onHold}`;
+		}
+	}
+
+	// EG sub-limits (dental, health check-up, spectacles) sit inside the regular
+	// limit. Only a problem that this bill creates is reported.
+	if (limits.subLimits) {
+		const candidate = [
+			...existing,
+			{ claimHead: bill.claimHead, amount: bill.amount, patient: bill.patient },
+		];
+		const after = evaluateSubLimits(candidate, limits.subLimits);
+		const before = evaluateSubLimits(existing, limits.subLimits);
+		if (after && after !== before) return after;
+	}
+
+	return null;
+};
+
 export function useReimbursementClaimForm({
 	mode = "edit",
 	canEdit = true,
@@ -353,6 +431,8 @@ export function useReimbursementClaimForm({
 	correctionReason,
 	eligibilityPendingAmount,
 	hospitalisationSummary,
+	subLimits,
+	spouseCovered,
 	eligibilityPeriodLabel,
 	enforceEligibilityLimit = true,
 }: UseReimbursementClaimFormArgs) {
@@ -601,6 +681,9 @@ export function useReimbursementClaimForm({
 				heldAmount,
 				hospitalisationRemainingAmount: hospitalisation?.remaining,
 				hospitalisationHeldAmount: hospitalisation?.held,
+				// Only EG grades have sub-limits.
+				subLimits: allowsHospitalisation ? subLimits : null,
+				spouseCovered,
 				// Without a known cap we can't know the limit, so don't block.
 				enforceRemaining:
 					enforceEligibilityLimit && resolvedEligibleAmount !== null,
@@ -614,7 +697,30 @@ export function useReimbursementClaimForm({
 			hospitalisation?.held,
 			hospitalisation?.remaining,
 			resolvedEligibleAmount,
+			spouseCovered,
+			subLimits,
 		],
+	);
+
+	// Spouse premium not paid -> Self is the only cover on offer.
+	const coverageOptions = useMemo(
+		() =>
+			spouseCovered === false
+				? COVERAGE_OPTIONS.filter((option) => option.value === "SELF")
+				: COVERAGE_OPTIONS,
+		[spouseCovered],
+	);
+
+	// Who a spectacles bill can be for, given the claim's cover.
+	const patientOptions = useMemo(
+		() =>
+			PATIENT_OPTIONS.filter(
+				(option) =>
+					values.coverageType === "BOTH" ||
+					values.coverageType === "" ||
+					option.value === values.coverageType,
+			),
+		[values.coverageType],
 	);
 	const rowSchema = useMemo(
 		() =>
@@ -821,6 +927,24 @@ export function useReimbursementClaimForm({
 		[isGradeLocked],
 	);
 
+	// Spouse premium not paid: Self is the only cover on offer, so select it
+	// rather than leaving the claimant a single option to pick.
+	useEffect(() => {
+		if (spouseCovered !== false || isReadOnly) return;
+		if (values.coverageType === "SELF") return;
+		setValues((current) => ({
+			...current,
+			coverageType: "SELF",
+			spouseName: "",
+		}));
+		setErrors((current) => {
+			if (!current.coverageType) return current;
+			const next = { ...current };
+			delete next.coverageType;
+			return next;
+		});
+	}, [isReadOnly, spouseCovered, values.coverageType]);
+
 	const handleClaimChange = useCallback(
 		(
 			rowId: string,
@@ -846,6 +970,53 @@ export function useReimbursementClaimForm({
 			clearClaimError("form");
 		},
 		[clearClaimError],
+	);
+
+	// The limits a bill is checked against when it is added. Gated the same way
+	// as the submit check, so the table and the submit never disagree.
+	const addLimits = useMemo(
+		() => ({
+			standardRemaining:
+				enforceEligibilityLimit && resolvedEligibleAmount !== null
+					? eligibility.remaining
+					: null,
+			hospitalisationRemaining:
+				enforceEligibilityLimit && hospitalisation
+					? hospitalisation.remaining
+					: null,
+			heldAmount,
+			subLimits:
+				enforceEligibilityLimit && allowsHospitalisation
+					? (subLimits ?? null)
+					: null,
+		}),
+		[
+			allowsHospitalisation,
+			eligibility.remaining,
+			enforceEligibilityLimit,
+			heldAmount,
+			hospitalisation,
+			resolvedEligibleAmount,
+			subLimits,
+		],
+	);
+
+	/**
+	 * Why this bill can't be added (it would pass a limit or sub-limit), or null
+	 * when it can. Shown live under the amount field and checked again on Add.
+	 */
+	const getBillLimitProblem = useCallback(
+		(row: ClaimHeadFormRow): string | null => {
+			if (!row.claimHead) return null;
+			if ((Number(row.amount) || 0) <= 0) return null;
+			const others = savedClaims.filter((item) => item.id !== row.id);
+			return findBillLimitProblem(
+				{ claimHead: row.claimHead, amount: row.amount, patient: row.patient },
+				others,
+				addLimits,
+			);
+		},
+		[addLimits, savedClaims],
 	);
 
 	// Bill-row validation now lives in createClaimHeadRowSchema.
@@ -889,6 +1060,16 @@ export function useReimbursementClaimForm({
 				});
 				return;
 			}
+			const limitProblem = getBillLimitProblem(row);
+			if (limitProblem) {
+				setClaimErrors({ [`amount-${row.id}`]: limitProblem });
+				showToast({
+					type: "error",
+					title: "Bill not added",
+					description: limitProblem,
+				});
+				return;
+			}
 			setSavingClaimId(row.id);
 			const savedRow: ClaimHeadRow = {
 				...row,
@@ -915,7 +1096,7 @@ export function useReimbursementClaimForm({
 			setClaimErrors({});
 			setSavingClaimId(null);
 		},
-		[editingClaimId, showToast, validateClaim],
+		[editingClaimId, getBillLimitProblem, showToast, validateClaim],
 	);
 
 	const handleEditClaim = useCallback(
@@ -1228,6 +1409,8 @@ export function useReimbursementClaimForm({
 				"Unable to submit the medical claim. Please try again.",
 			);
 			setMutationError(message);
+			// Also keep it in the claim-heads banner, not only in a toast.
+			setClaimErrors((current) => ({ ...current, form: message }));
 			showToast({
 				type: "error",
 				title: "Submission failed",
@@ -1392,6 +1575,14 @@ export function useReimbursementClaimForm({
 		allowsHospitalisation,
 		/** Separate hospitalisation limit; null for non-EG grades. */
 		hospitalisation,
+		/** EG sub-limits (dental / check-up / spectacles); null for other grades. */
+		subLimits: allowsHospitalisation ? (subLimits ?? null) : null,
+		/** true / false from the retiree list; null = not on a list (no rule). */
+		spouseCovered: spouseCovered ?? null,
+		/** Cover choices on offer (Self only when the spouse premium is unpaid). */
+		coverageOptions,
+		/** Who a spectacles bill can be for, given the chosen cover. */
+		patientOptions,
 		/** Bills on this claim split by bucket. */
 		standardTotal,
 		hospitalisationTotal,
@@ -1439,6 +1630,7 @@ export function useReimbursementClaimForm({
 		handleChange,
 		handleClaimChange,
 		handleSaveClaim,
+		getBillLimitProblem,
 		handleEditClaim,
 		handleDeleteClaim,
 		handleCancelClaimEdit,

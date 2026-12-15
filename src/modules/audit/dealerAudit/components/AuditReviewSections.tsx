@@ -60,8 +60,35 @@ export function ScoreOverview({
 	showFinal,
 }: ScoreOverviewProps) {
 	const rows = useMemo(() => buildScoreMatrixRows(sections), [sections]);
+	// Owned here so the Expand all / Collapse all button can sit in the card header.
+	const [open, setOpen] = useState<ReadonlySet<string>>(
+		() => new Set(sections.slice(0, 1).map((section) => section.id)),
+	);
+	const allOpen = sections.length > 0 && open.size === sections.length;
 	return (
-		<Card variant="outlined" title={title} padding="compact">
+		<Card
+			variant="outlined"
+			title={title}
+			padding="compact"
+			actions={
+				<div className="hidden md:block">
+					<Button
+						type="button"
+						text={allOpen ? text.collapseAll : text.expandAll}
+						appearance="standard"
+						variant="outline"
+						size="sm"
+						onClick={() =>
+							setOpen(
+								allOpen
+									? new Set()
+									: new Set(sections.map((section) => section.id)),
+							)
+						}
+					/>
+				</div>
+			}
+		>
 			{/* Phones keep the cards; wider screens get the expandable list. */}
 			<div className="md:hidden">
 				<ScoreMatrix
@@ -76,6 +103,8 @@ export function ScoreOverview({
 				<ScoreBreakdown
 					sections={sections}
 					rows={rows}
+					open={open}
+					onOpenChange={setOpen}
 					showReviewer={showReviewer}
 					showFinal={showFinal}
 				/>
@@ -89,24 +118,23 @@ export function ScoreOverview({
 function ScoreBreakdown({
 	sections,
 	rows,
+	open,
+	onOpenChange,
 	showReviewer,
 	showFinal,
 }: {
 	sections: readonly AuditChecklistSection[];
 	rows: ReturnType<typeof buildScoreMatrixRows>;
+	open: ReadonlySet<string>;
+	onOpenChange: (next: ReadonlySet<string>) => void;
 	showReviewer: boolean;
 	showFinal: boolean;
 }) {
-	const [open, setOpen] = useState<ReadonlySet<string>>(
-		() => new Set(sections.slice(0, 1).map((section) => section.id)),
-	);
-	const allOpen = open.size === sections.length;
-	const toggle = (id: string): void =>
-		setOpen((current) => {
-			const next = new Set(current);
-			if (!next.delete(id)) next.add(id);
-			return next;
-		});
+	const toggle = (id: string): void => {
+		const next = new Set(open);
+		if (!next.delete(id)) next.add(id);
+		onOpenChange(next);
+	};
 
 	const columns = {
 		1: "grid-cols-[minmax(0,1fr)_7.5rem]",
@@ -150,23 +178,6 @@ function ScoreBreakdown({
 
 	return (
 		<div className="text-sm">
-			<div className="flex justify-end pb-2">
-				<Button
-					type="button"
-					text={allOpen ? text.collapseAll : text.expandAll}
-					appearance="standard"
-					variant="outline"
-					size="md"
-					onClick={() =>
-						setOpen(
-							allOpen
-								? new Set()
-								: new Set(sections.map((section) => section.id)),
-						)
-					}
-				/>
-			</div>
-
 			<div
 				className={`grid ${columns} items-center gap-3 rounded-md bg-surface-muted px-3 py-2 text-xs font-semibold text-fg-label`}
 			>

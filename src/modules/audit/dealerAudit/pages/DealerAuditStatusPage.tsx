@@ -7,14 +7,20 @@
 // Dealers never receive reviewer scores or workflow history from the server,
 // so those dates and that column only show for people who have them.
 
-import { Check, Download } from "lucide-react";
+import { Download } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import { Alert } from "../../../../components/common/Alert";
 import Button from "../../../../components/common/Button";
 import Card from "../../../../components/common/Card";
 import { PageHeader } from "../../../../components/ui/PageHeader";
+import {
+	StepProgress,
+	type StepProgressStep,
+	type StepStatus,
+} from "../../../../components/ui/StepProgress";
 import PageNavigation from "../../../../components/ui/PageNavigation/PageNavigation";
+import type { PageNavigationProps } from "../../../../components/ui/PageNavigation/pageNavigation.types";
 import PageSectionLayout from "../../../../layout/PageSectionLayout";
 import { getAuditActionErrorMessage } from "../../shared/audit-error.utils.ts";
 import { formatAuditDate } from "../../shared/execution/audit-execution.format.ts";
@@ -87,9 +93,9 @@ const shortDate = (iso: string | null | undefined): string =>
 			})
 		: "";
 
-// ── Timeline ──────────────────────────────────────────────────────────
+// ── Progress ──────────────────────────────────────────────────────────
 
-function Timeline({
+function AuditProgress({
 	audit,
 	history,
 }: {
@@ -121,50 +127,46 @@ function Timeline({
 		},
 	];
 
+	// "Submitted" and "Approved" are finished the moment they are reached; the
+	// two middle steps stay "current" while someone is still working on them.
+	const progressSteps: StepProgressStep[] = steps.map((step, index) => {
+		const finished =
+			index < reached ||
+			(index === reached && (index === 0 || index === steps.length - 1));
+		const status: StepStatus = finished
+			? "complete"
+			: index === reached
+				? "current"
+				: "upcoming";
+		return { id: index + 1, label: step.label, status };
+	});
+
+	// What happened and when, for the steps that have been reached.
+	const details = steps
+		.map((step) => ({
+			label: step.label,
+			value: step.meta.filter(Boolean).join(" · "),
+		}))
+		.filter((step, index) => index <= reached && step.value);
+
 	return (
-		<ol className="flex flex-col md:flex-row" aria-label={text.stepsAria}>
-			{steps.map((step, index) => {
-				const isDone = index <= reached;
-				const isCurrent = index === reached;
-				const isLast = index === steps.length - 1;
-				return (
-					<li
-						key={step.label}
-						className="relative flex gap-3 pb-5 last:pb-0 md:flex-1 md:flex-col md:items-center md:gap-2 md:pb-0 md:text-center"
-						aria-current={isCurrent ? "step" : undefined}
-					>
-						{isLast ? null : (
-							<span
-								aria-hidden="true"
-								className={`absolute top-7 bottom-0 left-3.5 w-0.5 -translate-x-1/2 md:top-3.5 md:right-[calc(-50%+1.125rem)] md:bottom-auto md:left-[calc(50%+1.125rem)] md:h-0.5 md:w-auto md:translate-x-0 md:-translate-y-1/2 ${
-									index < reached ? "bg-brand" : "bg-line"
-								}`}
-							/>
-						)}
-						<span
-							aria-hidden="true"
-							className={`relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full border-2 ${
-								isDone
-									? "border-brand bg-brand text-white"
-									: "border-line bg-surface"
-							}`}
-						>
-							{isDone ? <Check className="size-4" /> : null}
-						</span>
-						<span className="min-w-0">
-							<span
-								className={`block text-sm font-semibold ${isCurrent ? "text-brand" : "text-fg"}`}
-							>
-								{step.label}
-							</span>
-							<span className="block text-xs text-fg-secondary">
-								{isDone ? step.meta.filter(Boolean).join(" · ") : text.waiting}
-							</span>
-						</span>
-					</li>
-				);
-			})}
-		</ol>
+		<div className="flex flex-col gap-4">
+			<StepProgress
+				steps={progressSteps}
+				currentStep={Math.max(reached, 0) + 1}
+				ariaLabel={text.stepsAria}
+			/>
+			{details.length > 0 ? (
+				<dl className="grid gap-x-6 gap-y-2 border-t border-line pt-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+					{details.map((step) => (
+						<div key={step.label} className="min-w-0">
+							<dt className="text-xs text-fg-secondary">{step.label}</dt>
+							<dd className="break-words font-medium text-fg">{step.value}</dd>
+						</div>
+					))}
+				</dl>
+			) : null}
+		</div>
 	);
 }
 
@@ -242,15 +244,20 @@ export default function DealerAuditStatusPage() {
 	// Reviewer remarks exist only in the checklist sent to internal users.
 	const checklistQuery = useDealerAuditChecklist(auditId);
 
-	const navigation = {
-		variant: "button" as const,
-		direction: "back" as const,
-		ariaLabel: "Back",
-		to: isDealer
-			? DEALER_AUDIT_ROUTES.myAudits
-			: role === "REVIEWER" || role === "REVIEWER_MANAGER"
-				? DEALER_AUDIT_ROUTES.reviewQueue
-				: DEALER_AUDIT_ROUTES.audits.list,
+	const listCrumb = isDealer
+		? { label: "My audits", href: DEALER_AUDIT_ROUTES.myAudits }
+		: role === "REVIEWER" || role === "REVIEWER_MANAGER"
+			? { label: "Review queue", href: DEALER_AUDIT_ROUTES.reviewQueue }
+			: { label: "Audits", href: DEALER_AUDIT_ROUTES.audits.list };
+	const navigation: PageNavigationProps = {
+		variant: "breadcrumbs",
+		ariaLabel: "Audit status navigation",
+		breadcrumbs: [
+			{ label: "Home Screen", href: "/" },
+			listCrumb,
+			{ label: text.title },
+		],
+		separator: "›",
 	};
 
 	if (auditQuery.isLoading) {
@@ -322,8 +329,8 @@ export default function DealerAuditStatusPage() {
 
 	return (
 		<PageSectionLayout className="audit-page">
-			<PageNavigation {...navigation} />
 			<PageHeader
+				navigation={navigation}
 				headerText={text.title}
 				subtitleText={`${[audit.dealerName, audit.location].filter(Boolean).join(", ")} · ${formatPeriodLabel(audit.period)}`}
 				headerChildren={
@@ -342,7 +349,7 @@ export default function DealerAuditStatusPage() {
 
 				{reached >= 0 ? (
 					<Card variant="outlined" padding="default">
-						<Timeline audit={audit} history={historyQuery.data ?? []} />
+						<AuditProgress audit={audit} history={historyQuery.data ?? []} />
 					</Card>
 				) : null}
 

@@ -49,10 +49,19 @@ export type DateRangeFilterSection<TFilters extends object> = {
 	toLabel?: string;
 };
 
+export type RadioFilterSection<TFilters extends object> = {
+	type: "radio";
+	key: StringKey<TFilters>;
+	label: string;
+	options: readonly FilterOption[];
+	columns?: 1 | 2;
+};
+
 export type FilterSection<TFilters extends object> =
 	| CheckboxFilterSection<TFilters>
 	| DateFilterSection<TFilters>
-	| DateRangeFilterSection<TFilters>;
+	| DateRangeFilterSection<TFilters>
+	| RadioFilterSection<TFilters>;
 
 type FilterDropdownProps<TFilters extends object> = {
 	filters: TFilters;
@@ -156,6 +165,60 @@ const CheckboxList = ({
 	</div>
 );
 
+const RadioList = ({
+	label,
+	options,
+	selected,
+	onSelect,
+	columns = 2,
+}: {
+	label: string;
+	options: readonly FilterOption[];
+	selected: string;
+	onSelect: (value: string) => void;
+	columns?: 1 | 2;
+}) => (
+	<div
+		role="radiogroup"
+		aria-label={label}
+		className={joinClassNames(
+			"filter-dropdown-options",
+			columns === 1
+				? "filter-dropdown-options-single"
+				: "filter-dropdown-options-double",
+		)}
+	>
+		{options.map((option) => {
+			const isSelected = selected === option.value;
+
+			return (
+				<button
+					key={option.value}
+					type="button"
+					role="radio"
+					aria-checked={isSelected}
+					className={joinClassNames(
+						"filter-dropdown-option",
+						isSelected && "filter-dropdown-option-selected",
+					)}
+					onClick={() => onSelect(option.value)}
+				>
+					<span
+						className={joinClassNames(
+							"filter-dropdown-option-box rounded-full",
+							isSelected && "is-checked",
+						)}
+						aria-hidden="true"
+					>
+						{isSelected ? <Check strokeWidth={3} /> : null}
+					</span>
+					<span className="filter-dropdown-option-label">{option.label}</span>
+				</button>
+			);
+		})}
+	</div>
+);
+
 const calculateActiveFilterCount = <TFilters extends object>(
 	filters: TFilters,
 	sections: readonly FilterSection<TFilters>[],
@@ -163,6 +226,9 @@ const calculateActiveFilterCount = <TFilters extends object>(
 	const countedKeys = new Set<string>();
 
 	return sections.reduce((count, section) => {
+		// "Search in" and "Sort by" are choices, not filters, so they are not counted.
+		if (section.type === "radio") return count;
+
 		if (section.type === "checkbox") {
 			if (countedKeys.has(section.key)) {
 				return count;
@@ -374,6 +440,16 @@ export const FilterDropdown = <TFilters extends object>({
 										options={section.options}
 										selected={filters[section.key] as string[]}
 										onToggle={(value) => toggleArrayFilter(section.key, value)}
+									/>
+								) : null}
+
+								{section.type === "radio" ? (
+									<RadioList
+										label={section.label}
+										columns={section.columns}
+										options={section.options}
+										selected={filters[section.key] as string}
+										onSelect={(value) => updateStringFilter(section.key, value)}
 									/>
 								) : null}
 

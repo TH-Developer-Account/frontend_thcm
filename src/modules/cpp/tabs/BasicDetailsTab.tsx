@@ -1,17 +1,5 @@
 // tabs/BasicDetailsTab.tsx — wizard step 1.
-// One grid holds every input, in this order:
-//   category · plant · conditions · reason · initiation date
-//   commodity effect · material type · models
-//   price type · pricing condition
-//   justification (full width)
-// These decide which approval workflow runs, so they come first.
-// Applicable plants are NOT picked here: they are the rows ticked in the
-// Master data step (see workflowPlantsOf in helpers/cpp.mapper.ts).
-// Plain content: the parent card in CppRequestCreatePage provides the surface.
-// Every control goes through the read-only-aware wrappers in CppFields, so on
-// the view page (CppReadOnlyProvider) nothing here stays editable.
-// The effects below keep the form consistent while a request is being edited;
-// they never run in view mode, which must not rewrite a saved request.
+
 import { useEffect, useMemo } from "react";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 
@@ -95,6 +83,8 @@ const BasicDetailsFields = () => {
 	const category = useWatch({ control, name: "category" });
 	const reason = useWatch({ control, name: "reason" });
 	const materialType = useWatch({ control, name: "materialType" });
+	const plant = useWatch({ control, name: "plant" });
+	const selectedModels = useWatch({ control, name: "workflow.models" });
 	const conditionOptions = useMemo(
 		() => getConditionOptions(category),
 		[category],
@@ -123,6 +113,17 @@ const BasicDetailsFields = () => {
 	useEffect(() => {
 		if (isNewPart && !readOnly) setValue("effects", []);
 	}, [isNewPart, readOnly, setValue]);
+
+	// Drop picked models that don't belong to the chosen plant / material type.
+	useEffect(() => {
+		if (!plant || readOnly) return;
+		const allowed = getModelOptions(plant, materialType);
+		const current = getValues("workflow.models") ?? [];
+		const kept = current.filter((model) => allowed.includes(model));
+		if (kept.length !== current.length) {
+			setValue("workflow.models", kept, { shouldDirty: true });
+		}
+	}, [plant, materialType, getValues, readOnly, setValue]);
 
 	return (
 		<div
@@ -169,13 +170,7 @@ const BasicDetailsFields = () => {
 					Effect applies to existing materials only.
 				</p>
 			) : null}
-			<RhfSelect
-				name="plant"
-				label="Plant"
-				required
-				placeholder="Select plant"
-				options={CPP_PLANT_OPTIONS}
-			/>
+
 			<RhfSelect
 				name="materialType"
 				label="Material type"
@@ -183,12 +178,25 @@ const BasicDetailsFields = () => {
 				placeholder="Select material type"
 				options={MATERIAL_TYPE_OPTIONS}
 			/>
+			<RhfSelect
+				name="plant"
+				label="Plant"
+				required
+				placeholder="Select plant"
+				options={CPP_PLANT_OPTIONS}
+			/>
 			<RhfMultiSelect
 				name="workflow.models"
 				label="Models"
 				required
-				placeholder="Select models"
-				options={toOptions(getModelOptions(materialType))}
+				placeholder={plant ? "Select models" : "Select plant first"}
+				isDisabled={!plant}
+				// View mode shows what was saved, even if it is no longer in the list.
+				options={toOptions(
+					readOnly
+						? (selectedModels ?? [])
+						: getModelOptions(plant, materialType),
+				)}
 			/>
 
 			<RhfSelect

@@ -14,6 +14,7 @@ import Button from "../../../../components/common/Button";
 import { MetricCard, MetricGrid } from "../../../../components/ui/MetricCard";
 import { PageHeader } from "../../../../components/ui/PageHeader";
 import PageNavigation from "../../../../components/ui/PageNavigation/PageNavigation";
+import type { PageNavigationProps } from "../../../../components/ui/PageNavigation/pageNavigation.types";
 import PageSectionLayout from "../../../../layout/PageSectionLayout";
 import { getAuditActionErrorMessage } from "../../shared/audit-error.utils.ts";
 import { flattenChecklistItems } from "../../shared/execution/audit-execution.utils.ts";
@@ -93,14 +94,20 @@ export default function ReviewSummaryPage() {
 	const listPath = auditId
 		? DEALER_AUDIT_ROUTES.execution.checklist(auditId)
 		: DEALER_AUDIT_ROUTES.reviewQueue;
+	const navigation: PageNavigationProps = {
+		variant: "breadcrumbs",
+		ariaLabel: "Review summary navigation",
+		breadcrumbs: [
+			{ label: "Home Screen", href: "/" },
+			{ label: "Review queue", href: DEALER_AUDIT_ROUTES.reviewQueue },
+			...(auditId ? [{ label: "Checklist", href: listPath }] : []),
+			{ label: text.summary },
+		],
+		separator: "›",
+	};
 	const header = (
 		<>
-			<PageNavigation
-				variant="button"
-				direction="back"
-				ariaLabel={text.back}
-				to={listPath}
-			/>
+			<PageNavigation {...navigation} />
 			<PageHeader
 				headerText={text.summary}
 				subtitleText={

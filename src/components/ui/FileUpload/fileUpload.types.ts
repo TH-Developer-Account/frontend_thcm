@@ -48,8 +48,11 @@ export type MultipleFileUploadChangeMeta = {
  * "line" — compact single row: file name only (click opens the preview
  * modal) plus the same optional actions (replace/preview/remove), gated by
  * `showActions` as before. No thumbnail, no size/type meta text.
+ * "chip" — one 40px row, the same height as the form inputs: file icon,
+ * file name (click opens the preview modal) and the same optional actions.
+ * Sits in a field row next to Amount and the Add/Reset buttons.
  */
-export type FileUploadPreviewVariant = "card" | "line";
+export type FileUploadPreviewVariant = "card" | "line" | "chip";
 
 type FileUploadSharedProps = {
 	kind?: FileUploadKind;

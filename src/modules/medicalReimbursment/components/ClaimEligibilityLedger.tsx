@@ -1,10 +1,10 @@
-import { AlertTriangle } from "lucide-react";
-
+import { Alert } from "../../../components/common/Alert";
 import {
 	currencyFormatter,
 	useReimbursementClaimFormContext,
 } from "../hooks/useReimbursementClaimForm";
 import EligibilitySidePanel from "./EligibilitySidePanel";
+import EligibilitySubLimits from "./EligibilitySubLimits";
 
 type Tone = "ok" | "low" | "over";
 
@@ -133,22 +133,13 @@ const LedgerSection = ({
 			</div>
 
 			{tone === "over" ? (
-				<div
-					role="alert"
-					className="mt-2.5 flex gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-xs font-medium leading-snug text-red-800"
-				>
-					<AlertTriangle
-						aria-hidden="true"
-						className="mt-0.5 shrink-0"
-						size={14}
-					/>
-					<span>
-						<span className="block text-[13px] font-semibold">
-							This claim is above your limit and can't be submitted
-						</span>
-						{overMessage}
-					</span>
-				</div>
+				<Alert
+					type="banner"
+					variant="error"
+					className="mt-2.5"
+					title="This claim is above your limit and can't be submitted"
+					description={overMessage}
+				/>
 			) : (
 				<p
 					role="status"
@@ -235,6 +226,8 @@ export const ClaimEligibilityLedger = ({
 					overMessage={`Reduce your hospitalisation bills by ${format(Math.abs(hospitalisation.balanceAfter))} to submit this claim.`}
 				/>
 			) : null}
+
+			<EligibilitySubLimits className="border-b border-slate-200 px-5 py-3.5" />
 		</section>
 	);
 };

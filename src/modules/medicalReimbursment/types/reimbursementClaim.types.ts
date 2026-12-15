@@ -48,6 +48,7 @@ export const EMPTY_CLAIM_ATTACHMENTS: ReimbursementClaimAttachments = {
 export type ClaimHead =
 	| "VISIT_FEES"
 	| "MEDICINES_INVESTIGATIONS"
+	| "DENTAL_TREATMENT"
 	| "OPHTHALMIC_TREATMENT"
 	| "EXECUTIVE_HEALTH_CHECKUP"
 	| "EXCESS_HOSPITALISATION";
@@ -127,6 +128,32 @@ export interface HospitalisationSummary {
 	availableAmount: number;
 }
 
+/** One capped head inside the regular limit (EG: dental, health check-up). */
+export interface SubLimitBucket {
+	/** Cap per family per financial year. */
+	annualCap: number;
+	/** Settled + on hold in the retiree's OTHER claims this year. */
+	used: number;
+	availableAmount: number;
+}
+
+export interface OphthalmicSubLimit {
+	/** Spectacles cap per person. */
+	perPersonCap: number;
+	/** Already claimed in this or the previous financial year → blocked. */
+	blockedPatients: PatientType[];
+}
+
+/**
+ * EG-grade sub-limits (API: liveEligibility.subLimits, null for other grades).
+ * They sit INSIDE the regular ₹75,000 limit, they don't add to it.
+ */
+export interface EgSubLimits {
+	dental: SubLimitBucket;
+	healthCheckup: SubLimitBucket;
+	ophthalmic: OphthalmicSubLimit;
+}
+
 /**
  * Live eligibility the API attaches to claim GET responses
  * (`data.liveEligibility`). Unlike the stored eligibleAmount /
@@ -144,4 +171,6 @@ export interface LiveEligibility {
 	availableAmount: number;
 	/** null for non-EG grades. */
 	hospitalisation: HospitalisationSummary | null;
+	/** EG only: dental / health check-up / spectacles limits. */
+	subLimits?: EgSubLimits | null;
 }

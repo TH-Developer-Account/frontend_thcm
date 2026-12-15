@@ -13,6 +13,7 @@ import { Alert } from "../../../../components/common/Alert";
 import Button from "../../../../components/common/Button";
 import Card from "../../../../components/common/Card";
 import PageNavigation from "../../../../components/ui/PageNavigation/PageNavigation";
+import type { PageNavigationProps } from "../../../../components/ui/PageNavigation/pageNavigation.types";
 import { PageHeader } from "../../../../components/ui/PageHeader";
 import PageSectionLayout from "../../../../layout/PageSectionLayout";
 import { getAuditActionErrorMessage } from "../../shared/audit-error.utils.ts";
@@ -119,18 +120,25 @@ export default function DealerAuditSubmitPage() {
 		[audit, items],
 	);
 
-	const back = (
-		<PageNavigation
-			variant="button"
-			direction="back"
-			ariaLabel="Back"
-			to={
-				auditId
-					? DEALER_AUDIT_ROUTES.execution.checklist(auditId)
-					: DEALER_AUDIT_ROUTES.myAudits
-			}
-		/>
-	);
+	const navigation: PageNavigationProps = {
+		variant: "breadcrumbs",
+		ariaLabel: "Submit audit navigation",
+		breadcrumbs: [
+			{ label: "Home Screen", href: "/" },
+			{ label: "My audits", href: DEALER_AUDIT_ROUTES.myAudits },
+			...(auditId
+				? [
+						{
+							label: "Checklist",
+							href: DEALER_AUDIT_ROUTES.execution.checklist(auditId),
+						},
+					]
+				: []),
+			{ label: text.title },
+		],
+		separator: "›",
+	};
+	const back = <PageNavigation {...navigation} />;
 
 	if (auditQuery.isLoading || checklistQuery.isLoading) {
 		return (
@@ -189,78 +197,84 @@ export default function DealerAuditSubmitPage() {
 	};
 
 	return (
-		<PageSectionLayout className="audit-page audit-page-narrow">
-			{back}
+		<PageSectionLayout className="audit-page">
 			<PageHeader
+				navigation={navigation}
 				headerText={text.title}
 				subtitleText={`${audit.dealerName} · ${text.subtitle}`}
 			/>
 
-			<div className="audit-stack">
-				<Card variant="outlined" padding="default">
-					<p className="text-sm font-medium tabular-nums text-fg">
-						{format(content.myAudits.progress, {
-							done: completed,
-							total,
-						})}
-					</p>
-					<div
-						className="mt-2 h-3 overflow-hidden rounded-full bg-line"
-						role="progressbar"
-						aria-valuemin={0}
-						aria-valuemax={total}
-						aria-valuenow={completed}
-					>
+			<div className="audit-submit-grid">
+				<div className="audit-stack audit-submit-side">
+					<Card variant="outlined" padding="default">
+						<p className="text-sm font-medium tabular-nums text-fg">
+							{format(content.myAudits.progress, {
+								done: completed,
+								total,
+							})}
+						</p>
 						<div
-							className="h-full rounded-full bg-positive"
-							style={{
-								width: `${total > 0 ? Math.round((completed / total) * 100) : 0}%`,
-							}}
+							className="mt-2 h-3 overflow-hidden rounded-full bg-line"
+							role="progressbar"
+							aria-valuemin={0}
+							aria-valuemax={total}
+							aria-valuenow={completed}
+						>
+							<div
+								className="h-full rounded-full bg-positive"
+								style={{
+									width: `${total > 0 ? Math.round((completed / total) * 100) : 0}%`,
+								}}
+							/>
+						</div>
+					</Card>
+
+					{validation.valid ? (
+						<Alert type="banner" variant="success" title={text.allDone} />
+					) : (
+						<AuditSubmissionSummary
+							result={validation}
+							heading="Still to complete"
+							onJumpToItem={jumpToItem}
+						/>
+					)}
+				</div>
+
+				<div className="audit-stack min-w-0">
+					<SectionSummary sections={sections} />
+
+					<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end [&_button]:w-full sm:[&_button]:w-auto">
+						<Button
+							type="button"
+							text={content.stepper.cancel}
+							appearance="standard"
+							variant="secondary"
+							size="lg"
+							disabled={send.isPending}
+							onClick={cancel}
+						/>
+						<Button
+							type="button"
+							text={content.stepper.backToChecklist}
+							appearance="standard"
+							variant="outline"
+							size="lg"
+							disabled={send.isPending}
+							onClick={() => void navigate(checklistPath)}
+						/>
+						<Button
+							type="button"
+							text={
+								isClarifying ? content.stepper.submitResponses : text.submit
+							}
+							Icon={Send}
+							appearance="standard"
+							variant="brand"
+							size="lg"
+							disabled={!validation.valid || send.isPending}
+							onClick={() => setDialog("submit")}
 						/>
 					</div>
-				</Card>
-
-				{validation.valid ? (
-					<Alert type="banner" variant="success" title={text.allDone} />
-				) : (
-					<AuditSubmissionSummary
-						result={validation}
-						heading="Still to complete"
-						onJumpToItem={jumpToItem}
-					/>
-				)}
-
-				<SectionSummary sections={sections} />
-
-				<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end [&_button]:w-full sm:[&_button]:w-auto">
-					<Button
-						type="button"
-						text={content.stepper.cancel}
-						appearance="standard"
-						variant="secondary"
-						size="lg"
-						disabled={send.isPending}
-						onClick={cancel}
-					/>
-					<Button
-						type="button"
-						text={content.stepper.backToChecklist}
-						appearance="standard"
-						variant="outline"
-						size="lg"
-						disabled={send.isPending}
-						onClick={() => void navigate(checklistPath)}
-					/>
-					<Button
-						type="button"
-						text={isClarifying ? content.stepper.submitResponses : text.submit}
-						Icon={Send}
-						appearance="standard"
-						variant="brand"
-						size="lg"
-						disabled={!validation.valid || send.isPending}
-						onClick={() => setDialog("submit")}
-					/>
 				</div>
 			</div>
 

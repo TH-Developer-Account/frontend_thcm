@@ -7717,6 +7717,105 @@
 		cursor: default;
 	}
 
+	/* ---------- Chip preview: one row at input height ---------- */
+	.file-upload-preview-chip {
+		display: flex;
+		min-width: 0;
+		height: var(--control-height-md);
+		align-items: center;
+		gap: var(--space-2);
+		padding: 0 var(--space-1) 0 var(--space-3);
+		border: var(--border-width-default) solid var(--color-border-default);
+		border-radius: var(--input-radius, var(--radius-sm));
+		background-color: var(--color-bg-input);
+	}
+
+	.file-upload-chip-icon {
+		width: 1rem;
+		height: 1rem;
+		flex: 0 0 auto;
+		color: var(--color-icon-secondary);
+	}
+
+	.file-upload-chip-name {
+		min-width: 0;
+		flex: 1 1 auto;
+		overflow: hidden;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--color-text-primary);
+		font: inherit;
+		font-size: var(--font-size-sm);
+		font-weight: var(--font-weight-medium);
+		text-align: left;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		cursor: pointer;
+	}
+
+	.file-upload-chip-name:hover:not(:disabled) {
+		color: var(--color-text-brand);
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+	}
+
+	.file-upload-chip-name:focus-visible {
+		border-radius: 2px;
+		outline: none;
+		box-shadow: var(--shadow-focus-strong);
+	}
+
+	.file-upload-chip-name:disabled {
+		color: var(--color-text-secondary);
+		cursor: default;
+	}
+
+	.file-upload-chip-actions {
+		display: flex;
+		flex: 0 0 auto;
+		align-items: center;
+		gap: var(--space-1);
+	}
+
+	/* Compact empty state: one row at input height, used by previewVariant="chip" */
+	.file-upload-empty--compact {
+		min-height: var(--control-height-md);
+		gap: var(--space-2);
+		padding: 0 var(--space-3);
+		border-radius: var(--input-radius, var(--radius-sm));
+	}
+
+	.file-upload-empty--compact .file-upload-empty-icon {
+		width: 1.5rem;
+		height: 1.5rem;
+		border-radius: var(--radius-xs);
+	}
+
+	.file-upload-empty--compact .file-upload-empty-icon svg {
+		width: 0.875rem;
+		height: 0.875rem;
+	}
+
+	.file-upload-empty--compact .file-upload-empty-copy {
+		min-width: 0;
+		flex-direction: row;
+		align-items: baseline;
+		gap: var(--space-2);
+	}
+
+	.file-upload-empty--compact .file-upload-empty-title {
+		flex: 0 0 auto;
+		font-size: var(--font-size-xs);
+	}
+
+	.file-upload-empty--compact .file-upload-empty-description {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
 	/* ---------- Caption ---------- */
 	.file-upload-caption-field {
 		display: grid;
