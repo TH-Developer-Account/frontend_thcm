@@ -74,18 +74,29 @@ export interface FactoryAuditInstanceListItem {
 /**
  * Minimal vendor option for the Schedule Audit screen's selector.
  *
- * NOT YET CONFIRMED against a real "list vendors" endpoint — no such
- * contract has been seen in this module or supplied by the backend
- * context doc. `resolvePublishedTemplateForVendor` shows a vendor record
- * has at least `id`, `isActive` and `processCategory`; this type is the
- * minimum the Schedule Audit screen needs and should be reconciled with
- * whatever the real vendor-listing endpoint returns before this ships.
+ * Sourced from Business Partner records (GET /business-partner — see
+ * businessPartnerApi.list in admin/business-partners), not a dedicated
+ * "vendor" or Supplier-listing endpoint — none exists. See
+ * mapBusinessPartnerToVendorOption in factory-vendor.mappers.ts for the
+ * conversion.
+ *
+ * Deliberately carries no processCategory: template resolution for a
+ * scheduled audit happens entirely server-side
+ * (resolvePublishedTemplateForVendor reads processCategory off the
+ * Supplier row keyed by vendorId), and this screen never reads or submits
+ * that field today, so there is nothing here for this type to carry.
+ *
+ * @unconfirmed Business Partner and Supplier (the model
+ * FactoryAuditInstance.vendorId actually references) are distinct Prisma
+ * models with no confirmed link between them. Whatever id this dropdown
+ * submits as vendorId must resolve to a real Supplier row server-side, or
+ * scheduling fails with "Vendor not found" — reconciling that is a
+ * backend contract question, not something this screen can fix.
  */
 export interface FactoryVendorOption {
   id: string;
   name: string;
   code: string;
-  processCategory: string;
   isActive: boolean;
 }
 

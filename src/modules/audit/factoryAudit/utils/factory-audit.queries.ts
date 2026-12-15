@@ -17,8 +17,10 @@ export const factoryAuditKeys = {
   instances: () => [...factoryAuditKeys.all, "instances"] as const,
 
   // ── Master data for the Schedule Audit screen's vendor selector ──
-  // (see factory-instance.api.ts — not yet backed by a confirmed
-  // endpoint). The auditor selector has no key here: it runs through
+  // Backed by the Business Partner list (GET /business-partner) via
+  // factoryInstanceApi.getVendorOptions — see that function's header
+  // comment for why Factory Audit has no vendor-listing endpoint of its
+  // own. The auditor selector has no key here: it runs through
   // admin/users' useUserSearch, under userKeys.search(...) instead —
   // Factory Audit doesn't own that cache entry.
   masters: () => [...factoryAuditKeys.all, "masters"] as const,

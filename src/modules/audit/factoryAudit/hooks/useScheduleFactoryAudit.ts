@@ -3,11 +3,14 @@
 // Data + mutation for the Schedule Audit screen.
 //
 // scheduleAudit is confirmed (POST /factory-audit/instances — see
-// factory-instance.api.ts). useFactoryVendorOptions is NOT — it calls an
-// endpoint this session has not confirmed exists at that path or in that
-// shape (see factory-instance.api.ts's header). It's wired up so the page
-// is complete and testable once the real contract is confirmed, not
-// because the contract itself is known.
+// factory-instance.api.ts). useFactoryVendorOptions now runs against a
+// confirmed endpoint too — it's a Business Partner list
+// (businessPartnerApi.list, GET /business-partner), not a guessed
+// Factory-specific "vendors" endpoint. See FactoryVendorOption's doc
+// comment in ../types/factory-instance.types.ts for the one thing this
+// still leaves open: Business Partner and the Supplier model
+// FactoryAuditInstance.vendorId references are distinct, with no
+// confirmed link between them.
 //
 // useFactoryAuditorOptions IS confirmed: it's a thin adapter over
 // admin/users' useUserSearch (GET /users, the same hook the Assign Users
@@ -18,7 +21,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useToast } from "../../../../context/Auth/AuthContext";
-import { useUserSearch } from "../../../admin/users/useUserSearch.ts";
+import { useUserSearch } from "../../../admin/users/useUserSearch";
 import { getUserDisplayName } from "../../../admin/users/user-management.utils";
 import { getAuditActionErrorMessage } from "../../shared/audit-error.utils.ts";
 import { factoryAuditKeys } from "../utils/factory-audit.queries.ts";
@@ -30,11 +33,10 @@ import type {
 
 const SCHEDULE_SUBJECT = "audit";
 
-/** @unconfirmed endpoint — see factory-instance.api.ts. */
 export function useFactoryVendorOptions() {
   return useQuery({
     queryKey: factoryAuditKeys.vendorOptions(),
-    queryFn: ({ signal }) => factoryInstanceApi.getVendorOptions(signal),
+    queryFn: () => factoryInstanceApi.getVendorOptions(),
     staleTime: 5 * 60_000,
   });
 }

@@ -5,10 +5,12 @@
 // their role. Submits POST /factory-audit/instances (confirmed — see
 // useScheduleFactoryAudit / factory-instance.api.ts).
 //
-// One thing on this page is still NOT backend-confirmed, flagged inline
-// and in the api/hook layer it comes from: the vendor list
-// (useFactoryVendorOptions) — no "list vendors" endpoint has been read in
-// this session.
+// The vendor list (useFactoryVendorOptions) is sourced from the confirmed
+// Business Partner list (GET /business-partner) — see
+// FactoryVendorOption's doc comment in ../types/factory-instance.types.ts
+// for the one open question this leaves: Business Partner and the
+// Supplier model FactoryAuditInstance.vendorId actually references are
+// distinct, with no confirmed link between them. Not this screen's to fix.
 //
 // workspaceId and the auditor list are both confirmed:
 //   - workspaceId: useAuth() exposes it as a direct top-level field
@@ -18,8 +20,6 @@
 //   - Auditors: useFactoryAuditorOptions is a live search over the
 //     confirmed GET /users endpoint (same one Assign Users uses), not a
 //     preloaded static list — see this file's auditorSearch state below.
-// Don't treat this page as end-to-end verified until the vendor list is
-// resolved.
 //
 // Header uses PageHeader's headerText/navigation (breadcrumbs) props,
 // matching Dealer Audit's pages, instead of a hand-rolled eyebrow + h1.
