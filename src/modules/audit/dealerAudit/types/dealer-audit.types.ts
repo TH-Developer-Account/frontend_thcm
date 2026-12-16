@@ -110,7 +110,8 @@ export type DealerAuditRole =
 export type DealerAuditStatus = AuditInstanceStatus;
 
 export type DealerAuditPeriodType = "QUARTERLY" | "YEARLY";
-export type DealerAuditQuarter = 1 | 2 | 3 | 4;
+// Quarters are Jan–Apr (1), May–Aug (2) and Sep–Dec (3).
+export type DealerAuditQuarter = 1 | 2 | 3;
 
 /**
  * `year` is the YEAR THE FISCAL YEAR STARTS (FY 2026-27 → 2026) when the
@@ -242,6 +243,8 @@ export interface DealerAuditListItemResponse {
 	dealer_code: string | null;
 	dealer_name: string;
 	location: string | null;
+	/** Zone of the dealership's default address. */
+	zone?: string | null;
 	facility_type: DealerFacilityType | null;
 	template_name: string;
 	template_version: number;
@@ -383,6 +386,8 @@ export interface DealerAuditListItem {
 	dealerCode: string | null;
 	dealerName: string;
 	location: string;
+	/** Zone of the dealership's default address; null when unknown. */
+	zone: string | null;
 	facilityType: DealerFacilityType | null;
 	templateName: string;
 	templateVersion: number;
@@ -555,6 +560,54 @@ export interface RejectAuditPayload {
 	version: number;
 }
 
+/** A dealer user, as the read-only dealer users listing shows it. */
+export interface DealerUser {
+	id: string;
+	name: string;
+	email: string | null;
+	phone: string | null;
+}
+
+/** One dealership with its users, as the API sends it. */
+export interface DealerUserGroupResponse {
+	business_partner_id: string;
+	dealer_name: string;
+	dealer_code: string | null;
+	zone: string | null;
+	office_type: string | null;
+	users: DealerUser[];
+}
+
+/** One dealership with its users, as the screens use it. */
+export interface DealerUserGroup {
+	businessPartnerId: string;
+	dealerName: string;
+	dealerCode: string | null;
+	zone: string | null;
+	/** HEAD_OFFICE or BRANCH_OFFICE. */
+	officeType: string | null;
+	users: DealerUser[];
+}
+
+/** One audit in a bulk decision. Each item carries its own remark. */
+export interface BulkDecisionItem {
+	auditId: string;
+	remarks: string;
+}
+
+export interface BulkDecisionResult {
+	auditId: string;
+	ok: boolean;
+	/** Why this audit was not decided. Set only when ok is false. */
+	error?: string;
+}
+
+export interface BulkDecisionSummary {
+	succeeded: number;
+	failed: number;
+	results: BulkDecisionResult[];
+}
+
 export interface ReassignReviewerPayload {
 	reviewer_id: string;
 	reason: string;
@@ -581,6 +634,8 @@ export interface DealerAuditListParams {
 	periodType: DealerAuditPeriodType | null;
 	year: number | null;
 	quarter: DealerAuditQuarter | null;
+	/** Zone name, e.g. "West-2". Empty = all zones. */
+	zone?: string;
 	sortBy: DealerAuditSortField;
 	sortOrder: "asc" | "desc";
 }

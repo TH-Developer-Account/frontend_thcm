@@ -177,3 +177,21 @@ export function useAuditReminders(
 		[audience, dueAt, period, status],
 	);
 }
+
+/** Zone names for the zone filter. They change rarely, so they stay cached. */
+export function useAuditZones() {
+	return useQuery({
+		queryKey: [...dealerAuditKeys.all, "zones"],
+		queryFn: ({ signal }) => dealerAuditApi.getZones(signal),
+		staleTime: MASTER_STALE_MS,
+	});
+}
+
+/** Dealer users grouped by dealership, for the read-only listing. */
+export function useDealerUsers() {
+	return useQuery({
+		queryKey: [...dealerAuditKeys.all, "dealer-users"],
+		queryFn: ({ signal }) => dealerAuditApi.getDealerUsers(signal),
+		staleTime: MASTER_STALE_MS,
+	});
+}

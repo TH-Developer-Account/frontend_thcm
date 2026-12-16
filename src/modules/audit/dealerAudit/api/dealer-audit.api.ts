@@ -37,6 +37,10 @@ import type {
 	ApiPaginatedEnvelope,
 	ApproveAuditPayload,
 	ApproveAuditVariables,
+	BulkDecisionItem,
+	BulkDecisionSummary,
+	DealerUserGroup,
+	DealerUserGroupResponse,
 	AuditVersionVariables,
 	DealerAudit,
 	DealerAuditChecklist,
@@ -104,11 +108,15 @@ export const auditPaths = {
 		`${BASE}/${enc(auditId)}/send-for-approval`,
 	approve: (auditId: string) => `${BASE}/${enc(auditId)}/approve`,
 	reject: (auditId: string) => `${BASE}/${enc(auditId)}/reject`,
+	bulkApprove: `${BASE}/bulk/approve`,
+	bulkReject: `${BASE}/bulk/reject`,
 	reassign: (auditId: string) => `${BASE}/${enc(auditId)}/reassign`,
 	reAudit: (auditId: string) => `${BASE}/${enc(auditId)}/re-audit`,
 	history: (auditId: string) => `${BASE}/${enc(auditId)}/history`,
 	report: (auditId: string) => `${BASE}/${enc(auditId)}/report`,
 	dealerOptions: "/dealer-audit/options/dealers",
+	zones: "/dealer-audit/zones",
+	dealerUsers: "/dealer-audit/dealer-users",
 	reviewerOptions: "/dealer-audit/options/reviewers",
 } as const;
 
@@ -211,6 +219,43 @@ async function getAuditReport(
 			}).then((r) => r.data),
 	);
 	return mapReportResponse(body.data);
+}
+
+/** Zone names for the zone filter. */
+async function getZones(signal?: AbortSignal): Promise<string[]> {
+	const body = await tracked(
+		{ operation: "getZones", method: "GET", url: auditPaths.zones },
+		() =>
+			ServerAxios.get<ApiEnvelope<string[]>>(auditPaths.zones, { signal }).then(
+				(r) => r.data,
+			),
+	);
+	return body.data ?? [];
+}
+
+/** Dealer users grouped by dealership. Read-only. */
+async function getDealerUsers(signal?: AbortSignal): Promise<DealerUserGroup[]> {
+	const body = await tracked(
+		{ operation: "getDealerUsers", method: "GET", url: auditPaths.dealerUsers },
+		() =>
+			ServerAxios.get<ApiEnvelope<DealerUserGroupResponse[]>>(
+				auditPaths.dealerUsers,
+				{ signal },
+			).then((r) => r.data),
+	);
+	return (body.data ?? []).map((group) => ({
+		businessPartnerId: group.business_partner_id,
+		dealerName: group.dealer_name,
+		dealerCode: group.dealer_code,
+		zone: group.zone,
+		officeType: group.office_type,
+		users: group.users.map((user) => ({
+			id: user.id,
+			name: user.name,
+			email: user.email,
+			phone: user.phone,
+		})),
+	}));
 }
 
 async function getDealerOptions(
@@ -492,6 +537,37 @@ async function rejectAudit(
 	return mapDealerAuditResponse(body.data);
 }
 
+// ── Bulk approver decisions ───────────────────────────────────────────
+
+/** Approve or reject many audits. The backend decides each one in turn and reports each result. */
+async function decideAuditsInBulk(
+	action: "approve" | "reject",
+	items: BulkDecisionItem[],
+): Promise<BulkDecisionSummary> {
+	const url =
+		action === "approve" ? auditPaths.bulkApprove : auditPaths.bulkReject;
+	const payload = {
+		items: items.map((item) =>
+			action === "approve"
+				? { auditId: item.auditId, remarks: item.remarks.trim() }
+				: { auditId: item.auditId, reason: item.remarks.trim() },
+		),
+	};
+	const body = await tracked(
+		{
+			operation: action === "approve" ? "approveAuditsInBulk" : "rejectAuditsInBulk",
+			method: "POST",
+			url,
+			payload,
+		},
+		() =>
+			ServerAxios.post<ApiEnvelope<BulkDecisionSummary>>(url, payload).then(
+				(r) => r.data,
+			),
+	);
+	return body.data;
+}
+
 /** Body-less workflow step that returns the updated audit. */
 async function postTransition(
 	operation: string,
@@ -532,6 +608,9 @@ export const dealerAuditApi = {
 	submitReview,
 	approveAudit,
 	rejectAudit,
+	decideAuditsInBulk,
+	getZones,
+	getDealerUsers,
 };
 
 export type DealerAuditApi = typeof dealerAuditApi;

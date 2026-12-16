@@ -61,6 +61,7 @@ export interface DealerAuditPermissions {
 	canViewReviewQueue: boolean;
 	canViewApprovals: boolean;
 	canViewChecklists: boolean;
+	canViewDealerUsers: boolean; // read-only listing of dealer users
 }
 
 const NO_PERMISSIONS: DealerAuditPermissions = {
@@ -90,6 +91,7 @@ const NO_PERMISSIONS: DealerAuditPermissions = {
 	canViewReviewQueue: false,
 	canViewApprovals: false,
 	canViewChecklists: false,
+	canViewDealerUsers: false,
 };
 
 /** Internal staff who may inspect an audit without acting on it. */
@@ -104,6 +106,7 @@ const INTERNAL_VIEWER: DealerAuditPermissions = {
 	canDownloadReport: true,
 	canViewAllAudits: true,
 	canViewTracker: true,
+	canViewDealerUsers: true,
 };
 
 const ROLE_PERMISSIONS: Record<DealerAuditRole, DealerAuditPermissions> = {

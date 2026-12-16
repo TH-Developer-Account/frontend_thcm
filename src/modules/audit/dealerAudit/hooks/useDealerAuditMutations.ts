@@ -43,6 +43,8 @@ import type {
 	RaiseClarificationVariables,
 	RejectAuditVariables,
 	ApproveAuditVariables,
+	BulkDecisionItem,
+	BulkDecisionSummary,
 	SaveAuditItemResult,
 } from "../types/dealer-audit.types.ts";
 
@@ -443,6 +445,44 @@ export function useRejectAudit() {
 		onSuccess: (audit) => {
 			applyAuditTransition(queryClient, audit);
 			toastSuccess(content.toasts.rejected);
+		},
+	});
+}
+
+// Most audits one bulk request carries. Matches the backend limit.
+const BULK_DECISION_CHUNK = 100;
+
+/**
+ * Approves or rejects many audits. Sent in chunks, and the results are merged
+ * into one summary. Every dealer-audit list is refreshed, because decided
+ * audits leave the approver queue.
+ */
+export function useDecideAuditsInBulk() {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		mutationFn: async (variables: {
+			action: "approve" | "reject";
+			items: BulkDecisionItem[];
+		}): Promise<BulkDecisionSummary> => {
+			const summary: BulkDecisionSummary = {
+				succeeded: 0,
+				failed: 0,
+				results: [],
+			};
+			for (let i = 0; i < variables.items.length; i += BULK_DECISION_CHUNK) {
+				const part = await dealerAuditApi.decideAuditsInBulk(
+					variables.action,
+					variables.items.slice(i, i + BULK_DECISION_CHUNK),
+				);
+				summary.succeeded += part.succeeded;
+				summary.failed += part.failed;
+				summary.results.push(...part.results);
+			}
+			return summary;
+		},
+		onSettled: () => {
+			void queryClient.invalidateQueries({ queryKey: dealerAuditKeys.all });
 		},
 	});
 }

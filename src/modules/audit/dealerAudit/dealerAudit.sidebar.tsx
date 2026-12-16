@@ -11,6 +11,7 @@ import {
 	Table,
 	UserCheck,
 	Activity,
+	Users,
 } from "lucide-react";
 
 import type { SidebarItem } from "../../../layout/layout.types";
@@ -81,6 +82,13 @@ const dealerAuditSidebar: DealerAuditSidebarItem[] = [
 		link: DEALER_AUDIT_ROUTES.tracker,
 		show: "canViewTracker",
 		hideFor: ["reviewer", "approver"],
+	},
+	{
+		id: "dealer-users",
+		label: "Dealer Users",
+		icon: <Users size={20} />,
+		link: DEALER_AUDIT_ROUTES.dealerUsers,
+		show: "canViewDealerUsers",
 	},
 	{
 		id: "audits",

@@ -21,6 +21,7 @@ export function useDealerAuditListParams() {
 	const [status, setStatusState] = useState<DealerAuditStatus | null>(null);
 	const [year, setYearState] = useState<number | null>(null);
 	const [quarter, setQuarterState] = useState<DealerAuditQuarter | null>(null);
+	const [zone, setZoneState] = useState("");
 	const [page, setPage] = useState(DEFAULT_AUDIT_LIST_PARAMS.page);
 	const [pageSize, setPageSizeState] = useState(
 		DEFAULT_AUDIT_LIST_PARAMS.pageSize,
@@ -44,10 +45,11 @@ export function useDealerAuditListParams() {
 				periodType: quarter !== null ? "QUARTERLY" : null,
 				year,
 				quarter,
+				zone,
 				sortBy,
 				sortOrder,
 			}),
-		[page, pageSize, quarter, search, sortBy, sortOrder, status, year],
+		[page, pageSize, quarter, search, sortBy, sortOrder, status, year, zone],
 	);
 
 	// Every filter change returns to the first page.
@@ -67,6 +69,10 @@ export function useDealerAuditListParams() {
 		setQuarterState(value);
 		setPage(1);
 	}, []);
+	const setZone = useCallback((value: string) => {
+		setZoneState(value);
+		setPage(1);
+	}, []);
 	const setPageSize = useCallback((value: number) => {
 		setPageSizeState(value);
 		setPage(1);
@@ -84,11 +90,16 @@ export function useDealerAuditListParams() {
 		setStatusState(null);
 		setYearState(null);
 		setQuarterState(null);
+		setZoneState("");
 		setPage(1);
 	}, []);
 
 	const hasActiveFilters =
-		searchInput !== "" || status !== null || year !== null || quarter !== null;
+		searchInput !== "" ||
+		status !== null ||
+		year !== null ||
+		quarter !== null ||
+		zone !== "";
 
 	return {
 		listParams,
@@ -96,11 +107,13 @@ export function useDealerAuditListParams() {
 		status,
 		year,
 		quarter,
+		zone,
 		hasActiveFilters,
 		setSearchInput,
 		setStatus,
 		setYear,
 		setQuarter,
+		setZone,
 		/** zero-based, as DataTable expects */
 		setPageIndex: (index: number) => setPage(index + 1),
 		setPageSize,

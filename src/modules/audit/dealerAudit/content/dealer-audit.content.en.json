@@ -27,8 +27,8 @@
 		"overdue": "{subject} is overdue by {distance}.",
 		"dueToday": "{subject} is due today.",
 		"dueIn": "{subject} is due in {distance}.",
-		"periodEndedExpiry": "This audit period has ended without a submission. The audit has expired or will expire.",
-		"periodEndsExpiry": "The audit period ends in {distance}. Submit before then or the audit will expire.",
+		"periodEndedExpiry": "This audit period has ended without a submission. Your score is 0 and your grade is Poor.",
+		"periodEndsExpiry": "The audit period ends in {distance}. Submit before then, or your score will be 0 and your grade will be Poor.",
 		"periodEndedAutoFinalizeDealer": "The audit period has ended. Your initial score will be used as the final score.",
 		"periodEndsAutoFinalizeDealer": "The audit period ends in {distance}. If the review is not finished, your initial score will be used as the final score.",
 		"periodEndedAutoFinalizeInternal": "The audit period has ended. The dealer's initial score will be taken as final.",
@@ -154,10 +154,9 @@
 			"allYears": "All years",
 			"allQuarters": "All quarters",
 			"quarters": {
-				"1": "Q1",
-				"2": "Q2",
-				"3": "Q3",
-				"4": "Q4"
+				"1": "Q1 (Jan–Apr)",
+				"2": "Q2 (May–Aug)",
+				"3": "Q3 (Sep–Dec)"
 			},
 			"filters": {
 				"status": "Status"
@@ -171,7 +170,8 @@
 				"due": "Due",
 				"progress": "Done",
 				"score": "Score",
-				"reviewer": "Reviewer"
+				"reviewer": "Reviewer",
+				"zone": "Zone"
 			},
 			"emptyTitle": "No audits found",
 			"emptyDescription": "Try adjusting your filters or search.",
@@ -179,7 +179,8 @@
 			"retry": "Retry",
 			"loading": "Loading audits…",
 			"tableLabel": "Dealer audits",
-			"page": "Page"
+			"page": "Page",
+			"allZones": "All zones"
 		},
 		"actions": {
 			"openChecklist": "Open checklist",
@@ -405,6 +406,30 @@
 			"generated": "Generated {date}",
 			"print": "Print",
 			"download": "Download"
+		},
+		"dealerUsers": {
+			"title": "Dealer users",
+			"subtitle": "Users of each dealership, by zone and office type. Read-only.",
+			"searchPlaceholder": "Search by name, email, phone, dealer, code, zone or office type",
+			"emptyTitle": "No dealer users match your search.",
+			"summary": "{rows} dealer rows · {users} users",
+			"columns": {
+				"dealer": "Dealer",
+				"zone": "Zone",
+				"officeType": "Office type",
+				"users": "Users"
+			},
+			"officeTypes": {
+				"HEAD_OFFICE": "Head office (HO)",
+				"BRANCH_OFFICE": "Branch office (BO)"
+			},
+			"errorTitle": "dealer users",
+			"usersCount": "{count} users",
+			"showUsers": "Show users",
+			"hideUsers": "Hide users",
+			"noUsers": "No users are linked to this dealership.",
+			"expandAll": "Expand all",
+			"collapseAll": "Collapse all"
 		}
 	}
 }
