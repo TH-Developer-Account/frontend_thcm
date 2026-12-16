@@ -5,6 +5,7 @@ import Avatar from "../../components/common/Avatar";
 import { useLocation, useNavigate } from "react-router-dom";
 import NotificationBell from "./NotificationBell";
 import type { Guest } from "../../context/Auth/GuestAuthContext";
+import { guestDisplayName } from "../../modules/guest/guestDisplayName";
 import type { AuthUser } from "../../common/common.types";
 
 export interface UserProfileProps {
@@ -15,14 +16,24 @@ const UserProfile = ({ user, onLogOut }: UserProfileProps) => {
 	const navigate = useNavigate();
 	const { pathname } = useLocation();
 
-	const isGuest = pathname.startsWith("/guest/");
+	const isGuest = pathname === "/guest" || pathname.startsWith("/guest/");
 
-	const firstName = isGuest ? "Guest" : user?.first_name?.trim() || "User";
-	const lastName = isGuest ? "User" : user?.last_name?.trim() || "";
+	// Guests: their own name when the session has it, else "Guest User".
+	const guestName = isGuest ? guestDisplayName(user as Guest | null) : "";
+	const [guestFirst, ...guestRest] = guestName.split(/\s+/).filter(Boolean);
+
+	const firstName = isGuest
+		? guestFirst || "Guest"
+		: user?.first_name?.trim() || "User";
+	const lastName = isGuest
+		? guestFirst
+			? guestRest.join(" ")
+			: "User"
+		: user?.last_name?.trim() || "";
 
 	const displayName = lastName ? `${firstName} ${lastName}` : firstName;
 	const handleNavigate = () => {
-		navigate("/profile");
+		navigate(isGuest ? "/guest/profile" : "/profile");
 	};
 
 	return (
@@ -73,7 +84,8 @@ const UserProfile = ({ user, onLogOut }: UserProfileProps) => {
 					</div>
 
 					<div className="user-menu-items">
-						{!isGuest && user && (
+						{/* Guests too: opens My Profile in the guest portal. */}
+						{user && (
 							<MenuItem>
 								{({ focus }) => (
 									<button

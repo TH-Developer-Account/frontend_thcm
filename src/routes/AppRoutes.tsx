@@ -17,6 +17,7 @@ const DealerAuditRoutes = lazy(() => import("./DealerAuditRoutes"));
 const HandoutsRoutes = lazy(() => import("./handoutsRoutes"));
 const MarketingRoutes = lazy(() => import("./marketingRoutes"));
 const MedicalRoutes = lazy(() => import("./medicalRoutes"));
+
 const VendorRoutes = lazy(() => import("./VendorRoutes"));
 const WorkflowRoutes = lazy(() => import("./workflowRoutes"));
 const GuestRoutesWrapper = lazy(() =>
@@ -92,6 +93,7 @@ const AuthenticatedRoutes = () => {
 					/>
 					<Route path="/workflow/*" element={loadModule(<WorkflowRoutes />)} />
 					<Route path="/medi-claim/*" element={loadModule(<MedicalRoutes />)} />
+
 					<Route path="/cpp/*" element={loadModule(<CppRoutes />)} />
 					<Route path="/handouts/*" element={loadModule(<HandoutsRoutes />)} />
 					{DesignSystemPlayground ? (

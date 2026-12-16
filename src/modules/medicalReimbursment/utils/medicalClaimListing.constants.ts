@@ -3,6 +3,7 @@ import { CheckCircle2, Clock3, ListChecks, Send, ShieldCheck } from "lucide-reac
 import type {
 	MedicalClaimListingTab,
 	MedicalClaimStatus,
+	MedicalClaimStatusQuery,
 } from "../types/medicalClaimListing.types";
 import { MEDICAL_CLAIM_STATUS_LABELS } from "./medicalClaimStatus.constants";
 
@@ -37,12 +38,12 @@ export const MEDICAL_CLAIM_LISTING_FILTER_TABS = [
 	Icon: typeof ShieldCheck;
 }>;
 
-/** Admins only: every claim from every claimant, read-only (no actions). */
+/** Admins only: every claim from every claimant, with links and reminders. */
 export const MEDICAL_CLAIM_ALL_CLAIMS_TAB = {
 	value: "allClaims",
 	label: "All claims",
 	shortLabel: "All",
-	tooltipLabel: "View every medical claim (read-only)",
+	tooltipLabel: "Every medical claim: open it, follow its status, send reminders",
 	Icon: ListChecks,
 } as const satisfies {
 	value: MedicalClaimListingTab;
@@ -52,7 +53,7 @@ export const MEDICAL_CLAIM_ALL_CLAIMS_TAB = {
 	Icon: typeof ShieldCheck;
 };
 
-export type MedicalClaimStatusFilter = "all" | MedicalClaimStatus;
+export type MedicalClaimStatusFilter = "all" | MedicalClaimStatusQuery;
 
 export type MedicalClaimStatusOption = {
 	label: string;
@@ -64,20 +65,43 @@ const option = (value: MedicalClaimStatus): MedicalClaimStatusOption => ({
 	value,
 });
 
-/** Status filter options per tab (values match the backend exactly). */
+/** Groups the backend understands besides plain statuses. */
+const PENDING_OPTION: MedicalClaimStatusOption = {
+	label: "Pending (any stage)",
+	value: "PENDING",
+};
+const OVERDUE_OPTION: MedicalClaimStatusOption = {
+	label: "SLA breached (over 3 working days)",
+	value: "OVERDUE",
+};
+
+/** Status filter options per tab (values match the backend's ?status= exactly). */
 export const getStatusOptionsForTab = (
 	tab: MedicalClaimListingTab,
 ): MedicalClaimStatusOption[] => {
 	if (tab === "initiation") return [];
-	const statuses: MedicalClaimStatus[] =
-		tab === "pendingOnMe"
-			? ["IN_PROGRESS"]
-			: [
-					"IN_PROGRESS",
-					"CLARIFICATION_REQUESTED",
-					"APPROVED",
-					"REJECTED",
-					"CLOSED",
-				];
-	return [{ label: "All statuses", value: "all" }, ...statuses.map(option)];
+	if (tab === "pendingOnMe") {
+		return [
+			{ label: "All statuses", value: "all" },
+			option("IN_PROGRESS"),
+			option("RECOMMENDED_FOR_PAYMENT"),
+			OVERDUE_OPTION,
+		];
+	}
+	const statuses: MedicalClaimStatus[] = [
+		...(tab === "allClaims" ? (["AWAITING_EX_EMPLOYEE"] as MedicalClaimStatus[]) : []),
+		"IN_PROGRESS",
+		"RECOMMENDED_FOR_PAYMENT",
+		"CLARIFICATION_REQUESTED",
+		"APPROVED",
+		"REJECTED",
+		"CLOSED",
+		...(tab === "allClaims" ? (["EXPIRED"] as MedicalClaimStatus[]) : []),
+	];
+	return [
+		{ label: "All statuses", value: "all" },
+		PENDING_OPTION,
+		OVERDUE_OPTION,
+		...statuses.map(option),
+	];
 };

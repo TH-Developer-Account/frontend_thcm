@@ -24,6 +24,7 @@ import { buildMedicalClaimFormData } from "../../medicalReimbursment/helpers/rei
 import { useMedicalClaimPermissions } from "../../medicalReimbursment/hooks/useMedicalClaimPermissions";
 import { useGradeOptions } from "../../medicalReimbursment/hooks/useGradeOptions";
 import { getStatusAlertConfig } from "../../../utils/statusAlert.helper";
+import { isUnlimitedGrade } from "../../medicalReimbursment/utils/claimReview.constants";
 import { getApiErrorMessage } from "../../../utils/apiError.helper";
 
 export interface GuestReimbursementClaimAccess {
@@ -215,6 +216,19 @@ export function useGuestMedicalClaimView(claimId = "") {
 		canEdit: access.canEdit,
 		canCreate: access.canCreate,
 		cannotCreateReason: profile?.reason ?? null,
+		/** false → "Action required": complete My Profile first. */
+		profileComplete: profile?.profileComplete !== false,
+
+		// MD grade: no balance, only past claims.
+		unlimited: Boolean(
+			(detail ? detail.unlimited : profile?.unlimited) ||
+				isUnlimitedGrade(detail?.grade ?? profile?.grade),
+		),
+		pastClaims: (detail ? detail.pastClaims : profile?.pastClaims) ?? [],
+		// Bills accepted on (re)submission: the last 3 months.
+		billDateWindow: (detail ? detail.billDateWindow : profile?.billDateWindow) ?? null,
+		// Approved with rejected lines → raise them in a fresh claim.
+		rejectedLines: detail?.rejectedLines ?? [],
 
 		submitClaim,
 		refetch: isCreateMode ? profileQuery.refetch : detailQuery.refetch,

@@ -5,6 +5,7 @@ import { NavLink } from "react-router-dom";
 import Button from "../../../components/common/Button";
 import { Badge } from "../../../components/common/Badge";
 import {
+	getStatusLabel,
 	GUEST_EDITABLE_STATUSES,
 	normalizeStatus,
 } from "../../medicalReimbursment/utils/medicalClaimStatus.constants";
@@ -71,7 +72,17 @@ export const getReimbursementClaimListingColumns = ({
 	{
 		accessorKey: "totalApprovedAmount",
 		header: "Approved Amount",
-		cell: ({ row }) => currencyFormatter.format(row.original.totalApprovedAmount),
+		cell: ({ row }) => (
+			<span className="flex flex-col">
+				<span>{currencyFormatter.format(row.original.totalApprovedAmount)}</span>
+				{row.original.rejectedBillCount ? (
+					<span className="text-xs text-red-700">
+						{row.original.rejectedBillCount} bill
+						{row.original.rejectedBillCount === 1 ? "" : "s"} rejected
+					</span>
+				) : null}
+			</span>
+		),
 	},
 	{
 		accessorKey: "approvedBillsLabel",
@@ -89,7 +100,12 @@ export const getReimbursementClaimListingColumns = ({
 	{
 		accessorKey: "status",
 		header: "Status",
-		cell: ({ row }) => <Badge status={row.original.status} />,
+		cell: ({ row }) => (
+			<Badge
+				status={row.original.status}
+				text={row.original.statusLabel ?? getStatusLabel(row.original.status)}
+			/>
+		),
 	},
 	{
 		accessorKey: "createdAt",

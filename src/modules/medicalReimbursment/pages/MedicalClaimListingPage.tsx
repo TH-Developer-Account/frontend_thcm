@@ -15,6 +15,7 @@ import { Alert } from "../../../components/common/Alert";
 import { navigateToDownloadUrl } from "../../../utils/exportJob.helper";
 import { getApiErrorMessage } from "../../../utils/apiError.helper";
 import { useAuth } from "../../../context/Auth/AuthContext";
+import { useMedicalClaimAccessQuery } from "../hooks/useMedicalClaimMutations";
 
 const TABS: MedicalClaimListingTab[] = [
 	"claims",
@@ -42,9 +43,13 @@ const MedicalClaimListingPage = () => {
 	const navigate = useNavigate();
 	const [searchParams, setSearchParams] = useSearchParams();
 	const { isSuperAdmin, canManageApp } = useAuth();
-	const canViewAllClaims = Boolean(isSuperAdmin || canManageApp("MEDICAL_CLAIM"));
+	const isAppAdmin = Boolean(isSuperAdmin || canManageApp("MEDICAL_CLAIM"));
+	// The escalation team also sees "All claims" and can send reminders.
+	const accessQuery = useMedicalClaimAccessQuery(!isAppAdmin);
+	const canViewAllClaims = isAppAdmin || Boolean(accessQuery.data?.canViewAllClaims);
 	const tabParam = searchParams.get("tab");
-	const urlTab = toTab(tabParam, canViewAllClaims);
+	// Keep ?tab=allClaims while the access check is still loading.
+	const urlTab = toTab(tabParam, canViewAllClaims || (!isAppAdmin && accessQuery.isLoading));
 
 	const listing = useMedicalClaimListing({ initialTab: urlTab });
 	const { tab: currentTab, handleTabChange: changeListingTab } = listing;
@@ -96,7 +101,12 @@ const MedicalClaimListingPage = () => {
 		[listing.tab, navigate],
 	);
 
-	const { exportState } = listing;
+	const { exportState, handleRemind } = listing;
+
+	const handleRemindRow = useCallback(
+		(row: MedicalClaimListingRow) => void handleRemind(row.id),
+		[handleRemind],
+	);
 
 	return (
 		<PageSectionLayout>
@@ -171,6 +181,8 @@ const MedicalClaimListingPage = () => {
 				onPageSizeChange={listing.handlePageSizeChange}
 				onViewRow={handleViewRow}
 				canViewAllClaims={canViewAllClaims}
+				onRemind={canViewAllClaims ? handleRemindRow : undefined}
+				remindingId={listing.remindingId}
 			/>
 		</PageSectionLayout>
 	);

@@ -9,6 +9,13 @@ import type {
 	MedicalClaimListingResult,
 	MedicalClaimListItem,
 	MedicalClaimMutationResponse,
+	MedicalClaimReminderResult,
+	MedicalClaimAccess,
+	EscalationMember,
+	EscalationTeam,
+	EscalationTeamInput,
+	ClaimDecisionPayload,
+	ClaimDecisionResult,
 	ReviewedBill,
 } from "../types/medicalClaimListing.types";
 import { createExportApi } from "../../../common/common.api";
@@ -50,12 +57,8 @@ export type BillRemarksPayload = {
 
 type ListingPage = MedicalClaimListingResult;
 
-/**
- * The admin "All claims" tab reuses the backend's `claims` tab key, which the
- * page already accepts. Verify it returns every claimant's claims.
- */
-const toBackendTab = (tab: MedicalClaimListingParams["tab"]): string =>
-	tab === "allClaims" ? "claims" : tab;
+/** The backend has its own "allClaims" tab (administrators only). */
+const toBackendTab = (tab: MedicalClaimListingParams["tab"]): string => tab;
 
 const fetchListingPage = async (
 	params: MedicalClaimListingParams,
@@ -279,6 +282,60 @@ export const medicalClaimApi = {
 				})),
 			},
 		);
+	},
+
+	/**
+	 * Approver / TCS: every line decision + the claim-level action in ONE
+	 * request. Per-line approve / reject is kept on screen until this call.
+	 */
+	decide: async (
+		claimId: string,
+		payload: ClaimDecisionPayload,
+	): Promise<ClaimDecisionResult> => {
+		const { data } = await ServerAxios.post<ApiDataResponse<ClaimDecisionResult>>(
+			`${MEDICAL_CLAIM_URL}/${encodeURIComponent(claimId)}/decision`,
+			payload,
+		);
+		return data.data;
+	},
+
+	/** Administrators: remind whoever the claim is waiting on (expedite). */
+	/** What the logged-in user can oversee (administrator / escalation team). */
+	getMyAccess: async (): Promise<MedicalClaimAccess> => {
+		const { data } = await ServerAxios.get<ApiDataResponse<MedicalClaimAccess>>(
+			`${MEDICAL_CLAIM_URL}/me/access`,
+		);
+		return data.data;
+	},
+
+	getEscalationTeam: async (): Promise<EscalationTeam> => {
+		const { data } = await ServerAxios.get<ApiDataResponse<EscalationTeam>>(
+			`${MEDICAL_CLAIM_URL}/settings/escalation-team`,
+		);
+		return data.data;
+	},
+
+	saveEscalationTeam: async (input: EscalationTeamInput): Promise<EscalationTeam> => {
+		const { data } = await ServerAxios.put<ApiDataResponse<EscalationTeam>>(
+			`${MEDICAL_CLAIM_URL}/settings/escalation-team`,
+			input,
+		);
+		return data.data;
+	},
+
+	searchEscalationCandidates: async (search: string): Promise<EscalationMember[]> => {
+		const { data } = await ServerAxios.get<ApiDataResponse<EscalationMember[]>>(
+			`${MEDICAL_CLAIM_URL}/settings/escalation-team/candidates`,
+			{ params: { search: search.trim() || undefined } },
+		);
+		return data.data ?? [];
+	},
+
+	remind: async (claimId: string): Promise<MedicalClaimReminderResult> => {
+		const { data } = await ServerAxios.post<
+			ApiDataResponse<MedicalClaimReminderResult>
+		>(`${MEDICAL_CLAIM_URL}/${encodeURIComponent(claimId)}/remind`);
+		return data.data;
 	},
 
 	getPdfUrl: async (type: PdfType, claimId: string): Promise<string> => {

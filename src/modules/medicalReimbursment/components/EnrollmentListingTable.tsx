@@ -124,6 +124,13 @@ const getColumns = ({
 						—
 					</span>
 				);
+			// MD grade: no limit, so no balance is shown.
+			if (remaining.unlimited)
+				return (
+					<span className="text-xs text-muted" title={`Grade ${remaining.grade}: every bill is processed`}>
+						No limit
+					</span>
+				);
 			return (
 				<div className="flex flex-col items-end text-xs tabular-nums">
 					<span className="text-sm">{toMoney(remaining.remaining)}</span>

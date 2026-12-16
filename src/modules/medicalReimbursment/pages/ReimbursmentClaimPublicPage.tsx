@@ -17,8 +17,13 @@ import type {
 import {
 	usePublicMedicalClaimQuery,
 	useSavePublicMedicalClaimDraftMutation,
+	useSavePublicRetireeProfileMutation,
 	useSubmitPublicMedicalClaimMutation,
 } from "../hooks/useMedicalClaimMutations";
+import RetireeProfileForm from "../components/RetireeProfileForm";
+import { Alert } from "../../../components/common/Alert";
+import { isUnlimitedGrade } from "../utils/claimReview.constants";
+import { MEDICLAIM_BACKEND } from "../utils/mediclaimBackend.config";
 import { useMedicalClaimPermissions } from "../hooks/useMedicalClaimPermissions";
 import { useGradeOptions } from "../hooks/useGradeOptions";
 import { getPublicPageStatusContent } from "../../../content/publicPageStatus.content";
@@ -106,6 +111,9 @@ const ReimbursementClaimPublicPage = ({
 		return getSavedSessionCode();
 	});
 	const [submitted, setSubmitted] = React.useState(false);
+	// Step 1 is the profile (mandatory before the claim); "Edit profile"
+	// reopens it from the claim form.
+	const [editingProfile, setEditingProfile] = React.useState(false);
 
 	const isStandalone = Boolean(initialValues);
 
@@ -115,6 +123,7 @@ const ReimbursementClaimPublicPage = ({
 	);
 	const submitMutation = useSubmitPublicMedicalClaimMutation();
 	const draftMutation = useSavePublicMedicalClaimDraftMutation();
+	const profileMutation = useSavePublicRetireeProfileMutation();
 	React.useEffect(() => {
 		if (!submitted) return;
 		const timerId = window.setTimeout(
@@ -284,6 +293,46 @@ const ReimbursementClaimPublicPage = ({
 		);
 	}
 
+	// ── Step 1: profile completion ("Action required" email) ──
+	const profile = publicClaim?.profile ?? null;
+	const profileRequired =
+		MEDICLAIM_BACKEND.retireeProfile && publicClaim?.profileRequired !== false;
+	const mustCompleteProfile =
+		!isStandalone && profileRequired && Boolean(profile) && !profile?.isComplete;
+
+	if (profile && (mustCompleteProfile || editingProfile)) {
+		return (
+			<PublicPagesLayout title={PAGE_TITLE}>
+				<div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
+					<Alert
+						type="banner"
+						variant="info"
+						title={
+							mustCompleteProfile
+								? "Step 1 of 2: complete your profile"
+								: "Update your profile"
+						}
+						description="Your name, ticket number and email come from HR's records. Please add your alternate contact details and residential address. You will fill in the claim form next."
+					/>
+					<RetireeProfileForm
+						profile={profile}
+						title="Your profile"
+						saveLabel={mustCompleteProfile ? "Save and continue to the claim" : "Save profile"}
+						onSave={async (input) => {
+							await profileMutation.mutateAsync({ token: resolvedToken, input });
+							setEditingProfile(false);
+						}}
+						footerNote="Your profile is kept for this financial year. You can update it later from the guest portal (My Profile)."
+					/>
+				</div>
+			</PublicPagesLayout>
+		);
+	}
+
+	const unlimited = Boolean(
+		publicClaim?.unlimited || isUnlimitedGrade(publicClaim?.grade),
+	);
+
 	// PUBLIC VIEW layout: one column. No tabs, no sidebar, and no audit,
 	// comments or workflow (the guest never sees them). The eligibility bar is
 	// in a sticky side rail so the balance and any over-limit warning stay in view.
@@ -316,6 +365,9 @@ const ReimbursementClaimPublicPage = ({
 				hospitalisationSummary={holdProps.hospitalisationSummary}
 				subLimits={holdProps.subLimits}
 				spouseCovered={toSpouseCovered(publicClaim)}
+				unlimited={unlimited}
+				pastClaims={publicClaim?.pastClaims ?? []}
+				billDateWindow={publicClaim?.billDateWindow ?? null}
 				// Over-limit claims can be submitted after a confirmation (the
 				// bar and the bill rows already warn); HR decides the approved amount.
 				enforceEligibilityLimit={false}
@@ -326,6 +378,18 @@ const ReimbursementClaimPublicPage = ({
 						noValidate
 						onSubmit={(event) => event.preventDefault()}
 					>
+						{profile?.isComplete ? (
+							<Alert
+								type="banner"
+								variant="success"
+								title="Profile complete"
+								description="Your contact details are saved."
+								primaryAction={{
+									label: "Edit profile",
+									onClick: () => setEditingProfile(true),
+								}}
+							/>
+						) : null}
 						<ClaimEmployeeCard />
 						<ClaimHeadsCard actionsVariant="none" />
 					</form>

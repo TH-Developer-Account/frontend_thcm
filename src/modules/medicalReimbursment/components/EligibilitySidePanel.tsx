@@ -10,6 +10,7 @@ import {
 } from "../hooks/useReimbursementClaimForm";
 import { HOSPITALISATION_CLAIM_HEAD } from "../utils/claimHead.constants";
 import EligibilitySubLimits from "./EligibilitySubLimits";
+import PastClaimsPanel from "./PastClaimsPanel";
 
 type Tone = "ok" | "low" | "over";
 
@@ -281,7 +282,11 @@ export const EligibilitySidePanel = ({
 		hospitalisation,
 		eligibilityPeriodLabel,
 		isReadOnly,
+		isUnlimited,
 	} = useReimbursementClaimFormContext();
+
+	// MD grade: no limit, so no balance at all — only the past claims.
+	if (isUnlimited) return <PastClaimsPanel className={className} />;
 
 	if (!selectedGrade) {
 		return (

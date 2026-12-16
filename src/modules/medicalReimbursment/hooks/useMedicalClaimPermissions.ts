@@ -6,6 +6,7 @@ import type {
 } from "../types/reimbursementClaim.types";
 import {
 	GUEST_EDITABLE_STATUSES,
+	IN_REVIEW_STATUSES,
 	PUBLIC_EDITABLE_STATUSES,
 	normalizeStatus,
 } from "../utils/medicalClaimStatus.constants";
@@ -46,6 +47,10 @@ export type ResolveMedicalClaimPermissionsArgs = {
 	isInitiator?: boolean;
 	/** Guest only — true when the guest is starting a brand-new claim. */
 	isCreate?: boolean;
+	/** Internal only — the user administers the Medical Claim app. */
+	isAdmin?: boolean;
+	/** Internal only — the user is on the medical escalation team. */
+	isEscalation?: boolean;
 };
 
 export type MedicalClaimPermissions = {
@@ -83,6 +88,8 @@ export type MedicalClaimPermissions = {
 	canDownloadPdf: boolean;
 	canResendLink: boolean;
 	canClose: boolean;
+	/** Administrators: remind whoever the claim is waiting on (expedite). */
+	canRemind: boolean;
 };
 
 /** Pure resolver — unit-testable without React. */
@@ -92,6 +99,8 @@ export function resolveMedicalClaimPermissions({
 	workflow,
 	isInitiator = false,
 	isCreate = false,
+	isAdmin = false,
+	isEscalation = false,
 }: ResolveMedicalClaimPermissionsArgs): MedicalClaimPermissions {
 	const normalizedStatus = normalizeStatus(status);
 
@@ -107,7 +116,9 @@ export function resolveMedicalClaimPermissions({
 
 	// Approving only makes sense while the claim is in the workflow. An
 	// unknown status (field missing) defers to the workflow data.
-	const isInWorkflow = !normalizedStatus || normalizedStatus === "IN_PROGRESS";
+	// With the Approver (IN_PROGRESS) or with TCS (RECOMMENDED_FOR_PAYMENT).
+	const isInWorkflow =
+		!normalizedStatus || IN_REVIEW_STATUSES.has(normalizedStatus);
 	const canActNow =
 		isCurrentApprover && Boolean(workflow?.canActNow) && isInWorkflow;
 
@@ -146,8 +157,9 @@ export function resolveMedicalClaimPermissions({
 		canSaveDraft: context === "public" && canEditClaim,
 		canSubmit: canEditClaim,
 
-		// Claimant never reviews line items; external approvers only "OK".
-		canReviewLineItems: isInternalUser && canActNow && !isExternalApprover,
+		// Claimant never reviews line items. TCS (external approver) has the
+		// same per-line approve / reject as the Approver (Dec 2026 change set).
+		canReviewLineItems: isInternalUser && canActNow,
 		// A claimant filling a fresh claim has nothing to see in these columns.
 		// During clarification (guest) they are shown read-only so the
 		// claimant can read the approver's remarks.
@@ -155,7 +167,7 @@ export function resolveMedicalClaimPermissions({
 			context === "public" || (context === "guest" && isCreate),
 
 		canApprove: canActNow,
-		canClarify: canActNow && !isExternalApprover,
+		canClarify: canActNow,
 		canComment: isCurrentApprover,
 		canViewWorkflow: isInternalUser,
 		canViewAudit: isInternalUser,
@@ -163,12 +175,21 @@ export function resolveMedicalClaimPermissions({
 		canExport: isInternalUser,
 		canDownloadPdf: isInternalUser,
 		canResendLink:
-			isInternalInitiator && normalizedStatus === "AWAITING_EX_EMPLOYEE",
-		// The current backend lets only the initiator close an APPROVED claim.
+			(isInternalInitiator || (isInternalUser && isAdmin)) &&
+			normalizedStatus === "AWAITING_EX_EMPLOYEE",
+		// The initiator (or an administrator) closes an APPROVED claim.
 		canClose:
 			isApproved &&
 			(isInternalInitiator ||
+				(isInternalUser && isAdmin) ||
 				(MEDICLAIM_BACKEND.externalApproverClose && isExternalApprover)),
+		// Administrators and the escalation team.
+		canRemind:
+			isInternalUser &&
+			(isAdmin || isEscalation) &&
+			(IN_REVIEW_STATUSES.has(normalizedStatus) ||
+				normalizedStatus === "AWAITING_EX_EMPLOYEE" ||
+				normalizedStatus === "CLARIFICATION_REQUESTED"),
 	};
 }
 
@@ -178,6 +199,8 @@ export function useMedicalClaimPermissions({
 	workflow,
 	isInitiator,
 	isCreate,
+	isAdmin,
+	isEscalation,
 }: ResolveMedicalClaimPermissionsArgs): MedicalClaimPermissions {
 	return useMemo(
 		() =>
@@ -187,8 +210,10 @@ export function useMedicalClaimPermissions({
 				workflow,
 				isInitiator,
 				isCreate,
+				isAdmin,
+				isEscalation,
 			}),
-		[context, status, workflow, isInitiator, isCreate],
+		[context, status, workflow, isInitiator, isCreate, isAdmin, isEscalation],
 	);
 }
 

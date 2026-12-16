@@ -23,6 +23,8 @@ export type EnrollmentStatus =
 
 export type EnrollmentRemaining = {
 	grade: string;
+	/** MD (no limit): show "No limit", never a balance. */
+	unlimited?: boolean;
 	annualCap: number;
 	used: number;
 	held: number;

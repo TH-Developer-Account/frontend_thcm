@@ -89,6 +89,9 @@ const STATUS_TONES: Record<string, StatusTone> = {
 	EXTERNAL_ACCEPTED: "success",
 	// Medical (guest / ex-employee)
 	AWAITING_EX_EMPLOYEE: "pending",
+	RECOMMENDED_FOR_PAYMENT: "info", // Approver approved, with TCS
+	APPROVED_FOR_PAYMENT: "success",
+	EXPIRED: "neutral",
 	DELAYED: "warning",
 	// EPC reports / generation
 	CLARIFY_REPORT: "warning",

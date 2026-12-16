@@ -12,6 +12,7 @@ import {
 	guestEmailLoginSchema,
 	type GuestEmailLoginFormValues,
 } from "../../../schemas/authForms.schema";
+import { GUEST_HOME_PATH } from "../../../context/Auth/guestSession";
 
 const GuestEmailLoginForm = () => {
 	const navigate = useNavigate();
@@ -34,7 +35,8 @@ const GuestEmailLoginForm = () => {
 
 		try {
 			await loginWithPassword(normalizeEmail(values.email), values.password);
-			navigate("/guest/medi-claim/listing");
+			// Was: navigate("/guest/medi-claim/listing"); (GUEST_HOME_PATH is now the card home)
+			navigate(GUEST_HOME_PATH);
 		} catch (error: unknown) {
 			// Toast is already shown by GuestAuthProvider; keep an inline copy
 			// so the reason stays on screen.

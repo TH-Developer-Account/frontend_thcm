@@ -35,7 +35,8 @@ function ModuleHeader() {
 		<div className="home-header-content">
 			<div className="flex min-w-0 items-center gap-3">
 				<NavLink
-					to={isGuestRoute ? "/guest/medi-claim/listing" : "/"}
+					// Was: to={isGuestRoute ? "/guest/medi-claim/listing" : "/"} (guests now land on the card home)
+					to={isGuestRoute ? "/guest/home" : "/"}
 					aria-label="Go to home"
 					className="inline-flex shrink-0 items-center"
 				>

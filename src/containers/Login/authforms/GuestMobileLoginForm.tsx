@@ -16,6 +16,7 @@ import {
 	type MobileEntryFormValues,
 	type OtpVerifyFormValues,
 } from "../../../schemas/authForms.schema";
+import { GUEST_HOME_PATH } from "../../../context/Auth/guestSession";
 
 type MobileStep = "enterMobile" | "verifyOtp";
 
@@ -75,7 +76,8 @@ const GuestMobileLoginForm = () => {
 
 		try {
 			await verifyOtp(confirmedMobile, values.otp);
-			navigate("/guest/medi-claim/listing");
+			// Was: navigate("/guest/medi-claim/listing"); (GUEST_HOME_PATH is now the card home)
+			navigate(GUEST_HOME_PATH);
 		} catch (error: unknown) {
 			// toast already shown by GuestAuthProvider
 			setFormError(getApiErrorMessage(error, "Invalid OTP"));

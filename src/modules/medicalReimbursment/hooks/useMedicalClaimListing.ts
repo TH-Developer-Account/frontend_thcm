@@ -3,7 +3,10 @@ import { useMemo, useRef, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { medicalClaimApi } from "../api/medicalClaim.api";
-import { medicalClaimKeys } from "./useMedicalClaimMutations";
+import {
+	medicalClaimKeys,
+	useRemindMedicalClaimMutation,
+} from "./useMedicalClaimMutations";
 import { useDebouncedValue } from "./useDebouncedValue";
 import { pollExportJob, type ExportState } from "../../../utils/exportJob.helper";
 import { getApiErrorMessage } from "../../../utils/apiError.helper";
@@ -48,6 +51,8 @@ export const useMedicalClaimListing = ({
 	const [exportState, setExportState] = useState<ExportState>({ status: "idle" });
 
 	const debouncedSearch = useDebouncedValue(search.trim());
+	const remindMutation = useRemindMedicalClaimMutation();
+	const [remindingId, setRemindingId] = useState<string | null>(null);
 
 	// Guards against double-fire independent of React's async state commits.
 	const isExportingRef = useRef(false);
@@ -185,6 +190,27 @@ export const useMedicalClaimListing = ({
 		setExportState({ status: "idle" });
 	}, []);
 
+	/** Administrators: expedite reminder for one claim. */
+	const handleRemind = React.useCallback(
+		async (claimId: string) => {
+			if (remindingId) return;
+			setRemindingId(claimId);
+			try {
+				const result = await remindMutation.mutateAsync(claimId);
+				showToast({ type: "success", title: "Reminder sent", description: result.message });
+			} catch (error) {
+				showToast({
+					type: "error",
+					title: "Reminder not sent",
+					description: getApiErrorMessage(error, "Please try again."),
+				});
+			} finally {
+				setRemindingId(null);
+			}
+		},
+		[remindMutation, remindingId, showToast],
+	);
+
 	return {
 		tab,
 		search,
@@ -212,5 +238,7 @@ export const useMedicalClaimListing = ({
 		handleExport,
 		dismissExport,
 		setPageIndex,
+		handleRemind,
+		remindingId,
 	};
 };

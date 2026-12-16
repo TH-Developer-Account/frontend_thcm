@@ -33,7 +33,8 @@ function Header() {
 	return (
 		<div className="home-header-content">
 			<NavLink
-				to={isGuestRoute ? "/guest/medi-claim/listing" : "/"}
+				// Was: to={isGuestRoute ? "/guest/medi-claim/listing" : "/"} (guests now land on the card home)
+				to={isGuestRoute ? "/guest/home" : "/"}
 				className="home-brand"
 				aria-label="Tata Hitachi — go to home"
 			>

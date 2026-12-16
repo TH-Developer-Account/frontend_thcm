@@ -22,19 +22,27 @@ import {
 	toMedicalClaimFormValues,
 	toMedicalClaimLineItems,
 	toEligibilityHoldProps,
+	toReviewerLineItems,
+	toSpouseCovered,
 } from "../helpers/medicalClaimListing.mapper";
-import type { MedicalClaimDetail } from "../types/medicalClaimListing.types";
+import type {
+	ClaimDecisionPayload,
+	MedicalClaimDetail,
+} from "../types/medicalClaimListing.types";
 import type { ClaimHeadRow } from "../types/reimbursementClaim.types";
 import {
 	useApproveMedicalClaimLineItemMutation,
 	useCloseMedicalClaimMutation,
+	useDecideMedicalClaimMutation,
 	useExportMedicalClaimMutation,
 	useMedicalClaimDetailQuery,
 	useMedicalClaimPdfUrlMutation,
+	useRemindMedicalClaimMutation,
 	useSaveMedicalClaimBillRemarksMutation,
 	useSaveMedicalClaimLineItemRemarksMutation,
 	useUnapproveMedicalClaimLineItemMutation,
 } from "./useMedicalClaimMutations";
+import { isUnlimitedGrade } from "../utils/claimReview.constants";
 import { useMedicalClaimPermissions } from "./useMedicalClaimPermissions";
 import { useGradeOptions } from "./useGradeOptions";
 import { resolveApprovedAmount } from "./useReimbursementClaimForm";
@@ -90,7 +98,7 @@ const triggerDownload = (href: string, fileName: string, newTab = false) => {
  * line items) are toasted by useReimbursementClaimForm.
  */
 export function useMedicalClaimView({ claimId }: UseMedicalClaimViewArgs) {
-	const { user } = useAuth();
+	const { user, isSuperAdmin, canManageApp } = useAuth();
 	const { showToast } = useToast();
 	const navigate = useNavigate();
 
@@ -103,6 +111,8 @@ export function useMedicalClaimView({ claimId }: UseMedicalClaimViewArgs) {
 	const closeMutation = useCloseMedicalClaimMutation();
 	const approveStageMutation = useApproveWorkflowStageMutation();
 	const clarifyStageMutation = useClarifyWorkflowStageMutation();
+	const decideMutation = useDecideMedicalClaimMutation();
+	const remindMutation = useRemindMedicalClaimMutation();
 
 	const pdfUrlMutation = useMedicalClaimPdfUrlMutation();
 	const exportClaimMutation = useExportMedicalClaimMutation();
@@ -110,9 +120,26 @@ export function useMedicalClaimView({ claimId }: UseMedicalClaimViewArgs) {
 	const detail = detailQuery.data as MedicalClaimViewDetail | undefined;
 	const activeWorkflow = detail?.activeWorkflow ?? null;
 
-	const workflowData = React.useMemo(
+	const rawWorkflowData = React.useMemo(
 		() => getWorkflowApproverData(activeWorkflow, user),
 		[activeWorkflow, user],
+	);
+	// The server says exactly who may decide the current stage (incl. TCS as
+	// the external approver); it wins over what the workflow data implies.
+	const review = detail?.review ?? null;
+	const workflowData = React.useMemo(
+		() =>
+			review
+				? {
+						...rawWorkflowData,
+						isCurrentStageApprover:
+							review.canDecide || Boolean(rawWorkflowData.isCurrentStageApprover),
+						canActNow: review.canDecide,
+						isExternalApprover:
+							review.isExternalApprover || Boolean(rawWorkflowData.isExternalApprover),
+					}
+				: rawWorkflowData,
+		[rawWorkflowData, review],
 	);
 	const workflowStages = workflowData.stages;
 	const creator = React.useMemo(() => getClaimCreator(detail), [detail]);
@@ -121,11 +148,19 @@ export function useMedicalClaimView({ claimId }: UseMedicalClaimViewArgs) {
 		Boolean(user?.id) &&
 		(detail?.initiatedById === user?.id || creator?.id === user?.id);
 
+	const isAdmin = Boolean(
+		detail?.isAdmin || isSuperAdmin || canManageApp?.("MEDICAL_CLAIM"),
+	);
+
+	const isEscalation = Boolean(detail?.isEscalation);
+
 	const permissions = useMedicalClaimPermissions({
 		context: "internal",
 		status: detail?.status,
 		workflow: workflowData,
 		isInitiator,
+		isAdmin,
+		isEscalation,
 	});
 
 	const { gradeOptions } = useGradeOptions(
@@ -156,10 +191,17 @@ export function useMedicalClaimView({ claimId }: UseMedicalClaimViewArgs) {
 		() => (detail ? toMedicalClaimFormValues(detail) : undefined),
 		[detail],
 	);
-	const initialLineItems = React.useMemo(
-		() => (detail ? toMedicalClaimLineItems(detail) : []),
-		[detail],
-	);
+	// The current reviewer starts every open line undecided (the earlier
+	// stage's decision is shown as a hint); lines rejected by an earlier stage
+	// stay rejected and locked. Everyone else sees what the server holds.
+	const canReviewLines = permissions.canReviewLineItems;
+	const initialLineItems = React.useMemo(() => {
+		if (!detail) return [];
+		const items = toMedicalClaimLineItems(detail);
+		return canReviewLines
+			? toReviewerLineItems(items, detail.review?.lockedBillIds ?? [])
+			: items;
+	}, [canReviewLines, detail]);
 
 	const refresh = React.useCallback(async () => {
 		const result = await detailQuery.refetch();
@@ -405,6 +447,80 @@ export function useMedicalClaimView({ claimId }: UseMedicalClaimViewArgs) {
 		],
 	);
 
+	/* ------------------- Claim decision (Approver / TCS) ------------------ */
+
+	/**
+	 * Sends every line decision + approve / reject / clarify in ONE request.
+	 * The form validated the lines; the server checks them again.
+	 */
+	const submitDecision = React.useCallback(
+		async (payload: ClaimDecisionPayload) => {
+			if (!permissions.canApprove && !permissions.canClarify) return;
+			try {
+				const result = await decideMutation.mutateAsync({ claimId, payload });
+				const titles: Record<string, string> = {
+					RECOMMENDED_FOR_PAYMENT: "Recommended for payment",
+					APPROVED_FOR_PAYMENT: "Approved for payment",
+					WAITING_FOR_OTHER_APPROVERS: "Approval recorded",
+					REJECTED: "Claim rejected",
+					CLARIFICATION_REQUESTED: "Sent for clarification",
+				};
+				showToast({
+					type: "success",
+					title: titles[result.outcome] ?? "Decision recorded",
+					description: result.message,
+				});
+				if (payload.action === "APPROVE") {
+					// Done with this claim — show it under "Approved by me".
+					navigate(AFTER_APPROVE_PATH);
+					return;
+				}
+				await refresh();
+			} catch (error) {
+				showToast({
+					type: "error",
+					title:
+						payload.action === "APPROVE"
+							? "Approval failed"
+							: payload.action === "REJECT"
+								? "Unable to reject the claim"
+								: "Unable to send for clarification",
+					description: getApiErrorMessage(error, "Please try again."),
+				});
+				throw error;
+			}
+		},
+		[
+			claimId,
+			decideMutation,
+			navigate,
+			permissions.canApprove,
+			permissions.canClarify,
+			refresh,
+			showToast,
+		],
+	);
+
+	/* ------------------------ Expedite (admins) ------------------------- */
+
+	const remindClaim = React.useCallback(async () => {
+		if (!permissions.canRemind) return;
+		try {
+			const result = await remindMutation.mutateAsync(claimId);
+			showToast({
+				type: "success",
+				title: "Reminder sent",
+				description: result.message,
+			});
+		} catch (error) {
+			showToast({
+				type: "error",
+				title: "Reminder not sent",
+				description: getApiErrorMessage(error, "Please try again."),
+			});
+		}
+	}, [claimId, permissions.canRemind, remindMutation, showToast]);
+
 	/* ------------------------- Excel + PDF ------------------------------- */
 
 	const detailReferenceNumber = detail?.referenceNumber;
@@ -471,8 +587,9 @@ export function useMedicalClaimView({ claimId }: UseMedicalClaimViewArgs) {
 	}, [claimId, detailReferenceNumber, pdfUrlMutation, showToast]);
 
 	const workflowActionLoading = Boolean(
-		(approveStageMutation as unknown as { loading?: boolean }).loading ||
-		(clarifyStageMutation as unknown as { loading?: boolean }).loading,
+		decideMutation.isPending ||
+			(approveStageMutation as unknown as { loading?: boolean }).loading ||
+			(clarifyStageMutation as unknown as { loading?: boolean }).loading,
 	);
 
 	return {
@@ -489,8 +606,19 @@ export function useMedicalClaimView({ claimId }: UseMedicalClaimViewArgs) {
 		initialLineItems,
 		gradeOptions,
 		correctionReason: detail?.correctionReason ?? null,
+		spouseCovered: toSpouseCovered(detail),
 
 		...toEligibilityHoldProps(detail),
+
+		// Line-item review + SLA
+		review,
+		isFinalStage: Boolean(review?.isFinalStage),
+		unlimited: Boolean(detail?.unlimited || isUnlimitedGrade(detail?.grade)),
+		pastClaims: detail?.pastClaims ?? [],
+		rejectedLines: detail?.rejectedLines ?? [],
+		retireeProfile: detail?.retireeProfile ?? null,
+		isAdmin,
+		isEscalation,
 
 		// Context
 		activeWorkflow,
@@ -528,6 +656,10 @@ export function useMedicalClaimView({ claimId }: UseMedicalClaimViewArgs) {
 		saveLineItemRemarksBatch,
 		approveCurrentStage,
 		clarifyCurrentStage,
+		/** Every line decision + approve / reject / clarify, in one request. */
+		submitDecision,
+		remindClaim,
+		isReminding: remindMutation.isPending,
 		closeClaim,
 		refresh,
 

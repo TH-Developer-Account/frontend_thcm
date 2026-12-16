@@ -46,8 +46,11 @@ interface MedicalClaimListingTableProps {
 	onViewRow: (row: MedicalClaimListingRow) => void;
 	onExport: () => void;
 	isExporting?: boolean;
-	/** Admins only: shows the read-only "All claims" tab. */
+	/** Admins only: shows the "All claims" tab. */
 	canViewAllClaims?: boolean;
+	/** Administrators: expedite reminder per row. */
+	onRemind?: (row: MedicalClaimListingRow) => void;
+	remindingId?: string | null;
 }
 
 const SKELETON_ROW_COUNT = 8;
@@ -84,6 +87,8 @@ export default function MedicalClaimListingTable({
 	onExport,
 	isExporting,
 	canViewAllClaims = false,
+	onRemind,
+	remindingId,
 }: MedicalClaimListingTableProps) {
 	const tabItems = useMemo(
 			() =>
@@ -95,8 +100,13 @@ export default function MedicalClaimListingTable({
 
 		const columns = useMemo(
 		() =>
-			getMedicalClaimListingColumns({ onView: onViewRow, tab: selectedFilter }),
-		[onViewRow, selectedFilter],
+			getMedicalClaimListingColumns({
+				onView: onViewRow,
+				onRemind,
+				remindingId,
+				tab: selectedFilter,
+			}),
+		[onRemind, onViewRow, remindingId, selectedFilter],
 	);
 
 	return (
@@ -141,7 +151,13 @@ export default function MedicalClaimListingTable({
 					) : null}
 					<Button
 						type="button"
-						text={isExporting ? "Preparing export..." : "Export"}
+						text={
+							isExporting
+								? "Preparing export..."
+								: selectedFilter === "allClaims"
+									? "Export all"
+									: "Export"
+						}
 						Icon={FileDown}
 						iconPosition="left"
 						iconSize={16}

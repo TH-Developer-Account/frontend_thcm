@@ -8,6 +8,10 @@ import {
 import { guestReimburseClaimApi } from "./reimbursementClaim.api";
 
 import type { ReimbursementClaimListParams } from "./reimbursementClaim.types";
+import type {
+	RetireeProfile,
+	RetireeProfileInput,
+} from "../../medicalReimbursment/types/medicalClaimListing.types";
 
 export const reimbursementClaimKeys = {
 	all: ["medi-claim"] as const,
@@ -21,6 +25,9 @@ export const reimbursementClaimKeys = {
 		[...reimbursementClaimKeys.all, "guest-detail", claimId] as const,
 
 	guestProfile: () => [...reimbursementClaimKeys.all, "guest-profile"] as const,
+
+	/** "My Profile" (contacts + address), not the new-claim defaults above. */
+	guestAccount: () => [...reimbursementClaimKeys.all, "guest-account"] as const,
 };
 
 export function useGuestClaimProfileQuery(enabled = true) {
@@ -109,5 +116,51 @@ export function useResubmitGuestMedicalClaimMutation() {
 				queryKey: reimbursementClaimKeys.guestLists(),
 			});
 		},
+	});
+}
+
+/** The logged-in retiree's profile ("My Profile"). */
+export function useGuestAccountQuery(enabled = true) {
+	return useQuery({
+		queryKey: reimbursementClaimKeys.guestAccount(),
+		queryFn: () => guestReimburseClaimApi.getAccount(),
+		enabled,
+		staleTime: 60_000,
+		refetchOnWindowFocus: false,
+	});
+}
+
+const afterAccountChange = (
+	queryClient: ReturnType<typeof useQueryClient>,
+	profile: RetireeProfile,
+) => {
+	queryClient.setQueryData(reimbursementClaimKeys.guestAccount(), profile);
+	// "Can I start a claim?" depends on the profile being complete.
+	void queryClient.invalidateQueries({
+		queryKey: reimbursementClaimKeys.guestProfile(),
+	});
+};
+
+export function useSaveGuestAccountMutation() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: (input: RetireeProfileInput) =>
+			guestReimburseClaimApi.saveAccount(input),
+		onSuccess: (profile) => afterAccountChange(queryClient, profile),
+	});
+}
+
+export function useSendGuestMobileOtpMutation() {
+	return useMutation({
+		mutationFn: (mobile: string) => guestReimburseClaimApi.sendMobileOtp(mobile),
+	});
+}
+
+export function useChangeGuestMobileMutation() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: ({ mobile, otp }: { mobile: string; otp: string }) =>
+			guestReimburseClaimApi.changeMobile(mobile, otp),
+		onSuccess: (profile) => afterAccountChange(queryClient, profile),
 	});
 }

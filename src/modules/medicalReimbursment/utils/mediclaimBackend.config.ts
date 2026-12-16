@@ -29,8 +29,18 @@ export const MEDICLAIM_BACKEND = {
 	/** approved-amounts accepts `approved: false`. false → an approved bill can only be re-approved with a new amount. */
 	unapproveLineItem: false,
 
-	/** GET /medi-claim accepts `status`. false → the frontend filters by status itself. */
-	listingStatusFilter: false,
+	/**
+	 * POST /medi-claim/:id/decision: every line decision + the claim action
+	 * (approve / reject / clarify) in ONE request. Line approve / reject is
+	 * kept on screen until then (no call per line).
+	 */
+	claimDecisionEndpoint: true,
+
+	/** Profile completion before the first submit (public link + guest "My Profile"). */
+	retireeProfile: true,
+
+	/** GET /medi-claim (and the export) accept `status`, incl. PENDING / OVERDUE groups. */
+	listingStatusFilter: true,
 
 	/** POST /:id/close allows the external approver. false → only the initiator can close. */
 	externalApproverClose: false,

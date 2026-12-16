@@ -1,6 +1,18 @@
 import { Alert } from "../../../components/common/Alert";
-import { useMemo, type ReactNode } from "react";
-import { Pencil, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
+import {
+	Check,
+	CheckCheck,
+	Eye,
+	Table2,
+	Pencil,
+	Plus,
+	RotateCcw,
+	Save,
+	Trash2,
+	Undo2,
+	X,
+} from "lucide-react";
 
 import Button from "../../../components/common/Button";
 import FormInput from "../../../components/forms/FormInput";
@@ -24,9 +36,11 @@ import type {
 } from "../types/reimbursementClaim.types";
 
 import DatePickerInput from "../../../components/common/DatePickerInput";
+import AllBillColumnsModal from "./AllBillColumnsModal";
+import BillDetailsModal, { BillDecisionBadge } from "./BillDetailsModal";
 import { FileUploadField } from "../../../components/ui/FileUpload/FileUploadField";
 import { formatDate } from "../../../utils/format";
-import Checkbox from "../../../components/forms/Checkbox";
+import { formatYmdShort } from "../utils/claimReview.constants";
 import {
 	resolveApprovedAmount,
 	sanitizeAmountInput,
@@ -34,7 +48,6 @@ import {
 	toDatePickerValue,
 	toDateString,
 	useReimbursementClaimFormContext,
-	type RemarksSaveStatus,
 } from "../hooks/useReimbursementClaimForm";
 
 const formatCurrency = (amount: number) =>
@@ -47,66 +60,6 @@ const sumAmounts = (
 	rows: ClaimHeadRow[],
 	accessor: (row: ClaimHeadRow) => string | number | null | undefined,
 ) => rows.reduce((total, row) => total + Number(accessor(row) || 0), 0);
-
-/**
- * Wraps a review cell (Approved Amount / Approved / Remarks) so it is
- * visibly disabled and can't be clicked or focused.
- */
-const ReviewCell = ({
-	locked,
-	className = "",
-	children,
-}: {
-	locked: boolean;
-	className?: string;
-	children: ReactNode;
-}) => (
-	<div
-		className={`${className} ${
-			locked
-				? "pointer-events-none cursor-not-allowed select-none opacity-60"
-				: ""
-		}`}
-		aria-disabled={locked || undefined}
-	>
-		{children}
-	</div>
-);
-
-/**
- * Small line under the remarks box that tells the reviewer their text is
- * safe — so nobody has to wonder whether a save button is needed.
- * A failure is shown here (with Retry) instead of as a toast per line.
- */
-const RemarksStatusHint = ({
-	status,
-	onRetry,
-}: {
-	status: RemarksSaveStatus;
-	onRetry: () => void;
-}) => {
-	const base = "mt-0.5 block text-xs leading-4";
-
-	if (status === "saving" || status === "saved") {
-		return (
-			<span role="status" className={`${base} text-iron`}>
-				{status === "saving" ? "Saving…" : "Saved"}
-			</span>
-		);
-	}
-	if (status === "error") {
-		return (
-			<button
-				type="button"
-				onClick={onRetry}
-				className={`${base} font-medium text-red-700 underline`}
-			>
-				Couldn't save · Retry
-			</button>
-		);
-	}
-	return null;
-};
 
 type TableColumnDefinition<T> = {
 	id?: string;
@@ -139,13 +92,13 @@ export const ClaimHeadEntryTable = () => {
 		handleEditClaim: onEditRow,
 		handleCancelClaimEdit: onCancelEdit,
 		handleDeleteClaim: onDeleteRow,
-		handleApprovedAmountChange: onApprovedAmountChange,
-		handleToggleLineItemStatus: onToggleLineItemStatus,
 		handleApproveLineItem,
-		handleRemarksChange: onRemarksChange,
-		handleRemarksBlur: onRemarksBlur,
-		handleSaveRemarks,
-		remarksStatus,
+		handleRejectLineItem,
+		handleResetLineItem,
+		handleApproveAllRemaining,
+		decisionSummary,
+		hasDecisionAction,
+		billDateWindow,
 		isClaimant,
 		eligibility,
 		hospitalisation,
@@ -159,16 +112,27 @@ export const ClaimHeadEntryTable = () => {
 	// canEditClaimRows covers a claimant editing the claim.
 	const claimantView = isClaimant || canEditClaimRows;
 
-	// Only the current internal approver can review line items; everyone
-	// else sees these columns locked.
-	const reviewLocked = !canApproveLineItems || claimantView;
 
 	// Claimant filling a fresh claim: nothing to show in the review columns.
 	const hideReviewColumns = hideReviewColumnsProp;
 
-	// Approved Amount + Approved checkbox are approver tools. A claimant only
-	// needs to READ the approver's remarks (guest resubmit after clarification).
-	const showApproverColumns = !hideReviewColumns && !claimantView;
+	// Bill dialogs: one bill's details (also opened by Reject, to pick a
+	// reason) and the full table with every column.
+	const [openBillId, setOpenBillId] = useState<string | null>(null);
+	const [focusReason, setFocusReason] = useState(false);
+	const [showAllColumns, setShowAllColumns] = useState(false);
+	const openBill = useCallback((billId: string, reason = false) => {
+		setShowAllColumns(false);
+		setFocusReason(reason);
+		setOpenBillId(billId);
+	}, []);
+
+	// Approved Amount + Decision are approver tools. A claimant editing the
+	// claim (resubmit after clarification) only READS the approver's remarks;
+	// a claimant viewing a decided claim sees every column read-only, so the
+	// rejected lines stand out.
+	const showApproverColumns =
+		!hideReviewColumns && (!claimantView || !canEditClaimRows);
 
 	// Bills that push the claim over the available limit (claimant view).
 	// Bills are counted in the order they were added; the overshoot of each
@@ -202,71 +166,47 @@ export const ClaimHeadEntryTable = () => {
 		savedClaims,
 	]);
 
+	// Compact table: only the columns needed to scan and decide. Every field
+	// of a bill (description, attachment, remarks, earlier review…) is in the
+	// "Details" dialog, and "View all columns" shows the full wide table.
 	const columns = useMemo<TableColumnDefinition<ClaimHeadRow>[]>(() => {
 		const tableColumns: TableColumnDefinition<ClaimHeadRow>[] = [
 			{
 				id: "serialNumber",
 				header: "S.No",
-				minWidth: 56,
+				minWidth: 48,
 				enableSorting: false,
 				cell: ({ row }) => row.index + 1,
 			},
 			{
 				accessorKey: "claimHead",
-				widthUnits: 2,
-				minWidth: 130,
-				header: "Claim Head",
+				widthUnits: 3,
+				minWidth: 180,
+				header: "Bill",
 				cell: ({ row }) => {
-					const label = getClaimHeadLabel(row.original.claimHead);
-					return (
-						<span className="block max-w-52 truncate font-medium" title={label}>
-							{label}
-						</span>
-					);
-				},
-			},
-			// EG only: spectacles are limited per person, so show whose bill it is.
-			...(isEgGrade
-				? [
-						{
-							id: "patient",
-							header: "Patient",
-							minWidth: 90,
-							cell: ({ row }: { row: { original: ClaimHeadRow } }) => (
-								<span className="whitespace-nowrap">
-									{row.original.claimHead === OPHTHALMIC_CLAIM_HEAD
-										? (PATIENT_OPTIONS.find(
-												(option) => option.value === row.original.patient,
-											)?.label ?? "--")
-										: "--"}
-								</span>
-							),
-						},
+					const claim = row.original;
+					const label = getClaimHeadLabel(claim.claimHead);
+					const patient =
+						isEgGrade && claim.claimHead === OPHTHALMIC_CLAIM_HEAD
+							? PATIENT_OPTIONS.find((option) => option.value === claim.patient)?.label
+							: null;
+					const secondary = [
+						claim.billNumber ? `No. ${claim.billNumber}` : null,
+						patient ? `For ${patient}` : null,
+						claim.billName || null,
 					]
-				: []),
-			{
-				accessorKey: "billNumber",
-				header: "Bill No.",
-				minWidth: 110,
-				cell: ({ row }) => {
-					const value = row.original.billNumber || "--";
+						.filter(Boolean)
+						.join(" · ");
 					return (
-						<span className="whitespace-nowrap" title={value}>
-							{value}
-						</span>
-					);
-				},
-			},
-			{
-				accessorKey: "billName",
-				widthUnits: 2,
-				minWidth: 130,
-				header: "Bill Description",
-				cell: ({ row }) => {
-					const value = row.original.billName || "--";
-					return (
-						<span className="block max-w-56 truncate" title={value}>
-							{value}
+						<span className="flex min-w-0 flex-col">
+							<span className="truncate font-medium" title={label}>
+								{label}
+							</span>
+							{secondary ? (
+								<span className="truncate text-xs text-muted" title={secondary}>
+									{secondary}
+								</span>
+							) : null}
 						</span>
 					);
 				},
@@ -276,42 +216,13 @@ export const ClaimHeadEntryTable = () => {
 				header: "Bill Date",
 				minWidth: 100,
 				cell: ({ row }) => (
-					<span className="whitespace-nowrap">
-						{formatDate(row.original.billDate)}
-					</span>
+					<span className="whitespace-nowrap">{formatDate(row.original.billDate)}</span>
 				),
 			},
 			{
-				accessorKey: "fileName",
-				header: "Attachment",
-				widthUnits: 2,
-				minWidth: 170,
-				enableSorting: false,
-				cell: ({ row }) => {
-					const fileValue = row.original.attachment;
-					if (!fileValue) {
-						return <span className="text-iron">--</span>;
-					}
-					return (
-						<div className="min-w-0">
-							<FileUploadField
-								label=""
-								kind="mediclaimDocument"
-								value={fileValue}
-								onChange={() => undefined}
-								readonly
-								showActions
-								previewVariant="line"
-								inputName={`bill-attachment-${row.original.id}`}
-							/>
-						</div>
-					);
-				},
-			},
-			{
 				accessorKey: "amount",
-				header: "Claimed Amount",
-				minWidth: 120,
+				header: "Claimed",
+				minWidth: 110,
 				cell: ({ row }) => {
 					const amount = Number(row.original.amount || 0);
 					const over = overLimitByRowId[row.original.id];
@@ -323,10 +234,7 @@ export const ClaimHeadEntryTable = () => {
 								₹ {amount.toLocaleString("en-IN")}
 							</span>
 							{over ? (
-								<span
-									role="alert"
-									className="mt-0.5 block text-xs font-medium text-red-700"
-								>
+								<span role="alert" className="mt-0.5 block text-xs font-medium text-red-700">
 									₹ {over.toLocaleString("en-IN")} over your limit
 								</span>
 							) : null}
@@ -336,214 +244,170 @@ export const ClaimHeadEntryTable = () => {
 			},
 		];
 
-		if (!hideReviewColumns) {
+		if (showApproverColumns) {
 			tableColumns.push({
 				id: "approvedClaimAmount",
-				header: "Approved Amount",
-				minWidth: 130,
+				header: "Approved",
+				minWidth: 110,
 				enableSorting: false,
 				cell: ({ row }) => {
 					const claim = row.original;
-					const isApproved = claim.approvalStatus === "APPROVED";
-
-					// Read-only viewers only see an amount once a bill is approved.
-					if (reviewLocked) {
-						return (
-							<span className="whitespace-nowrap font-medium">
-								{isApproved
+					const status = claim.approvalStatus ?? "PENDING";
+					return (
+						<span className="whitespace-nowrap font-medium">
+							{claim.decisionLocked || status === "REJECTED"
+								? "₹ 0"
+								: status === "APPROVED"
 									? `₹ ${Number(resolveApprovedAmount(claim) || 0).toLocaleString("en-IN")}`
 									: "--"}
-							</span>
-						);
-					}
-
-					return (
-						<ReviewCell locked={false} className="min-w-24">
-							<FormInput
-								// Pre-filled with the claimed amount, so ticking
-								// "Approve" without typing approves the full amount.
-								value={claim.approvedClaimAmount || claim.amount}
-								inputMode="decimal"
-								disabled={loading || isApproved || approvingId === claim.id}
-								onChange={(event) =>
-									onApprovedAmountChange(claim.id, event.target.value)
-								}
-								error={errors[`approvedClaimAmount-${claim.id}`]}
-								aria-label={`Approved amount for bill ${claim.billNumber}`}
-							/>
-						</ReviewCell>
-					);
-				},
-			});
-
-			tableColumns.push({
-				id: "remarks",
-				header: "Remarks",
-				// Read-only viewers only see short text, so the column doesn't
-				// need the extra width the editable input gets.
-				widthUnits: reviewLocked ? 1 : 3,
-				minWidth: reviewLocked ? 110 : 180,
-				enableSorting: false,
-				cell: ({ row }) => {
-					const claim = row.original;
-
-					if (reviewLocked) {
-						const text = claim.remarks?.trim();
-						return (
-							<span
-								className={text ? "text-sm text-iron-dark" : "text-iron"}
-								title={text || undefined}
-							>
-								{text || "--"}
-							</span>
-						);
-					}
-
-					const isApproved = claim.approvalStatus === "APPROVED";
-					const isApproving = approvingId === claim.id;
-					const hasRemarks = Boolean(claim.remarks?.trim());
-					// Remarks stay editable until the bill is approved; a reduced
-					// approval needs its remark typed BEFORE ticking Approve.
-					// They are NOT disabled while saving, so typing never stalls.
-					const disabled = loading || isApproving || isApproved;
-
-					return (
-						<ReviewCell locked={false} className="flex min-w-36 items-center">
-							{/* React's onBlur bubbles, so this catches the input
-							    losing focus without relying on FormInput's props. */}
-							<div
-								className="min-w-0 flex-1"
-								onBlur={() => onRemarksBlur(claim.id)}
-							>
-								<FormInput
-									placeholder="Enter remarks"
-									value={claim.remarks ?? ""}
-									disabled={disabled}
-									maxLength={500}
-									onChange={(event) =>
-										onRemarksChange(claim.id, event.target.value)
-									}
-									error={errors[`remarks-${claim.id}`]}
-									aria-label={`Remarks for bill ${claim.billNumber}`}
-								/>
-								<RemarksStatusHint
-									status={
-										isApproved || !hasRemarks
-											? "idle"
-											: (remarksStatus[claim.id] ?? "idle")
-									}
-									onRetry={() => void handleSaveRemarks(claim.id)}
-								/>
-							</div>
-						</ReviewCell>
-					);
-				},
-			});
-			tableColumns.push({
-				id: "review",
-				header: "Approved",
-				minWidth: 120,
-				enableSorting: false,
-				cell: ({ row }) => {
-					const claim = row.original;
-					const isApproved = claim.approvalStatus === "APPROVED";
-					const isApproving = approvingId === claim.id;
-					const disabled = reviewLocked || loading || isApproving;
-
-					// The claimant only sees the outcome, never the action.
-					const label = isApproved
-						? "Approved"
-						: reviewLocked
-							? "Pending"
-							: "Approve";
-
-					return (
-						<ReviewCell
-							locked={reviewLocked}
-							className="flex items-center justify-center gap-1.5 whitespace-nowrap text-center"
-						>
-							<Checkbox
-								name={`bill-approved-${claim.id}`}
-								checked={isApproved}
-								disabled={disabled}
-								onChange={(checked) => {
-									if (disabled) return;
-									if (checked) {
-										void handleApproveLineItem(claim);
-										return;
-									}
-									void onToggleLineItemStatus(claim.id);
-								}}
-								label={isApproving ? "Saving…" : label}
-								size={20}
-							/>
-						</ReviewCell>
+						</span>
 					);
 				},
 			});
 		}
 
-		if (canEditClaimRows && !isViewMode) {
+		if (!hideReviewColumns) {
 			tableColumns.push({
-				id: "actions",
-				header: "Actions",
+				id: "status",
+				header: "Status",
+				widthUnits: 2,
+				minWidth: 160,
 				enableSorting: false,
 				cell: ({ row }) => {
 					const claim = row.original;
-					const isDeleting = deletingId === claim.id;
+					const remark = claim.remarks?.trim();
+					const reviewError = errors[`review-${claim.id}`] ?? errors[`remarks-${claim.id}`];
 					return (
-						<div className="flex items-center gap-1.5">
+						<span className="flex min-w-0 flex-col items-start gap-1">
+							{showApproverColumns ? <BillDecisionBadge row={claim} /> : null}
+							{remark ? (
+								<span className="max-w-full truncate text-xs text-iron" title={remark}>
+									{remark}
+								</span>
+							) : null}
+							{reviewError ? (
+								<span role="alert" className="text-xs font-medium text-red-700">
+									{reviewError}
+								</span>
+							) : null}
+						</span>
+					);
+				},
+			});
+		}
+
+		tableColumns.push({
+			id: "actions",
+			header: <span className="sr-only">Actions</span>,
+			minWidth: canApproveLineItems && !claimantView ? 150 : canEditClaimRows && !isViewMode ? 120 : 56,
+			enableSorting: false,
+			cell: ({ row }) => {
+				const claim = row.original;
+				const status = claim.approvalStatus ?? "PENDING";
+				const canDecide = canApproveLineItems && !claimantView && !claim.decisionLocked;
+				return (
+					<div className="flex items-center justify-end gap-1">
+						{canDecide && status === "PENDING" ? (
+							<>
+								<Button
+									type="button"
+									Icon={Check}
+									appearance="icon"
+									variant="success-soft"
+									size="sm"
+									disabled={loading || approvingId === claim.id}
+									onClick={() => void handleApproveLineItem(claim)}
+									aria-label={`Approve bill ${row.index + 1}`}
+									title="Approve (full amount — use Details to change it)"
+								/>
+								<Button
+									type="button"
+									Icon={X}
+									appearance="icon"
+									variant="danger-soft"
+									size="sm"
+									disabled={loading}
+									onClick={() => {
+										handleRejectLineItem(claim);
+										openBill(claim.id, true);
+									}}
+									aria-label={`Reject bill ${row.index + 1}`}
+									title="Reject (pick a reason)"
+								/>
+							</>
+						) : null}
+						{canDecide && status !== "PENDING" ? (
 							<Button
 								type="button"
-								Icon={Pencil}
+								Icon={Undo2}
 								appearance="icon"
 								variant="outline"
 								size="sm"
 								disabled={loading}
-								onClick={() => onEditRow(claim)}
-								aria-label="Edit Claim"
+								onClick={() => handleResetLineItem(claim.id)}
+								aria-label={`Undo the decision on bill ${row.index + 1}`}
+								title="Undo decision"
 							/>
-							<Button
-								type="button"
-								Icon={Trash2}
-								appearance="icon"
-								variant="outline"
-								size="sm"
-								disabled={isDeleting || loading}
-								onClick={() => onDeleteRow(claim.id)}
-								aria-label="Delete Claim"
-							/>
-						</div>
-					);
-				},
-			});
-		}
+						) : null}
+						<Button
+							type="button"
+							Icon={Eye}
+							appearance="icon"
+							variant="outline"
+							size="sm"
+							onClick={() => openBill(claim.id)}
+							aria-label={`Details of bill ${row.index + 1}`}
+							title="Details"
+						/>
+						{canEditClaimRows && !isViewMode ? (
+							<>
+								<Button
+									type="button"
+									Icon={Pencil}
+									appearance="icon"
+									variant="outline"
+									size="sm"
+									disabled={loading}
+									onClick={() => onEditRow(claim)}
+									aria-label="Edit Claim"
+								/>
+								<Button
+									type="button"
+									Icon={Trash2}
+									appearance="icon"
+									variant="outline"
+									size="sm"
+									disabled={deletingId === claim.id || loading}
+									onClick={() => onDeleteRow(claim.id)}
+									aria-label="Delete Claim"
+								/>
+							</>
+						) : null}
+					</div>
+				);
+			},
+		});
 
-		return tableColumns.filter(
-			(column) =>
-				showApproverColumns ||
-				(column.id !== "approvedClaimAmount" && column.id !== "review"),
-		);
+		return tableColumns;
 	}, [
 		showApproverColumns,
 		overLimitByRowId,
 		approvingId,
+		canApproveLineItems,
+		claimantView,
 		canEditClaimRows,
 		deletingId,
 		errors,
 		hideReviewColumns,
 		isViewMode,
+		isEgGrade,
 		loading,
-		reviewLocked,
-		onApprovedAmountChange,
 		onDeleteRow,
 		onEditRow,
 		handleApproveLineItem,
-		onToggleLineItemStatus,
-		onRemarksChange,
-		onRemarksBlur,
-		handleSaveRemarks,
-		remarksStatus,
+		handleRejectLineItem,
+		handleResetLineItem,
+		openBill,
 	]);
 
 	const simpleColumns = useMemo<SimpleTableColumn<ClaimHeadRow>[]>(
@@ -562,12 +426,15 @@ export const ClaimHeadEntryTable = () => {
 							? (rows) => formatCurrency(sumAmounts(rows, (row) => row.amount))
 							: column.id === "approvedClaimAmount"
 								? (rows) =>
-										formatCurrency(
-											sumAmounts(
-												rows.filter((row) => row.approvalStatus === "APPROVED"),
-												(row) => resolveApprovedAmount(row),
-											),
-										)
+											formatCurrency(
+												sumAmounts(
+													rows.filter(
+														(row) =>
+															row.approvalStatus === "APPROVED" && !row.decisionLocked,
+													),
+													(row) => resolveApprovedAmount(row),
+												),
+											)
 								: undefined,
 			})),
 		[columns],
@@ -579,8 +446,66 @@ export const ClaimHeadEntryTable = () => {
 			? (items.map((item) => getBillLimitProblem(item)).find(Boolean) ?? null)
 			: null;
 
+	const showReviewToolbar = canApproveLineItems && !claimantView && hasDecisionAction;
+
 	return (
 		<div className="flex flex-col gap-4">
+			{canEditClaimRows && !isViewMode ? (
+				<p className="text-xs text-muted">
+					Only bills dated from {formatYmdShort(billDateWindow.min)} to{" "}
+					{formatYmdShort(billDateWindow.max)} (the last 3 months) are accepted.
+					Future-dated bills are not allowed.
+				</p>
+			) : null}
+
+			{showReviewToolbar ? (
+				<div className="flex flex-col gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 lg:flex-row lg:items-center lg:justify-between">
+					<p className="text-sm text-iron" role="status">
+						Approve or reject each bill (Details shows everything about a bill). Your
+						choices stay on this screen until you decide the whole claim.{" "}
+						<span className="font-semibold text-iron-dark">
+							{decisionSummary.approved} approved · {decisionSummary.rejected} rejected ·{" "}
+							{decisionSummary.pending} to decide
+							{decisionSummary.locked ? ` · ${decisionSummary.locked} rejected earlier` : ""}
+						</span>
+					</p>
+					<div className="flex shrink-0 flex-wrap gap-2">
+						<Button
+							type="button"
+							text="View all columns"
+							Icon={Table2}
+							size="sm"
+							appearance="standard"
+							variant="outline"
+							disabled={savedClaims.length === 0}
+							onClick={() => setShowAllColumns(true)}
+						/>
+						<Button
+							type="button"
+							text="Approve all remaining"
+							Icon={CheckCheck}
+							size="sm"
+							appearance="standard"
+							variant="outline"
+							disabled={loading || decisionSummary.pending === 0}
+							onClick={handleApproveAllRemaining}
+						/>
+					</div>
+				</div>
+			) : savedClaims.length ? (
+				<div className="flex justify-end">
+					<Button
+						type="button"
+						text="View all columns"
+						Icon={Table2}
+						size="sm"
+						appearance="standard"
+						variant="outline"
+						onClick={() => setShowAllColumns(true)}
+					/>
+				</div>
+			) : null}
+
 			{billLimitWarning ? (
 				<Alert
 					type="banner"
@@ -695,7 +620,9 @@ export const ClaimHeadEntryTable = () => {
 										}}
 										error={errors[`billDate-${item.id}`]}
 										placeholder="Bill Date"
-										toDate={new Date()}
+										// Only bills from the last 3 months, never the future.
+										fromDate={toDatePickerValue(billDateWindow.min)}
+										toDate={toDatePickerValue(billDateWindow.max) ?? new Date()}
 									/>
 								</div>
 
@@ -773,6 +700,14 @@ export const ClaimHeadEntryTable = () => {
 						data={savedClaims}
 						columns={simpleColumns}
 						getRowId={(claim) => claim.id}
+						// Rejected lines are highlighted for everyone.
+						rowClassName={(claim) =>
+							claim.approvalStatus === "REJECTED"
+								? "medical-claim-row-rejected bg-red-50"
+								: claim.approvalStatus === "APPROVED" && showApproverColumns
+									? "medical-claim-row-approved"
+									: undefined
+						}
 						loading={false}
 						maxHeight="500px"
 						ariaLabel="Saved Claim Heads"
@@ -785,6 +720,18 @@ export const ClaimHeadEntryTable = () => {
 					/>
 				</div>
 			</section>
+
+			<BillDetailsModal
+				billId={openBillId}
+				focusReason={focusReason}
+				onClose={() => setOpenBillId(null)}
+				onNavigate={(billId) => openBill(billId)}
+			/>
+			<AllBillColumnsModal
+				open={showAllColumns}
+				onClose={() => setShowAllColumns(false)}
+				onOpenBill={(billId) => openBill(billId)}
+			/>
 		</div>
 	);
 };

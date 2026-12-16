@@ -374,15 +374,34 @@ export interface ClaimHeadRowSchemaOptions {
 	yearStart?: string;
 	yearEnd?: string;
 	/**
+	 * Accepted bill dates (YYYY-MM-DD, inclusive): only bills from the last 3
+	 * months, never a future date. Same rule as the server.
+	 */
+	billDateMin?: string;
+	billDateMax?: string;
+	/**
 	 * true for EG grades — lets EXCESS_HOSPITALISATION through. Everyone else
 	 * gets "available for EG grades only".
 	 */
 	allowHospitalisation?: boolean;
 }
 
+/** "16 Sep 2026" from YYYY-MM-DD. */
+const formatBillDate = (ymd: string): string => {
+	const [year, month, day] = ymd.split("-").map(Number);
+	return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString("en-IN", {
+		day: "numeric",
+		month: "short",
+		year: "numeric",
+		timeZone: "UTC",
+	});
+};
+
 export const createClaimHeadRowSchema = ({
 	yearStart,
 	yearEnd,
+	billDateMin,
+	billDateMax,
 	allowHospitalisation = false,
 }: ClaimHeadRowSchemaOptions = {}) =>
 	z
@@ -452,6 +471,20 @@ export const createClaimHeadRowSchema = ({
 					code: "custom",
 					path: ["billDate"],
 					message: `Bill date must be on or before ${yearEnd}.`,
+				});
+			}
+			if (billDateMax && row.billDate > billDateMax) {
+				ctx.addIssue({
+					code: "custom",
+					path: ["billDate"],
+					message: "Future-dated bills are not accepted.",
+				});
+			}
+			if (billDateMin && row.billDate < billDateMin) {
+				ctx.addIssue({
+					code: "custom",
+					path: ["billDate"],
+					message: `Only bills from the last 3 months are accepted (dated on or after ${formatBillDate(billDateMin)}).`,
 				});
 			}
 		});

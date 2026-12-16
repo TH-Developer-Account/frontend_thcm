@@ -180,10 +180,12 @@ export const ClaimEligibilityLedger = ({
 		eligibility,
 		eligibilityPeriodLabel,
 		hospitalisation,
+		isUnlimited,
 	} = useReimbursementClaimFormContext();
 
-	// No grade / no configured limit: the panel already explains it.
-	if (!selectedGrade || resolvedEligibleAmount === null) {
+	// No grade / no configured limit / MD (no limit, past claims only): the
+	// panel already explains it.
+	if (isUnlimited || !selectedGrade || resolvedEligibleAmount === null) {
 		return <EligibilitySidePanel className={className} />;
 	}
 
