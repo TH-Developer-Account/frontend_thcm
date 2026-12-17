@@ -1,4 +1,11 @@
-import { CheckCheck, FileClock, FilePen, Files, Hourglass } from "lucide-react";
+import {
+	CheckCheck,
+	FileClock,
+	FilePen,
+	Files,
+	FileText,
+	Hourglass,
+} from "lucide-react";
 
 import type {
 	CppConditionOption,
@@ -200,6 +207,13 @@ export const CPP_LISTING_FILTER_TABS = [
 		shortLabel: "All",
 		tooltipLabel: "All submitted CPP requests",
 		Icon: Files,
+	},
+	{
+		value: "reports",
+		label: "Reports",
+		shortLabel: "Reports",
+		tooltipLabel: "Every CPP request you can read",
+		Icon: FileText,
 	},
 ] as const satisfies ReadonlyArray<{
 	value: CppListingTab;

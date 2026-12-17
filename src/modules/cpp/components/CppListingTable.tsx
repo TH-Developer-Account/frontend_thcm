@@ -52,6 +52,8 @@ interface CppListingTableProps {
 	currentUserId?: string;
 	/** CPP admins only. */
 	showAllTab?: boolean;
+	/** Reports tab: only for users with wider report access. */
+	showReportsTab?: boolean;
 	/** Reports page: no filter tabs, just the heading. */
 	hideTabs?: boolean;
 	heading?: string;
@@ -85,6 +87,7 @@ export default function CppListingTable({
 	onEditRow,
 	currentUserId,
 	showAllTab = false,
+	showReportsTab = false,
 	hideTabs = false,
 	heading = "",
 }: CppListingTableProps) {
@@ -114,9 +117,11 @@ export default function CppListingTable({
 	const filterTabs = useMemo(
 		() =>
 			CPP_LISTING_FILTER_TABS.filter(
-				(item) => item.value !== "all" || showAllTab,
+				(item) =>
+					(item.value !== "all" || showAllTab) &&
+					(item.value !== "reports" || showReportsTab),
 			),
-		[showAllTab],
+		[showAllTab, showReportsTab],
 	);
 
 	// Status, category, plant, date range, search-in and sort all live in the

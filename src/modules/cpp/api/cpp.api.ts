@@ -39,6 +39,7 @@ export const cppApi = {
 		return {
 			rows,
 			totalCount: body.total ?? rows.length,
+			canSeeReports: body.canSeeReports ?? false,
 			pageIndex: body.page_index ?? params.pageIndex,
 			pageSize: body.page_size ?? params.pageSize,
 		};

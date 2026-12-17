@@ -32,6 +32,8 @@ type WorkflowLine = {
 	strategy?: string | null;
 	/** The stage the request is currently waiting on. */
 	isPending: boolean;
+	/** Read-only observer line under a stage: no status, no action. */
+	observer?: boolean;
 };
 
 /** Raw approver shape from the workflow API: first_name and last_name, not a single name. */
@@ -105,10 +107,43 @@ const pendingStageOrders = (
 	return orders;
 };
 
+/** Read-only observer lines for one stage order, from the server's per-stage list. */
+const observerLinesFor = (
+	stages: ApprovalStageLike[],
+	stageOrder: string,
+	observersByStage: Record<string, { name: string; email: string }[]>,
+): WorkflowLine[] => {
+	const lines: WorkflowLine[] = [];
+	const seen = new Set<string>();
+	for (const stage of stages as unknown as StageState[]) {
+		if (String(stage.stageOrder ?? "") !== stageOrder) continue;
+		for (const observer of observersByStage[String(stage.id)] ?? []) {
+			const key = `observer-${stage.id}-${observer.email}`;
+			if (seen.has(key)) continue;
+			seen.add(key);
+			lines.push({
+				key,
+				stageOrder,
+				stageName: "",
+				isFirstInStage: false,
+				tone: 0,
+				name: observer.name || observer.email || EMPTY,
+				email: observer.email || EMPTY,
+				status: null,
+				strategy: null,
+				isPending: false,
+				observer: true,
+			});
+		}
+	}
+	return lines;
+};
+
 /** One line per approver. The stage name is shown on the first line of its group only. */
 const toLines = (
 	stages: ApprovalStageLike[],
 	currentStageId?: string | null,
+	observersByStage: Record<string, { name: string; email: string }[]> = {},
 ): WorkflowLine[] => {
 	const rows = mapWorkflowStagesToApprovalRows(stages, {
 		showOnlyCurrentStageStatus: true,
@@ -128,6 +163,8 @@ const toLines = (
 		const approvers = row.approvers ?? [];
 		const isPending = pending.has(stageOrder);
 
+		const observers = observerLinesFor(stages, stageOrder, observersByStage);
+
 		if (approvers.length === 0) {
 			const line: WorkflowLine = {
 				key: String(row.id),
@@ -141,10 +178,10 @@ const toLines = (
 				strategy: strategy ?? null,
 				isPending,
 			};
-			return [line];
+			return [line, ...observers];
 		}
 
-		return approvers.map((approver, index) => {
+		const approverLines = approvers.map((approver, index) => {
 			const line: WorkflowLine = {
 				key: `${row.id}-${approver.id}`,
 				stageOrder,
@@ -159,6 +196,7 @@ const toLines = (
 			};
 			return line;
 		});
+		return [...approverLines, ...observers];
 	});
 };
 
@@ -166,15 +204,18 @@ type CppWorkflowTableProps = {
 	stages: ApprovalStageLike[];
 	/** Stage the workflow says is current (highlighted even if its status lags). */
 	currentStageId?: string | null;
+	/** Observers per stage id, shown read-only under their stage. */
+	observersByStage?: Record<string, { name: string; email: string }[]>;
 };
 
 const CppWorkflowTable = ({
 	stages,
 	currentStageId,
+	observersByStage,
 }: CppWorkflowTableProps) => {
 	const lines = useMemo(
-		() => toLines(stages, currentStageId),
-		[stages, currentStageId],
+		() => toLines(stages, currentStageId, observersByStage),
+		[stages, currentStageId, observersByStage],
 	);
 
 	return (
@@ -233,7 +274,9 @@ const CppWorkflowTable = ({
 						widthUnits: 1,
 						minWidth: 120,
 						render: (line) =>
-							line.status ? (
+							line.observer ? (
+								<span className="cpp-wf-empty">Observer, view only</span>
+							) : line.status ? (
 								<Badge status={line.status} />
 							) : (
 								<span className="cpp-wf-empty">{EMPTY}</span>

@@ -115,6 +115,8 @@ type CppViewDetail = Omit<CppDetail, "initiatedBy"> & {
 	} | null;
 	initiatedById?: string | null;
 	activeWorkflow?: CppActiveWorkflow;
+	/** Read-only observers per stage id (MD / Chairman observer seats). */
+	stageObservers?: Record<string, { name: string; email: string }[]>;
 	createdBy?: MentionableUserInput | null;
 };
 
@@ -175,6 +177,10 @@ const CppViewPage = () => {
 	);
 
 	const activeWorkflow = cpp?.activeWorkflow ?? null;
+	const observersByStage = useMemo(
+		() => cpp?.stageObservers ?? {},
+		[cpp?.stageObservers],
+	);
 	const attachments = useMemo(() => cpp?.attachments ?? [], [cpp]);
 	const showAmortisation =
 		formValues?.workflow.pricingCondition === AMORTISED_CONDITION;
@@ -468,6 +474,7 @@ const CppViewPage = () => {
 								<CppWorkflowTable
 									stages={stages}
 									currentStageId={workflowData.currentStage?.id ?? null}
+									observersByStage={observersByStage}
 								/>
 							</section>
 						))}

@@ -402,10 +402,13 @@ export type CppListingResult = {
 	totalCount: number;
 	pageIndex: number;
 	pageSize: number;
+	/** Wider report access (admin, observer, price feeding, stage observer). */
+	canSeeReports?: boolean;
 };
 
 export type CppListingApiResponse = {
 	success: boolean;
+	canSeeReports?: boolean;
 	data: CppListItem[];
 	total: number;
 	page_index: number;
