@@ -17,6 +17,8 @@ import { adminLoadContent as L } from "../content/admin-load.content.ts";
 import { adminDashboardContent, formatDashboardText as format } from "../content/admin-dashboard.content.ts";
 import {
 	getAuditStage,
+	getPendingWorkingDays,
+	isOpenAudit,
 	type DealerLoadRow,
 	type DealerLoadZone,
 	type ReviewerLoadRow,
@@ -74,6 +76,19 @@ export function AuditStatusCell({ status }: { status: DealerAuditStatus }) {
 	);
 }
 
+/** Working days an open audit has been pending. Closed audits show a dash. */
+export function PendingCell({ audit }: { audit: DealerAuditListItem }) {
+	if (!isOpenAudit(audit)) {
+		return <span className="text-fg-muted">{DASH}</span>;
+	}
+	const days = getPendingWorkingDays(audit);
+	return (
+		<span className="tabular-nums text-fg">
+			{days === 0 ? L.detail.pendingToday : format(L.detail.pendingDays, { days })}
+		</span>
+	);
+}
+
 /** A count that reads as a dash at zero. Past-due counts use the danger tone. */
 function Count({ value, danger = false }: { value: number; danger?: boolean }) {
 	if (value === 0) {
@@ -108,6 +123,7 @@ function LoadBar({ value, max }: { value: number; max: number }) {
 
 interface ReviewerLoadTableProps {
 	rows: ReviewerLoadRow[];
+	loading?: boolean;
 	selectedKey: string | null;
 	onSelect: (key: string) => void;
 	ariaLabel: string;
@@ -116,6 +132,7 @@ interface ReviewerLoadTableProps {
 /** One row per reviewer: open audits, stage breakdown, past due, next due. */
 export function ReviewerLoadTable({
 	rows,
+	loading = false,
 	selectedKey,
 	onSelect,
 	ariaLabel,
@@ -221,6 +238,7 @@ export function ReviewerLoadTable({
 			columns={columns}
 			getRowId={(row) => row.key}
 			ariaLabel={ariaLabel}
+			loading={loading}
 		/>
 	);
 }
@@ -229,6 +247,7 @@ export function ReviewerLoadTable({
 
 interface DealerLoadGroupsProps {
 	zones: DealerLoadZone[];
+	loading?: boolean;
 	selectedKey: string | null;
 	onSelect: (key: string) => void;
 	ariaLabel: string;
@@ -237,6 +256,7 @@ interface DealerLoadGroupsProps {
 /** Zone sections, each with one table per office type. */
 export function DealerLoadGroups({
 	zones,
+	loading = false,
 	selectedKey,
 	onSelect,
 	ariaLabel,
@@ -371,6 +391,7 @@ export function DealerLoadGroups({
 								</h4>
 								<SimpleViewTable
 									data={office.rows}
+									loading={loading}
 									columns={columns}
 									getRowId={(row) => row.key}
 									ariaLabel={`${zoneName}, ${officeTypeText(office.facilityType)}`}
@@ -388,6 +409,7 @@ export function DealerLoadGroups({
 
 interface AuditLoadTableProps {
 	audits: DealerAuditListItem[];
+	loading?: boolean;
 	ariaLabel: string;
 	onOpen: (audit: DealerAuditListItem) => void;
 	/** The row's action menu, supplied by the page so permissions stay there. */
@@ -396,6 +418,7 @@ interface AuditLoadTableProps {
 
 export function AuditLoadTable({
 	audits,
+	loading = false,
 	ariaLabel,
 	onOpen,
 	renderActions,
@@ -447,6 +470,12 @@ export function AuditLoadTable({
 			render: (audit) => <AuditStatusCell status={audit.status} />,
 		},
 		{
+			key: "pending",
+			header: L.detail.columns.pending,
+			widthUnits: 2,
+			render: (audit) => <PendingCell audit={audit} />,
+		},
+		{
 			key: "reviewer",
 			header: L.detail.columns.reviewer,
 			widthUnits: 2,
@@ -476,6 +505,7 @@ export function AuditLoadTable({
 			getRowId={(audit) => audit.id}
 			ariaLabel={ariaLabel}
 			maxHeight="420px"
+			loading={loading}
 		/>
 	);
 }

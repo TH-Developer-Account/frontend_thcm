@@ -23,7 +23,10 @@ import {
 
 // ── Stage ─────────────────────────────────────────────────────────────
 
-/** Where an audit sits in the workflow. One stage per status. */
+/**
+ * Where an audit sits in the workflow: seven stages. Rejected, cancelled and
+ * expired audits sit in CLOSED; their status says which.
+ */
 export type AuditStage =
 	| "NOT_STARTED"
 	| "DEALER_FILLING"
@@ -31,8 +34,7 @@ export type AuditStage =
 	| "IN_REVIEW"
 	| "DEALER_CLARIFICATION"
 	| "AWAITING_APPROVAL"
-	| "CLOSED"
-	| "STOPPED";
+	| "CLOSED";
 
 /** Workflow order. Used for filter menus and sorting. */
 export const AUDIT_STAGE_ORDER: readonly AuditStage[] = [
@@ -43,7 +45,6 @@ export const AUDIT_STAGE_ORDER: readonly AuditStage[] = [
 	"DEALER_CLARIFICATION",
 	"AWAITING_APPROVAL",
 	"CLOSED",
-	"STOPPED",
 ];
 
 /** Maps every status to a stage. assertNever makes a new status a compile error. */
@@ -70,7 +71,7 @@ export const getAuditStage = (status: DealerAuditStatus): AuditStage => {
 		case "REJECTED":
 		case "CANCELLED":
 		case "EXPIRED":
-			return "STOPPED";
+			return "CLOSED";
 		default:
 			return assertNever(status);
 	}
@@ -99,6 +100,34 @@ export const isDueSoon = (
 	if (!isOpenAudit(item)) return false;
 	const days = getDaysUntilDue(item.dueAt, now);
 	return days !== null && days >= 0 && days <= UPCOMING_WINDOW_DAYS;
+};
+
+/**
+ * Weekdays (Monday to Friday) after `from`'s day, up to and including `to`'s day.
+ * Zero when `to` is not after `from`. Holidays are not observed.
+ */
+export const countWorkingDays = (from: Date, to: Date): number => {
+	const cursor = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+	const end = new Date(to.getFullYear(), to.getMonth(), to.getDate());
+	let count = 0;
+	while (cursor < end) {
+		cursor.setDate(cursor.getDate() + 1);
+		const weekday = cursor.getDay();
+		if (weekday !== 0 && weekday !== 6) count += 1;
+	}
+	return count;
+};
+
+/**
+ * Working days an open audit has been pending, counted from its last change.
+ * The last change stands in for when the current stage began.
+ */
+export const getPendingWorkingDays = (
+	item: Pick<DealerAuditListItem, "updatedAt">,
+	now: Date = new Date(),
+): number => {
+	const since = Date.parse(item.updatedAt);
+	return Number.isNaN(since) ? 0 : countWorkingDays(new Date(since), now);
 };
 
 /** Soonest due first. Undated audits go last. */

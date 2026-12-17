@@ -244,6 +244,7 @@ export default function DealerAuditDetailPage() {
 
 				{audit.finalScoreSource === "SELF_AUTO" ? (
 					<Alert
+						type="banner"
 						variant="info"
 						title={text.autoFinalizedTitle}
 						description={text.autoFinalizedDescription}

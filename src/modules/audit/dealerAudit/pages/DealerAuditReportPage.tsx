@@ -167,6 +167,7 @@ export default function DealerAuditReportPage() {
 			<div className="audit-stack">
 				{report.finalScoreSource === "SELF_AUTO" ? (
 					<Alert
+						type="banner"
 						variant="info"
 						title={content.ui.detail.autoFinalizedTitle}
 						description={content.ui.detail.autoFinalizedDescription}

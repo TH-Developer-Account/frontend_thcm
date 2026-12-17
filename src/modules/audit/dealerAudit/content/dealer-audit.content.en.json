@@ -429,7 +429,13 @@
 			"hideUsers": "Hide users",
 			"noUsers": "No users are linked to this dealership.",
 			"expandAll": "Expand all",
-			"collapseAll": "Collapse all"
+			"collapseAll": "Collapse all",
+			"missing": "Missing {fields}",
+			"fields": {
+				"name": "name",
+				"email": "email",
+				"phone": "phone"
+			}
 		}
 	}
 }

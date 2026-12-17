@@ -1,3 +1,4 @@
+import "../styles/dashboard-print.css";
 // modules/audit/dealerAudit/components/RoleAuditDashboard.tsx
 //
 // Landing page for dealers, reviewers and approvers. The metric cards pick the
@@ -18,8 +19,7 @@ import {
 	Hourglass,
 	MapPin,
 	Play,
-	type LucideIcon,
-} from "lucide-react";
+	type LucideIcon, Printer } from "lucide-react";
 import { useEffect, useMemo, useState, type ComponentProps } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -38,6 +38,7 @@ import DetailPageLayout from "../../../../layout/DetailPageLayout";
 import PageSectionLayout from "../../../../layout/PageSectionLayout";
 import { formatPercent } from "../../shared/execution/audit-execution.format.ts";
 import { dealerCycleContent } from "../content/dealer-cycle.content.ts";
+import { adminLoadContent as load } from "../content/admin-load.content.ts";
 import { computeTrackerSummary } from "../utils/dealer-cycle.logic.ts";
 import { AuditDueLabel } from "./AuditStatusBadge";
 import AuditCalendar from "./AuditCalendar";
@@ -83,6 +84,7 @@ import { useAllDealerAudits } from "../hooks/useDealerAudits";
 import {
 	AuditStageCell,
 	AuditStatusCell,
+	PendingCell,
 	officeTypeText,
 } from "./AuditLoadTables";
 
@@ -393,6 +395,12 @@ export default function RoleAuditDashboard({ role }: { role: DashboardRole }) {
 			render: renderStage,
 		},
 		{
+			key: "pending",
+			header: load.detail.columns.pending,
+			widthUnits: 2,
+			render: (audit) => <PendingCell audit={audit} />,
+		},
+		{
 			key: "due",
 			header: content.common.columns.due,
 			widthUnits: 2,
@@ -476,6 +484,16 @@ export default function RoleAuditDashboard({ role }: { role: DashboardRole }) {
 				}}
 				headerText={copy.title}
 			/>
+			<div className="no-print flex justify-end">
+				<Button
+					type="button"
+					text={load.report.saveAsPdf}
+					Icon={Printer}
+					appearance="standard"
+					variant="outline"
+					onClick={() => window.print()}
+				/>
+			</div>
 
 			<DetailPageLayout className="mt-2">
 				<DetailPageLayout.Body>
@@ -647,6 +665,7 @@ export default function RoleAuditDashboard({ role }: { role: DashboardRole }) {
 									}
 								>
 									<DonutChart
+									exportLabels={load.export}
 										slices={scoreSlices}
 										centerValue={
 											ready ? `${derived.scoredCount} of ${items.length}` : DASH

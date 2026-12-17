@@ -16,16 +16,19 @@ export const DEALER_AUDIT_CAPABILITIES: AuditModuleCapabilities = {
  * authority — these only drive hints, reminders and client-side validation.
  *
  * ASSUMPTIONS (confirm with product):
- *  - fiscalYearStartMonth: 4 → quarters follow the Indian financial year
- *    (Q1 = Apr–Jun). Set to 1 for calendar quarters.
+ *  - Quarters are 4 months on the calendar year: Jan–Apr, May–Aug, Sep–Dec.
+ *    Can change later: set quarterMonths and fiscalYearStartMonth.
  *  - slaDays follow the MoM of 8 Sep 2026 (7 days for submission and 7 for
  *    clarification).
  *  - evidence default 1–3 photos follows the business-logic doc and is used
  *    ONLY when a parameter does not carry its own min/max.
  */
 export const DEALER_AUDIT_RULES = {
-	/** Widened to `number` so it can be switched to 1 without type errors. */
-	fiscalYearStartMonth: 4 as number,
+	/** Calendar year: the first quarter starts in January. */
+	fiscalYearStartMonth: 1 as number,
+
+	/** Months per quarter: Jan–Apr, May–Aug, Sep–Dec. */
+	quarterMonths: 4,
 
 	slaDays: {
 		selfAssessment: 7,
@@ -38,7 +41,7 @@ export const DEALER_AUDIT_RULES = {
 	/** Days before the due date a reminder is surfaced (and emailed by the backend). */
 	reminderOffsetsDays: [7, 3, 1],
 	/** Days before the period ends that the quarter-end notice is surfaced. */
-	periodEndReminderOffsetsDays: [14, 7, 1],
+	periodEndReminderOffsetsDays: [7, 6, 5, 4, 3, 2, 1],
 
 	// Evidence limits, text lengths and swipe thresholds are shared with
 	// Factory Audit.

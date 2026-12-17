@@ -26,6 +26,20 @@ import "../styles/dealer-users.css";
 const text = dealerAuditContent.ui.dealerUsers;
 const PAGE_SIZE = 10;
 
+type DealerUser = DealerUserGroup["users"][number];
+
+/**
+ * Names of the contact fields a user is missing. Used only to flag the row;
+ * a missing field never hides the user or blocks anything.
+ */
+export function missingUserFields(user: DealerUser): string[] {
+	const missing: string[] = [];
+	if (!(user.name ?? "").trim()) missing.push(text.fields.name);
+	if (!(user.email ?? "").trim()) missing.push(text.fields.email);
+	if (!(user.phone ?? "").trim()) missing.push(text.fields.phone);
+	return missing;
+}
+
 const rowKey = (row: DealerUserGroup): string =>
 	`${row.businessPartnerId}|${row.officeType ?? ""}`;
 
@@ -161,7 +175,7 @@ export default function DealerUsersPage() {
 									) : (
 										row.original.users.map((user) => (
 											<li key={user.id} className="dealer-users-person">
-												<span className="font-medium">{user.name}</span>
+												<span className="dealer-users-name"><span className="font-medium">{user.name || "—"}</span>{missingUserFields(user).length > 0 ? (<Badge text={text.missing.replace("{fields}", missingUserFields(user).join(", "))} variant="warning" />) : null}</span>
 												<span className="dealer-users-meta">
 													<Mail size={12} aria-hidden="true" />
 													{user.email ?? "—"}

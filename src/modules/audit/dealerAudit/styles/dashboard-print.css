@@ -1,0 +1,19 @@
+/* Printing a dashboard (Save as PDF): keep the charts and tables, drop the app chrome and buttons. */
+@media print {
+	.no-print,
+	nav,
+	aside,
+	header,
+	footer {
+		display: none !important;
+	}
+
+	body {
+		background: #ffffff !important;
+	}
+
+	section,
+	[class*="card"] {
+		break-inside: avoid;
+	}
+}

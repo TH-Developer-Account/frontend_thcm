@@ -31,8 +31,7 @@ export const adminLoadContent = {
 			IN_REVIEW: "Under review",
 			DEALER_CLARIFICATION: "Dealer clarification",
 			AWAITING_APPROVAL: "Awaiting approval",
-			CLOSED: "Closed",
-			STOPPED: "Rejected, cancelled or expired",
+			CLOSED: "Closed, rejected, cancelled or expired",
 		},
 	},
 
@@ -44,7 +43,6 @@ export const adminLoadContent = {
 		DEALER_CLARIFICATION: "Dealer clarification",
 		AWAITING_APPROVAL: "Awaiting approval",
 		CLOSED: "Closed",
-		STOPPED: "Stopped",
 	},
 
 	waitingOn: {
@@ -115,17 +113,31 @@ export const adminLoadContent = {
 	detail: {
 		reviewerTitle: "{name}: {count} open audits",
 		dealerTitle: "{dealer}: {count} audits",
+		pendingToday: "Today",
+		pendingDays: "{days} working days",
 		pickHint: "Select a reviewer or dealer to see its audits here.",
 		columns: {
 			dealer: "Dealer",
 			zone: "Zone",
 			office: "Office type",
 			period: "Period",
+			pending: "Pending",
 			stage: "Stage",
 			status: "Status",
 			reviewer: "Reviewer",
 			due: "Due",
 			action: "Action",
 		},
+	},
+
+	export: {
+		copy: "Copy image",
+		download: "Download PNG",
+		copied: "Copied to clipboard",
+		failed: "Could not export this chart",
+	},
+
+	report: {
+		saveAsPdf: "Save as PDF",
 	},
 } as const;

@@ -18,6 +18,7 @@ import {
 	Plus,
 	UserCog,
 	Users,
+	Printer,
 } from "lucide-react";
 import { useMemo, useState, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
@@ -143,7 +144,6 @@ const FOCUS_ORDER: readonly AuditFocus[] = [
 	"DEALER_CLARIFICATION",
 	"AWAITING_APPROVAL",
 	"CLOSED",
-	"STOPPED",
 ];
 
 const FOCUS_OPTIONS: { value: AuditFocus; label: string }[] = FOCUS_ORDER.map(
@@ -191,7 +191,11 @@ export default function AdminAuditDashboard() {
 	// Derived from the list. Recomputed when the list or a filter changes.
 	const derived = useMemo(() => {
 		const now = new Date();
-		const filtered = filterLoadAudits(audits.items, { query, zone, focus }, now);
+		const filtered = filterLoadAudits(
+			audits.items,
+			{ query, zone, focus },
+			now,
+		);
 		const reviewerRows = getReviewerLoadRows(filtered, now);
 		const dealerZones = getDealerLoadZones(filtered, now);
 		return {
@@ -370,6 +374,16 @@ export default function AdminAuditDashboard() {
 					) : null
 				}
 			/>
+			<div className="no-print flex justify-end">
+				<Button
+					type="button"
+					text={load.report.saveAsPdf}
+					Icon={Printer}
+					appearance="standard"
+					variant="outline"
+					onClick={() => window.print()}
+				/>
+			</div>
 			<DetailPageLayout className="mt-2">
 				<DetailPageLayout.Body>
 					<DetailPageLayout.Main className="flex flex-col gap-4">
@@ -456,19 +470,17 @@ export default function AdminAuditDashboard() {
 										aria-label={load.filters.zoneLabel}
 										options={zoneOptions}
 										value={zoneOptions.find((o) => o.value === zone) ?? null}
-										onChange={(option) =>
-											setZone(option?.value ?? ALL_ZONES)
-										}
+										onChange={(option) => setZone(option?.value ?? ALL_ZONES)}
 									/>
 									<SelectInput
 										name="focus"
 										aria-label={load.filters.focusLabel}
 										options={FOCUS_OPTIONS}
-										value={
-											FOCUS_OPTIONS.find((o) => o.value === focus) ?? null
-										}
+										value={FOCUS_OPTIONS.find((o) => o.value === focus) ?? null}
 										onChange={(option) =>
-											setFocus((option?.value as AuditFocus | undefined) ?? "ALL")
+											setFocus(
+												(option?.value as AuditFocus | undefined) ?? "ALL",
+											)
 										}
 									/>
 								</div>
@@ -501,6 +513,7 @@ export default function AdminAuditDashboard() {
 									/>
 								) : lens === "reviewer" ? (
 									<ReviewerLoadTable
+										loading={audits.isLoading}
 										rows={derived.reviewerRows}
 										selectedKey={activeKey}
 										onSelect={setSelectedKey}
@@ -508,6 +521,7 @@ export default function AdminAuditDashboard() {
 									/>
 								) : (
 									<DealerLoadGroups
+										loading={audits.isLoading}
 										zones={derived.dealerZones}
 										selectedKey={activeKey}
 										onSelect={setSelectedKey}
@@ -522,10 +536,15 @@ export default function AdminAuditDashboard() {
 								<CardEmpty
 									Icon={Eye}
 									align="center"
-									title={activeKey === null ? load.detail.pickHint : load.filters.noMatch}
+									title={
+										activeKey === null
+											? load.detail.pickHint
+											: load.filters.noMatch
+									}
 								/>
 							) : (
 								<AuditLoadTable
+									loading={audits.isLoading}
 									audits={detailAudits}
 									ariaLabel={detailTitle}
 									onOpen={openAudit}
@@ -592,7 +611,10 @@ export default function AdminAuditDashboard() {
 													</button>
 													<AuditStageCell status={audit.status} />
 												</div>
-												<AuditDueLabel status={audit.status} dueAt={audit.dueAt} />
+												<AuditDueLabel
+													status={audit.status}
+													dueAt={audit.dueAt}
+												/>
 											</div>
 											{renderRowActions(audit)}
 										</li>
@@ -634,6 +656,7 @@ export default function AdminAuditDashboard() {
 								}
 							>
 								<DonutChart
+									exportLabels={load.export}
 									slices={scoreSlices}
 									centerValue={
 										listReady
