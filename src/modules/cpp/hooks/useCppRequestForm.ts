@@ -77,6 +77,7 @@ export const useCppRequestForm = () => {
 		updateMutation,
 		uploadAttachmentMutation,
 		deleteAttachmentMutation,
+		updateAttachmentLabelMutation,
 	} = useCppMutations();
 
 	/* ---- resubmit: restart the SAME workflow at stage 1 after a clarification ---- */
@@ -274,11 +275,18 @@ export const useCppRequestForm = () => {
 							id: current.id,
 							attachmentId: change.attachmentId,
 						});
+					else if (change.kind === "relabel")
+						await updateAttachmentLabelMutation.mutateAsync({
+							id: current.id,
+							attachmentId: change.attachmentId,
+							label: change.label,
+						});
 					else
 						await uploadAttachmentMutation.mutateAsync({
 							id: current.id,
 							file: change.file,
 							type: change.slot,
+							label: change.label,
 						});
 				}
 				const fresh = filesChanged ? await cppApi.getById(current.id) : current;
@@ -301,6 +309,7 @@ export const useCppRequestForm = () => {
 		[
 			createMutation,
 			deleteAttachmentMutation,
+			updateAttachmentLabelMutation,
 			form,
 			navigate,
 			queryClient,

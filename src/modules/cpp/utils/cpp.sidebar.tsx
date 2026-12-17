@@ -1,4 +1,4 @@
-import { FilePlusCorner, Table, Users } from "lucide-react";
+import { FilePlusCorner, FileText, Table, Users } from "lucide-react";
 import type { SidebarItem } from "../../../layout/layout.types";
 import { CPP_ACCESS } from "./cpp.access";
 
@@ -9,6 +9,13 @@ export const cppSidebar: SidebarItem[] = [
 		label: "Listing",
 		icon: <Table size={18} />,
 		link: "/cpp/listing",
+		permission: CPP_ACCESS.viewRequests,
+	},
+	{
+		id: "cpp-reports",
+		label: "Reports",
+		icon: <FileText size={18} />,
+		link: "/cpp/reports",
 		permission: CPP_ACCESS.viewRequests,
 	},
 	{

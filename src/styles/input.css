@@ -1974,8 +1974,12 @@ OTP INPUT
 	}
 
 	@keyframes readonly-shimmer {
-		from { background-position: 100% 0; }
-		to { background-position: -100% 0; }
+		from {
+			background-position: 100% 0;
+		}
+		to {
+			background-position: -100% 0;
+		}
 	}
 
 	@media (prefers-reduced-motion: reduce) {
@@ -2076,7 +2080,10 @@ OTP INPUT
 
 	@media (max-width: 1023px) {
 		.readonly-grid {
-			grid-template-columns: repeat(min(var(--readonly-grid-cols, 3), 2), minmax(0, 1fr));
+			grid-template-columns: repeat(
+				min(var(--readonly-grid-cols, 3), 2),
+				minmax(0, 1fr)
+			);
 		}
 	}
 
@@ -2372,6 +2379,31 @@ OTP INPUT
 		border-color: var(--color-warning);
 		box-shadow: 0 0 0 3px
 			color-mix(in srgb, var(--color-warning) 22%, transparent);
+	}
+	/* =====================================================
+   MULTI SELECT: GROWING CONTROL (opt-in via className="react-select-multi")
+===================================================== */
+	@layer components {
+		.react-select-multi .react-select__control {
+			height: auto !important;
+			min-height: var(--control-height-sm) !important;
+		}
+
+		.react-select-multi .react-select__value-container {
+			flex-wrap: wrap !important;
+			align-items: center;
+			height: auto;
+			min-height: calc(
+				var(--control-height-sm) - (var(--border-width-default) * 2)
+			);
+			padding-block: var(--space-1);
+			row-gap: var(--space-1);
+			overflow: visible;
+		}
+
+		.react-select-multi .react-select__multi-value {
+			max-width: 100%;
+		}
 	}
 
 	.form-warning-text {

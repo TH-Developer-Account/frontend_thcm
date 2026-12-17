@@ -24,12 +24,14 @@ import type {
 import {
 	AMORTISED_CONDITION,
 	CPP_ATTACHMENTS,
+	CPP_DOC_AREAS,
 	CPP_PLANTS,
 	emptyAmort,
 	emptyCostTracker,
 	emptyLocations,
 	emptyPerMachine,
 	emptyPlantPrice,
+	getAllApplicableLocations,
 	getApplicableLocations,
 	getDefaultValues,
 	isBlankRow,
@@ -77,9 +79,9 @@ const supplier = (value: CppFormValues["suppliers"]["existing"]) => ({
 	manual: value.manual === true,
 });
 
-/** Only the applicable codes of the plant's group are saved (applicable is implied). */
+/** Every applicable plant or warehouse is saved, whichever plant the request is raised for. */
 const plantDetailsPayload = (values: CppFormValues) =>
-	getApplicableLocations(values.masterData.plantDetails, values.plant).map(
+	getAllApplicableLocations(values.masterData.plantDetails, values.plant).map(
 		(row) => ({
 			code: row.code,
 			name: row.name,
@@ -133,15 +135,16 @@ export const formToSections = (
 				other: supplier(values.suppliers.other),
 				recommended: supplier(values.suppliers.recommended),
 			},
-			// Raw numbers only (the amount inputs never store commas).
+			// Raw numbers only (the amount inputs never store commas). The annualised value is
+			// typed; the part range is picked. No amount range is used any more.
 			approvalValues: {
 				partValue: "",
 				variationPct: "",
-				amount: "",
+				amount: text(values.approvalValues.amount),
 				partValuePart: "",
 				amountPart: "",
 				partBand: text(values.approvalValues.partBand),
-				amountBand: text(values.approvalValues.amountBand),
+				amountBand: "",
 			},
 		},
 	},
@@ -241,6 +244,8 @@ export const attachmentToFileValue = (
 	file: null,
 	url: attachment.url ?? "",
 	name: attachment.fileName,
+	// The requester's label for a document file; the multi-file field edits it as its caption.
+	caption: attachment.label ?? "",
 	type: mimeFromName(attachment.fileName),
 	size: 0,
 	extension: extensionOf(attachment.fileName),
@@ -259,31 +264,59 @@ const fileForSlot = (
 		: (values.attachments[slot] ?? null);
 
 export type FileChange =
-	| { kind: "upload"; slot: string; file: File }
-	| { kind: "delete"; slot: string; attachmentId: string };
+	| { kind: "upload"; slot: string; file: File; label?: string }
+	| { kind: "delete"; slot: string; attachmentId: string }
+	| { kind: "relabel"; attachmentId: string; label: string };
 
 /**
  * What has to happen on the server so its files match the form:
- *  - a freshly picked file (isLocal + File)  -> upload (server replaces the slot)
- *  - a slot emptied in the form that has a stored file -> delete
- * Deletes come first so a slot is never uploaded to and then deleted.
+ *  - a single slot emptied in the form that has a stored file -> delete
+ *  - a document removed from its area                         -> delete
+ *  - a document whose label was edited                        -> relabel
+ *  - a freshly picked file (isLocal + File)                   -> upload (with its label)
+ * Deletes come first, then relabels, then uploads, so a file is never uploaded and then deleted.
  */
 export const pendingFileChanges = (
 	values: CppFormValues,
 	stored: CppAttachment[],
 ): FileChange[] => {
-	const changes: FileChange[] = [];
+	const deletes: FileChange[] = [];
+	const relabels: FileChange[] = [];
+	const uploads: FileChange[] = [];
+
 	for (const slot of CPP_FILE_SLOTS) {
 		const current = fileForSlot(values, slot);
-		const existing = stored.find((item) => item.type === slot);
+		const existing = stored.find((item) => !item.bucket && item.type === slot);
 		if (!current && existing)
-			changes.push({ kind: "delete", slot, attachmentId: existing.id });
+			deletes.push({ kind: "delete", slot, attachmentId: existing.id });
 		else if (current?.isLocal && current.file instanceof File)
-			changes.push({ kind: "upload", slot, file: current.file });
+			uploads.push({ kind: "upload", slot, file: current.file });
 	}
-	return changes.sort((a, b) =>
-		a.kind === b.kind ? 0 : a.kind === "delete" ? -1 : 1,
-	);
+
+	for (const area of CPP_DOC_AREAS) {
+		const current = values.documents?.[area.key] ?? [];
+		const existing = stored.filter((item) => item.bucket === area.key);
+		for (const item of existing)
+			if (!current.some((value) => value.id === item.id))
+				deletes.push({ kind: "delete", slot: area.key, attachmentId: item.id });
+		for (const value of current) {
+			const label = (value.caption ?? "").trim();
+			if (value.isLocal && value.file instanceof File) {
+				uploads.push({
+					kind: "upload",
+					slot: area.key,
+					file: value.file,
+					label,
+				});
+				continue;
+			}
+			const known = existing.find((item) => item.id === value.id);
+			if (known && (known.label ?? "") !== label)
+				relabels.push({ kind: "relabel", attachmentId: known.id, label });
+		}
+	}
+
+	return [...deletes, ...relabels, ...uploads];
 };
 
 /* ------------------------------ payload -> form --------------------------- */
@@ -352,9 +385,20 @@ export const detailToForm = (detail: CppDetail): CppFormValues => {
 	const other = sectionData(detail.sections, "other");
 	const financial = sectionData(detail.sections, "financial");
 
+	// Single slots are keyed by type; document files are grouped by bucket (several per bucket).
 	const files = Object.fromEntries(
-		detail.attachments.map((item) => [item.type, attachmentToFileValue(item)]),
+		detail.attachments
+			.filter((item) => !item.bucket)
+			.map((item) => [item.type, attachmentToFileValue(item)]),
 	);
+	const documents = Object.fromEntries(
+		CPP_DOC_AREAS.map((area) => [
+			area.key,
+			detail.attachments
+				.filter((item) => item.bucket === area.key)
+				.map((item) => attachmentToFileValue(item)),
+		]),
+	) as CppFormValues["documents"];
 
 	return {
 		...defaults,
@@ -419,6 +463,7 @@ export const detailToForm = (detail: CppDetail): CppFormValues => {
 		attachments: Object.fromEntries(
 			CPP_ATTACHMENTS.map((item) => [item.key, files[item.key] ?? null]),
 		),
+		documents,
 	};
 };
 

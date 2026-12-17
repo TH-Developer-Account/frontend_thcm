@@ -8,6 +8,7 @@ import FullScreenLoader from "./FullScreenLoader";
 const CppListingPage = lazy(() => import("../modules/cpp/pages/CppListingPage"));
 const CppRequestCreatePage = lazy(() => import("../modules/cpp/pages/CppRequestCreatePage"));
 const CppViewPage = lazy(() => import("../modules/cpp/pages/CppViewPage"));
+const CppReportsPage = lazy(() => import("../modules/cpp/pages/CppReportsPage"));
 const CppApprovalMatrixPage = lazy(() => import("../modules/cpp/pages/CppApprovalMatrixPage"));
 
 export default function CppRoutes() {
@@ -19,6 +20,14 @@ export default function CppRoutes() {
 					element={
 						<CppGuard access="viewRequests">
 							<CppListingPage />
+						</CppGuard>
+					}
+				/>
+				<Route
+					path="reports"
+					element={
+						<CppGuard access="viewRequests">
+							<CppReportsPage />
 						</CppGuard>
 					}
 				/>

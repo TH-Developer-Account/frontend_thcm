@@ -1,9 +1,13 @@
 // tabs/AttachmentsTab.tsx — wizard step 7 (Attachments), and the Attachments tab of the view page.
-// Edit: the Mandatory Check List (Yes / No / NA and an upload per row), then the supporting documents.
-// View: one table of every item with its answer and file, with View (modal) and Download —
-// the parts pricing details (part info) and the purchasing Excel are listed first.
-// The parts pricing details is uploaded from Purchasing details, not here.
-// Each answer and upload sits in a FieldAnchor, so a failed check focuses that row.
+// Edit: the Mandatory Check List (Yes / No / N/A per item), then three multi-file areas:
+//   - Mandatory check list documents (one area for all checklist items)
+//   - Other documents
+//   - Mail communications (internal, not printed, not sent to TCS)
+// Every file carries a label (its caption), saved with the file.
+// View: one table of the parts pricing details, the purchasing Excel, every checklist answer and
+// every labelled file, with View (modal) and Download. The parts pricing details is uploaded from
+// Purchasing details, not here.
+// Each answer and upload area sits in a FieldAnchor, so a failed check focuses that area.
 // Plain content: the parent card provides the surface.
 import { useState } from "react";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
@@ -21,10 +25,30 @@ import {
 	useFieldError,
 } from "../components/CppFields";
 import { downloadCppFile } from "../utils/cpp.files";
-import type { CppChecklistValue, CppFormValues } from "../types/cpp.types";
-import { CPP_CHECKLIST, CPP_SUPPORTING_DOCS } from "../utils/cpp.utils";
+import type {
+	CppChecklistValue,
+	CppDocBucket,
+	CppFormValues,
+} from "../types/cpp.types";
+import {
+	CPP_CHECKLIST,
+	CPP_DOC_AREAS,
+	CPP_MAX_DOCS_PER_BUCKET,
+} from "../utils/cpp.utils";
 
 const CHECK_ANSWERS: Exclude<CppChecklistValue, "">[] = ["Yes", "No", "NA"];
+
+/** The stored answer is "NA"; the screen says "N/A". */
+const ANSWER_TEXT: Record<Exclude<CppChecklistValue, "">, string> = {
+	Yes: "Yes",
+	No: "No",
+	NA: "N/A",
+};
+
+const answerText = (value?: string): string =>
+	value && value in ANSWER_TEXT
+		? ANSWER_TEXT[value as Exclude<CppChecklistValue, "">]
+		: "—";
 
 const dateFormatter = new Intl.DateTimeFormat("en-IN", {
 	day: "2-digit",
@@ -48,7 +72,7 @@ const isImage = (file: FileUploadValue): boolean =>
 const isPdf = (file: FileUploadValue): boolean =>
 	file.type === "application/pdf" || extensionOf(file.name) === "pdf";
 
-/** Yes / No / NA toggles for one Mandatory Check List row. */
+/** Yes / No / N/A toggles for one Mandatory Check List item. */
 const ChecklistAnswer = ({
 	itemKey,
 	label,
@@ -74,7 +98,7 @@ const ChecklistAnswer = ({
 							<Button
 								key={answer}
 								type="button"
-								text={answer}
+								text={ANSWER_TEXT[answer]}
 								size="sm"
 								appearance="toggle"
 								active={field.value === answer}
@@ -93,28 +117,31 @@ const ChecklistAnswer = ({
 	);
 };
 
-/** One file slot. The value is a FileUploadValue, or null when nothing is attached. */
-const AttachmentSlot = ({
-	itemKey,
-	label,
-}: {
-	itemKey: string;
-	label: string;
-}) => {
+/**
+ * One multi-file area. Each file has a label (the caption), which is required.
+ * The value is the list of files in that area, in the order they were added.
+ */
+const DocumentArea = ({ bucket }: { bucket: CppDocBucket }) => {
 	const { control } = useFormContext<CppFormValues>();
 
 	return (
 		<Controller
-			name={`attachments.${itemKey}`}
+			name={`documents.${bucket}`}
 			control={control}
 			render={({ field, fieldState }) => (
 				<FileUploadField
-					value={field.value ?? null}
-					onChange={(file) => field.onChange(file)}
-					label={label}
-					description="PDF, Excel, Word or image"
+					multiple
+					kind={bucket === "mailCommunication" ? "cppMail" : "cppDocument"}
+					value={(field.value ?? []) as FileUploadValue[]}
+					onChange={(files) => field.onChange(files)}
+					description="PDF, image, Word or Excel, up to 10 MB each. Give each file a label."
+					enableCaption
+					captionForAllFiles
+					captionRequired
+					captionLabel="Label"
+					captionPlaceholder="For example: ZBC calculation for part 1234"
+					maxFiles={CPP_MAX_DOCS_PER_BUCKET}
 					error={fieldState.error?.message}
-					// heightClassName="h-[100px]"
 				/>
 			)}
 		/>
@@ -134,6 +161,9 @@ const AttachmentsTab = () => {
 	const attachments = useWatch({ control, name: "attachments" }) as
 		| Record<string, FileUploadValue | null>
 		| undefined;
+	const documents = useWatch({ control, name: "documents" }) as
+		| CppFormValues["documents"]
+		| undefined;
 	const purchasingFile = useWatch({ control, name: "purchasingFile" }) as
 		| FileUploadValue
 		| null
@@ -144,6 +174,14 @@ const AttachmentsTab = () => {
 	const [previewFile, setPreviewFile] = useState<FileUploadValue | null>(null);
 
 	if (readOnly) {
+		const docRows: ViewRow[] = CPP_DOC_AREAS.flatMap((area) =>
+			(documents?.[area.key] ?? []).map((file) => ({
+				key: `${area.key}:${file.id ?? file.name}`,
+				label: `${area.title}: ${file.caption?.trim() || file.name}`,
+				answer: "—",
+				file,
+			})),
+		);
 		const rows: ViewRow[] = [
 			{
 				key: "partSummary",
@@ -162,17 +200,12 @@ const AttachmentsTab = () => {
 					]
 				: []),
 			...CPP_CHECKLIST.map((item) => ({
-				key: item.key,
-				label: item.label,
-				answer: checklist?.[item.key] || "—",
-				file: attachments?.[item.key] ?? null,
+				key: `check:${item.key}`,
+				label: `Check list: ${item.label}`,
+				answer: answerText(checklist?.[item.key]),
+				file: null,
 			})),
-			...CPP_SUPPORTING_DOCS.map((item) => ({
-				key: item.key,
-				label: item.label,
-				answer: "—",
-				file: attachments?.[item.key] ?? null,
-			})),
+			...docRows,
 		];
 
 		return (
@@ -255,7 +288,7 @@ const AttachmentsTab = () => {
 							{isImage(previewFile) ? (
 								<img
 									src={previewFile.url}
-									alt={previewFile.name}
+									alt={previewFile.caption?.trim() || previewFile.name}
 									className="max-h-full max-w-full object-contain"
 								/>
 							) : isPdf(previewFile) ? (
@@ -288,18 +321,17 @@ const AttachmentsTab = () => {
 		<div className="flex flex-col gap-4">
 			<CppSection
 				title="Mandatory check list"
-				subtitle="Answer every row with Yes, No or NA. Attach the document where it applies. This field is mandatory."
+				subtitle="Answer every item with Yes, No or N/A. Attach the files behind the Yes answers in the first document area below. This field is mandatory."
 			>
 				<div className="flex flex-col divide-y divide-slate-200 rounded-md border border-slate-200">
-					<div className="hidden gap-3 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.2fr)]">
+					<div className="hidden gap-3 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 lg:grid lg:grid-cols-[minmax(0,1fr)_auto]">
 						<span>Item</span>
 						<span>Answer</span>
-						<span>Document</span>
 					</div>
 					{CPP_CHECKLIST.map((item, index) => (
 						<div
 							key={item.key}
-							className="grid gap-2 px-3 py-2 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.2fr)] lg:items-start"
+							className="grid gap-2 px-3 py-2 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start"
 						>
 							<div className="text-sm font-medium text-slate-900">
 								<span className="text-slate-500">{index + 1}. </span>
@@ -309,26 +341,18 @@ const AttachmentsTab = () => {
 							<FieldAnchor name={`other.checklist.${item.key}`}>
 								<ChecklistAnswer itemKey={item.key} label={item.label} />
 							</FieldAnchor>
-							<FieldAnchor name={`attachments.${item.key}`}>
-								<AttachmentSlot itemKey={item.key} label="Upload document" />
-							</FieldAnchor>
 						</div>
 					))}
 				</div>
 			</CppSection>
 
-			<CppSection
-				title="Supporting documents"
-				subtitle="Optional. Attach any of these that apply to the request."
-			>
-				<div className="grid gap-3 lg:grid-cols-2">
-					{CPP_SUPPORTING_DOCS.map((item) => (
-						<FieldAnchor key={item.key} name={`attachments.${item.key}`}>
-							<AttachmentSlot itemKey={item.key} label={item.label} />
-						</FieldAnchor>
-					))}
-				</div>
-			</CppSection>
+			{CPP_DOC_AREAS.map((area) => (
+				<CppSection key={area.key} title={area.title} subtitle={area.hint}>
+					<FieldAnchor name={`documents.${area.key}`}>
+						<DocumentArea bucket={area.key} />
+					</FieldAnchor>
+				</CppSection>
+			))}
 		</div>
 	);
 };

@@ -216,6 +216,7 @@ const PartSummaryModal = ({
 				{error && !readOnly ? (
 					<Alert
 						variant="error"
+						type="banner"
 						title="Part Pricing Details"
 						description={error}
 					/>

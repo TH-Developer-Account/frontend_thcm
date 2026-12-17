@@ -21,13 +21,12 @@ import {
 } from "../utils/cpp.constants";
 import {
 	CPP_EFFECTS,
+	CPP_MODELS,
 	CPP_PRICING_CONDITIONS,
 	CPP_REASONS,
 	MIN_JUSTIFICATION,
-	NEW_PART_REASON,
 	getConditionGroup,
 	getConditionOptions,
-	getModelOptions,
 	isConditionAllowed,
 } from "../utils/cpp.utils";
 
@@ -81,15 +80,11 @@ const BasicDetailsFields = () => {
 	const { control, setValue, getValues } = useFormContext<CppFormValues>();
 	const readOnly = useCppReadOnly();
 	const category = useWatch({ control, name: "category" });
-	const reason = useWatch({ control, name: "reason" });
-	const materialType = useWatch({ control, name: "materialType" });
-	const plant = useWatch({ control, name: "plant" });
 	const selectedModels = useWatch({ control, name: "workflow.models" });
 	const conditionOptions = useMemo(
 		() => getConditionOptions(category),
 		[category],
 	);
-	const isNewPart = reason === NEW_PART_REASON;
 
 	// Category drives material type, and limits which conditions can be picked.
 	useEffect(() => {
@@ -108,22 +103,6 @@ const BasicDetailsFields = () => {
 			setValue("condition", "STEEL_COMMODITY", { shouldDirty: true });
 		}
 	}, [category, getValues, readOnly, setValue]);
-
-	// Effect (Q/C/D) applies to existing materials only.
-	useEffect(() => {
-		if (isNewPart && !readOnly) setValue("effects", []);
-	}, [isNewPart, readOnly, setValue]);
-
-	// Drop picked models that don't belong to the chosen plant / material type.
-	useEffect(() => {
-		if (!plant || readOnly) return;
-		const allowed = getModelOptions(plant, materialType);
-		const current = getValues("workflow.models") ?? [];
-		const kept = current.filter((model) => allowed.includes(model));
-		if (kept.length !== current.length) {
-			setValue("workflow.models", kept, { shouldDirty: true });
-		}
-	}, [plant, materialType, getValues, readOnly, setValue]);
 
 	return (
 		<div
@@ -163,13 +142,7 @@ const BasicDetailsFields = () => {
 				name="effects"
 				label="Commodity price adjustment – effect on"
 				options={CPP_EFFECTS}
-				disabled={isNewPart}
 			/>
-			{isNewPart ? (
-				<p className="form-helper-text">
-					Effect applies to existing materials only.
-				</p>
-			) : null}
 
 			<RhfSelect
 				name="materialType"
@@ -184,19 +157,6 @@ const BasicDetailsFields = () => {
 				required
 				placeholder="Select plant"
 				options={CPP_PLANT_OPTIONS}
-			/>
-			<RhfMultiSelect
-				name="workflow.models"
-				label="Models"
-				required
-				placeholder={plant ? "Select models" : "Select plant first"}
-				isDisabled={!plant}
-				// View mode shows what was saved, even if it is no longer in the list.
-				options={toOptions(
-					readOnly
-						? (selectedModels ?? [])
-						: getModelOptions(plant, materialType),
-				)}
 			/>
 
 			<RhfSelect
@@ -213,7 +173,15 @@ const BasicDetailsFields = () => {
 				placeholder="Select pricing condition"
 				options={CPP_PRICING_CONDITIONS}
 			/>
-
+			<RhfMultiSelect
+				name="workflow.models"
+				label="Models"
+				required
+				placeholder="Select models"
+				chipsBelow
+				// Every model is offered whatever the plant. View mode shows what was saved.
+				options={toOptions(readOnly ? (selectedModels ?? []) : CPP_MODELS)}
+			/>
 			<JustificationField />
 		</div>
 	);

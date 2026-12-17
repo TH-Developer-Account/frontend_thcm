@@ -83,6 +83,8 @@ type CppPdfViewProps = {
 	initiatedBy?: string | null;
 };
 
+const tick = (on: boolean): string => (on ? "✓" : "");
+
 const text = (value?: string | number | null): string => {
 	if (value === null || value === undefined) return DASH;
 	const out = String(value);
@@ -112,7 +114,6 @@ const dateOf = (iso?: string): string => {
 	return year && month && day ? `${day}-${month}-${year}` : iso;
 };
 
-const tick = (on: boolean): string => (on ? "✓" : "");
 
 /** Approvers of every stage whose name matches, as "Name (designation)" lines. */
 const approversFor = (stages: CppPdfStage[], pattern: RegExp) =>
@@ -184,7 +185,6 @@ const CppPdfView = ({
 	stages,
 	initiatedBy,
 }: CppPdfViewProps) => {
-	const effects = values.effects ?? [];
 	const summaryParts = values.summaryParts ?? [];
 	const sheetRows: PdfPartRow[] = summaryParts
 		.slice(0, MAX_SHEET_PARTS)
@@ -208,6 +208,7 @@ const CppPdfView = ({
 	const perMachine = values.perMachineImpact ?? [];
 	const costTracker = values.costTracker ?? [];
 	const plantDetails = values.masterData?.plantDetails ?? [];
+	const effects = values.effects ?? [];
 	const models = (values.workflow?.models ?? []).filter(Boolean);
 	const selectedPricing = values.workflow?.pricingCondition ?? "";
 	const plantRow = plantDetails.find(
@@ -535,7 +536,13 @@ const CppPdfView = ({
 							{CHECKLIST_ROWS.map((item) => (
 								<tr key={item.key}>
 									<td>{item.label}</td>
-									<td>{text(checklist[item.key])}</td>
+									<td>
+										{text(
+											checklist[item.key] === "NA"
+												? "N/A"
+												: checklist[item.key],
+										)}
+									</td>
 								</tr>
 							))}
 						</tbody>

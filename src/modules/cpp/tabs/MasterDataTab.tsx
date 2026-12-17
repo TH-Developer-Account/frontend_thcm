@@ -10,7 +10,6 @@ import type { CppFormValues, CppLocationRow } from "../types/cpp.types";
 import {
 	INCO_TERMS,
 	TAX_CODES,
-	getLocationGroup,
 	getOwnLocationCode,
 	isLocationApplicable,
 } from "../utils/cpp.utils";
@@ -197,16 +196,17 @@ const MasterDataTab = () => {
 			| CppLocationRow[]
 			| undefined) ?? [];
 
-	const group = getLocationGroup(plant);
-	const visible = rows
-		.map((row, index) => ({ row, index }))
-		.filter(({ row }) => group !== null && row.group === group);
-	// The save check reports "select at least one" on the first row of the group.
-	const groupErrorPath = visible[0]
-		? `masterData.plantDetails.${visible[0].index}.applicable`
-		: "";
-	const groupError = useFieldError(groupErrorPath);
-	const groupLabel = group === "SPARE" ? "warehouses" : "plants";
+	// Every plant and warehouse is shown, whichever plant the request is raised for. The
+	// approval route still comes from the raised plant; this table only says where the price applies.
+	const visible = rows.map((row, index) => ({ row, index }));
+	// The save check reports "select at least one" on the first row.
+	const applicableError = useFieldError(
+		visible[0] ? `masterData.plantDetails.${visible[0].index}.applicable` : "",
+	);
+	const groups: Array<{ key: "PLANT" | "SPARE"; title: string }> = [
+		{ key: "PLANT", title: "Plants" },
+		{ key: "SPARE", title: "Warehouses (spares)" },
+	];
 
 	return (
 		<CppSection
@@ -217,65 +217,71 @@ const MasterDataTab = () => {
 				<div>
 					<div className="mb-2 flex items-baseline justify-between gap-2">
 						<h4 className="text-sm font-semibold text-gray-800">
-							{group === "SPARE"
-								? "Applicable warehouses"
-								: "Applicable plants"}
-							{group && <Required />}
+							Applicable plants and warehouses
+							<Required />
 						</h4>
-						{!group && (
-							<p className="text-xs text-gray-500">
-								Select a plant in Basic details to see its rows.
-							</p>
-						)}
 					</div>
 
-					{group && (
-						<>
-							<p className="mb-2 text-xs text-gray-500">
-								Tick every {groupLabel} the price applies to. Each ticked row
-								needs a purchasing group and a tax code.
-							</p>
-							<CellError message={groupError} />
-							<div className="overflow-x-auto rounded border border-gray-200">
-								<table className="min-w-full divide-y divide-gray-200">
-									<thead className="bg-gray-50 text-left text-xs font-medium uppercase tracking-wide text-gray-600">
-										<tr>
-											<th className="px-2 py-2">
-												Applicable
-												<Required />
-											</th>
-											<th className="px-2 py-2">Code</th>
-											<th className="px-2 py-2">Name</th>
-											<th className="px-2 py-2">Inco terms</th>
-											<th className="px-2 py-2">
-												Purchasing group
-												<Required />
-											</th>
-											<th className="px-2 py-2">
-												Tax code
-												<Required />
-											</th>
-											<th className="px-2 py-2">
-												{group === "SPARE" ? "P&F (%)" : "Store location"}
-											</th>
+					<p className="mb-2 text-xs text-gray-500">
+						Tick every plant or warehouse the price applies to. Each ticked row
+						needs a purchasing group and a tax code.
+					</p>
+					<CellError message={applicableError} />
+					<div className="overflow-x-auto rounded border border-gray-200">
+						<table className="min-w-full divide-y divide-gray-200">
+							<thead className="bg-gray-50 text-left text-xs font-medium uppercase tracking-wide text-gray-600">
+								<tr>
+									<th className="px-2 py-2">
+										Applicable
+										<Required />
+									</th>
+									<th className="px-2 py-2">Code</th>
+									<th className="px-2 py-2">Name</th>
+									<th className="px-2 py-2">Inco terms</th>
+									<th className="px-2 py-2">
+										Purchasing group
+										<Required />
+									</th>
+									<th className="px-2 py-2">
+										Tax code
+										<Required />
+									</th>
+									<th className="px-2 py-2">Store location / P&amp;F (%)</th>
+								</tr>
+							</thead>
+							{groups.map((area) => {
+								const groupRows = visible.filter(
+									({ row }) => row.group === area.key,
+								);
+								if (groupRows.length === 0) return null;
+								return (
+									<tbody
+										key={area.key}
+										className="divide-y divide-gray-100 border-t-2 border-gray-200 bg-white"
+									>
+										<tr className="bg-gray-50">
+											<td
+												colSpan={7}
+												className="px-2 py-1 text-xs font-semibold text-gray-700"
+											>
+												{area.title}
+											</td>
 										</tr>
-									</thead>
-									<tbody className="divide-y divide-gray-100 bg-white">
-										{visible.map(({ row, index }) => (
+										{groupRows.map(({ row, index }) => (
 											<PlantDetailsRow
 												key={row.code}
 												index={index}
 												row={row}
 												plant={plant}
-												group={group}
+												group={area.key}
 												readOnly={readOnly}
 											/>
 										))}
 									</tbody>
-								</table>
-							</div>
-						</>
-					)}
+								);
+							})}
+						</table>
+					</div>
 				</div>
 
 				{/* Commented out for now (SCM / UAT): Material group, Material type,

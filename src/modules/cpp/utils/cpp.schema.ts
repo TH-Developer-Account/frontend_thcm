@@ -13,9 +13,9 @@ import type { CppFormValues } from "../types/cpp.types";
 import {
 	AMORTISED_CONDITION,
 	CPP_CHECKLIST,
+	CPP_DOC_AREAS,
 	MIN_JUSTIFICATION,
 	getCondition,
-	getLocationGroup,
 	isBlankRow,
 	isConditionAllowed,
 	isLocationApplicable,
@@ -69,8 +69,6 @@ export const collectCppIssues = (values: CppFormValues): CppIssue[] => {
 		add(["justification"], `Enter at least ${MIN_JUSTIFICATION} characters`);
 
 	/* ---------------------------- purchasing details -------------------------- */
-	if (blank(values.suppliers?.existing?.name))
-		add(["suppliers", "existing", "name"], "Supplier name is required");
 	if (blank(values.suppliers?.recommended?.name))
 		add(["suppliers", "recommended", "name"], "Supplier name is required");
 	if (RECOMMENDED_CODE_REQUIRED && blank(values.suppliers?.recommended?.code))
@@ -84,8 +82,12 @@ export const collectCppIssues = (values: CppFormValues): CppIssue[] => {
 		const approval = values.approvalValues;
 		if (condition.partBasis && blank(approval.partBand))
 			add(["approvalValues", "partBand"], "Select a range");
-		if (blank(approval.amountBand))
-			add(["approvalValues", "amountBand"], "Select a range");
+		// The annualised value is typed; the amount range is no longer picked.
+		if (!positive(approval.amount ?? ""))
+			add(
+				["approvalValues", "amount"],
+				"Enter the annualised value (greater than 0)",
+			);
 	}
 
 	/* ------------------------- amortisation (PB50 only) ----------------------- */
@@ -140,36 +142,35 @@ export const collectCppIssues = (values: CppFormValues): CppIssue[] => {
 	});
 
 	/* ------------------------------- master data ------------------------------ */
-	const group = getLocationGroup(values.plant);
-	if (group) {
-		const inGroup = (values.masterData?.plantDetails ?? [])
-			.map((row, index) => ({ row, index }))
-			.filter(({ row }) => row.group === group);
-		const applicable = inGroup.filter(({ row }) =>
-			isLocationApplicable(row, values.plant),
+	// Every plant and warehouse row is shown, so the applicable check covers all of them.
+	const plantRows = (values.masterData?.plantDetails ?? []).map(
+		(row, index) => ({
+			row,
+			index,
+		}),
+	);
+	const applicablePlants = plantRows.filter(({ row }) =>
+		isLocationApplicable(row, values.plant),
+	);
+	if (applicablePlants.length === 0 && plantRows[0])
+		add(
+			["masterData", "plantDetails", plantRows[0].index, "applicable"],
+			"Select at least one plant or warehouse",
 		);
-		if (applicable.length === 0 && inGroup[0])
+	applicablePlants.forEach(({ row, index }) => {
+		if (blank(row.purchasingGroup))
 			add(
-				["masterData", "plantDetails", inGroup[0].index, "applicable"],
-				group === "SPARE"
-					? "Select at least one warehouse"
-					: "Select at least one plant",
+				["masterData", "plantDetails", index, "purchasingGroup"],
+				"Enter the purchasing group",
 			);
-		applicable.forEach(({ row, index }) => {
-			if (blank(row.purchasingGroup))
-				add(
-					["masterData", "plantDetails", index, "purchasingGroup"],
-					"Enter the purchasing group",
-				);
-			if (blank(row.taxCode))
-				add(
-					["masterData", "plantDetails", index, "taxCode"],
-					"Select the tax code",
-				);
-			if (!optionalNumberOk(row.pfPct))
-				add(["masterData", "plantDetails", index, "pfPct"], "Enter a number");
-		});
-	}
+		if (blank(row.taxCode))
+			add(
+				["masterData", "plantDetails", index, "taxCode"],
+				"Select the tax code",
+			);
+		if (!optionalNumberOk(row.pfPct))
+			add(["masterData", "plantDetails", index, "pfPct"], "Enter a number");
+	});
 
 	/* -------------------------------- other data ------------------------------ */
 	(values.other?.plantPrices ?? []).forEach((row, index) => {
@@ -181,12 +182,25 @@ export const collectCppIssues = (values: CppFormValues): CppIssue[] => {
 	for (const item of CPP_CHECKLIST) {
 		const answer = values.other?.checklist?.[item.key] ?? "";
 		if (!answer) add(["other", "checklist", item.key], "Choose Yes, No or NA");
-		else if (
-			CHECKLIST_DOC_REQUIRED_ON_YES &&
-			answer === "Yes" &&
-			!values.attachments?.[item.key]
-		)
-			add(["attachments", item.key], "Attach the document for this item");
+	}
+	// One checklist document area for every item: at least one file when any item is Yes.
+	const anyYes = CPP_CHECKLIST.some(
+		(item) => values.other?.checklist?.[item.key] === "Yes",
+	);
+	if (
+		CHECKLIST_DOC_REQUIRED_ON_YES &&
+		anyYes &&
+		(values.documents?.checklistDoc ?? []).length === 0
+	)
+		add(
+			["documents", "checklistDoc"],
+			"Upload at least one Mandatory check list document",
+		);
+	// Every document needs its label, in every area.
+	for (const area of CPP_DOC_AREAS) {
+		const files = values.documents?.[area.key] ?? [];
+		if (files.some((file) => blank(file.caption)))
+			add(["documents", area.key], "Give every file a label");
 	}
 
 	return issues;

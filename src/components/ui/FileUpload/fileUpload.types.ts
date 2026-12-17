@@ -4,6 +4,8 @@ export type FileUploadKind =
 	| "document"
 	| "spreadsheet"
 	| "any"
+	| "cppDocument"
+	| "cppMail"
 	| "vendorDocument"
 	| "mediclaimDocument";
 
@@ -73,6 +75,8 @@ type FileUploadSharedProps = {
 	captionLabel?: string;
 	captionPlaceholder?: string;
 	captionError?: string;
+	/** Show the caption (label) box for every file, not only images. */
+	captionForAllFiles?: boolean;
 	maxFiles?: number;
 };
 

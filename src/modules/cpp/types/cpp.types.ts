@@ -14,7 +14,14 @@ export type CppListingTab =
 	| "drafts"
 	| "pendingOnMe"
 	| "approvedByMe"
-	| "all";
+	| "all"
+	| "reports";
+
+/**
+ * The multi-file document areas on the Attachments step. Each file carries its label in
+ * `caption` (the server stores it as the attachment label).
+ */
+export type CppDocBucket = "checklistDoc" | "otherDoc" | "mailCommunication";
 
 export type CppStatusFilter = "all" | CppStatus;
 
@@ -259,8 +266,10 @@ export type CppFormValues = {
 		/** "Price in Other Plant Location (if any)". */
 		plantPrices: CppOtherPlantPriceRow[];
 	};
-	/** Supporting documents, keyed by CPP_ATTACHMENTS key. Sent to TCS on approval. */
+	/** Single-file slots (the parts pricing details, keyed by CPP_ATTACHMENTS). */
 	attachments: Record<string, FileUploadValue | null>;
+	/** Checklist, other and mail-communication files. Checklist and other files go to TCS. */
+	documents: Record<CppDocBucket, FileUploadValue[]>;
 	masterData: {
 		materialGroup: string;
 		materialType: string;
@@ -405,8 +414,12 @@ export type CppListingApiResponse = {
 
 export type CppAttachment = {
 	id: string;
-	/** "purchasingFile" or a CPP_ATTACHMENTS key. */
+	/** "purchasingFile", "partSummary" or a document bucket (CppDocBucket). */
 	type: string;
+	/** The bucket a document file sits in; null for the single slots. */
+	bucket?: CppDocBucket | null;
+	/** The label the requester gave a document file. */
+	label?: string | null;
 	fileName: string;
 	uploadedAt: string;
 	/** Signed URL, only present on responses. */

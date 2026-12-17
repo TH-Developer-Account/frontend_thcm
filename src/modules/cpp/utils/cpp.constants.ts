@@ -216,7 +216,7 @@ export const getCppStatusOptionsForTab = (
 ): CppStatusOption[] => {
 	// Drafts have no status to filter; the approver tabs are already narrowed by
 	// the approval itself (waiting on me / approved by me).
-	if (tab !== "myRequests" && tab !== "all") return [];
+	if (tab !== "myRequests" && tab !== "all" && tab !== "reports") return [];
 	// Draft has its own tab, so "My requests" filters only the submitted statuses.
 	const statuses = Object.keys(CPP_STATUS_LABELS).filter(
 		(status) => status !== CPP_STATUS.DRAFT,
@@ -234,6 +234,7 @@ export const CPP_LISTING_TABS: CppListingTab[] = [
 	"pendingOnMe",
 	"approvedByMe",
 	"all",
+	"reports",
 ];
 
 /** Empty-table text per tab. */
@@ -243,4 +244,5 @@ export const CPP_EMPTY_DESCRIPTIONS: Record<CppListingTab, string> = {
 	pendingOnMe: "No CPP requests are waiting for your approval.",
 	approvedByMe: "You have not approved any CPP requests yet.",
 	all: "No CPP requests have been submitted yet.",
+	reports: "No CPP requests match these filters.",
 };
