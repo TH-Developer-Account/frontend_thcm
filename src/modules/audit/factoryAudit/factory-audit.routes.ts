@@ -17,6 +17,10 @@ export const FACTORY_AUDIT_ROUTES = {
     root: TEMPLATE_BASE_PATH,
     list: `${TEMPLATE_BASE_PATH}/listing`,
     create: `${TEMPLATE_BASE_PATH}/create`,
+
+    view: (templateId: string) =>
+      `${TEMPLATE_BASE_PATH}/${encodeURIComponent(templateId)}`,
+
     edit: (templateId: string) =>
       `${TEMPLATE_BASE_PATH}/${encodeURIComponent(templateId)}/edit`,
   },

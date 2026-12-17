@@ -14,9 +14,11 @@ export const TEMPLATE_MAX_SCORE_LEVELS =
 export const TEMPLATE_MIN_SCORE_LEVELS = 2;
 
 /**
- * Factory Audit's fixed rubric: every scored parameter uses these five
- * rows (score locked, only the criteria text is edited) — see
- * `AuditTemplateScoreMode` in audit-template.schemas.ts.
+ * Factory Audit's common rubric: the starting rows a new "fixed0to4"
+ * parameter is seeded with (see createFixedScoreLevels in
+ * audit-template.utils.ts). Not locked — like any other row, in either
+ * scoring mode, these can be added to, removed or rescored afterward (see
+ * `AuditTemplateScoreMode` in audit-template.schemas.ts).
  */
 export const FIXED_SCORE_LEVELS = [4, 3, 2, 1, 0] as const;
 
@@ -120,5 +122,4 @@ export const TEMPLATE_STATUS_FILTER_TABS: readonly FilterTabItem<TemplateStatusT
     { value: "ALL", label: "All" },
     { label: "Published", value: "PUBLISHED" },
     { label: "Drafts", value: "DRAFT" },
-    { label: "Archived", value: "ARCHIVED" },
   ];

@@ -43,9 +43,12 @@ export const createScoreLevelsFromPreset = (
   preset.levels.map((level) => createScoreLevel(level.score, level.criteria));
 
 /**
- * Factory's fixed 5-row 4..0 rubric. Scores and row order are locked by
- * the UI — only `criteria` is ever edited — so this is the one place a
- * fresh set of rows is built from.
+ * Factory's common 5-row 4..0 rubric — the starting rows a new "fixed0to4"
+ * parameter is seeded with (see createEmptyParameter below). Not locked:
+ * like every other row in either scoring mode, the admin can add, remove
+ * or rescore these afterward (see AuditTemplateScoringMatrix.tsx and
+ * AuditTemplateScoreMode's own comment) — this just saves retyping the
+ * rubric every real checksheet seen so far happens to use.
  */
 export const createFixedScoreLevels = (
   criteria: readonly string[] = [],

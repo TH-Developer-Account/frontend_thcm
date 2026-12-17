@@ -80,7 +80,15 @@ export function useFactoryChecklistTemplateEditor(
   if (detailQuery.data && loaded?.id !== detailQuery.data.id) {
     setLoaded({ id: detailQuery.data.id, status: detailQuery.data.status });
   }
-  const isReadOnlyVersion = loaded !== null && loaded.status !== "DRAFT";
+  // Bug fix: this page is the same route component across different
+  // /:templateId/edit navigations (the router only swaps the param, it
+  // doesn't remount), so `loaded` can still hold a PREVIOUS template's
+  // snapshot for a few renders after `templateId` changes, before this
+  // template's own data has arrived. Requiring `loaded.id === templateId`
+  // stops that stale snapshot from making a brand-new DRAFT template look
+  // read-only and bouncing the page straight back to the listing.
+  const isReadOnlyVersion =
+    loaded !== null && loaded.id === templateId && loaded.status !== "DRAFT";
 
   // Read once by the builder on mount; memoized so client ids stay stable.
   const initialValues = useMemo(

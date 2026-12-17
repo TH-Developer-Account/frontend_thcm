@@ -1,6 +1,6 @@
 // modules/audit/shared/templates/AuditTemplateParameterEditor.tsx
-import { useMemo, useState } from "react";
-import { ChevronDown, ChevronUp, Copy, Trash2 } from "lucide-react";
+import { type ReactNode, useMemo, useState } from "react";
+import { Copy, Trash2 } from "lucide-react";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 
 import Button from "../../../../components/common/Button";
@@ -63,6 +63,13 @@ type Props = {
   onMove: (fromIndex: number, toIndex: number) => void;
   onRemove: (index: number) => void;
   onDuplicate?: (index: number) => void;
+  /**
+   * Supplied by AuditTemplateSectionCard only for "sections" layout
+   * (Factory), already wired to dnd-kit. When absent, the old up/down
+   * move buttons are shown instead — Dealer always renders with `bare`,
+   * so it never reaches the branch that uses this prop at all.
+   */
+  dragHandle?: ReactNode;
 };
 
 const EVIDENCE_OPTIONS: RadioOption[] = [
@@ -171,9 +178,9 @@ export default function AuditTemplateParameterEditor({
   bare = false,
   disabled = false,
   onUploadReferencePhoto,
-  onMove,
   onRemove,
   onDuplicate,
+  dragHandle,
 }: Props) {
   const {
     control,
@@ -244,20 +251,22 @@ export default function AuditTemplateParameterEditor({
       {!isFlat ? configuredFields : null}
 
       {isFixedScoring ? (
-        <FormInput
-          id={`${idPrefix}-weight`}
-          type="number"
-          inputMode="decimal"
-          label="Weight"
-          required
-          min={PARAMETER_WEIGHT_MIN}
-          max={PARAMETER_WEIGHT_MAX}
-          step="any"
-          helperText="Relative weight of this checkpoint within its section."
-          disabled={disabled}
-          error={parameterErrors?.weight?.message}
-          {...register(`${basePath}.weight`, { valueAsNumber: true })}
-        />
+        <div className="w-full sm:max-w-40">
+          <FormInput
+            id={`${idPrefix}-weight`}
+            type="number"
+            inputMode="decimal"
+            label="Weight"
+            required
+            min={PARAMETER_WEIGHT_MIN}
+            max={PARAMETER_WEIGHT_MAX}
+            step="any"
+            helperText="Relative weight within its section."
+            disabled={disabled}
+            error={parameterErrors?.weight?.message}
+            {...register(`${basePath}.weight`, { valueAsNumber: true })}
+          />
+        </div>
       ) : null}
 
       <AuditTemplateScoringMatrix
@@ -285,14 +294,14 @@ export default function AuditTemplateParameterEditor({
         />
 
         {/*
-         * Min/max photo counts are a Dealer-only concept — Factory's
-         * backend persists evidence as a single `requiresEvidence`
-         * boolean (see modules/factory-audit/factoryAudit.services.ts),
-         * with no count field for the mapper to read from or write to.
-         * Showing these inputs in fixed-score mode would ask the admin
-         * for a number nothing downstream ever uses.
+         * Min/max photo counts now apply in both scoring modes — Factory's
+         * backend grew minEvidence/maxEvidence columns on
+         * FactoryAuditCheckpoint alongside Dealer's (see
+         * modules/factory-audit/factoryAudit.services.ts's
+         * assertEvidenceRulesForPublish), so there is one shared evidence
+         * rule for both modules rather than a scoreMode-gated one.
          */}
-        {evidenceRequired && !isFixedScoring ? (
+        {evidenceRequired ? (
           <div className="mt-3 grid grid-cols-2 gap-3 sm:max-w-sm">
             <FormInput
               id={`${idPrefix}-min-evidence`}
@@ -350,40 +359,30 @@ export default function AuditTemplateParameterEditor({
 
   if (bare) return body;
 
+  // This wrapper is only reached in "sections" layout (Factory) — the
+  // Dealer builder always passes `bare`, so it never renders this branch.
+  // A divider between parameters (instead of its own border + fill) avoids
+  // stacking a third bordered box on top of the scoring rubric's and the
+  // evidence block's own boxes below. The number and the action icons sit
+  // in their own header row above the body, rather than pinned to the
+  // body's left/right edges by a hand-tuned top margin.
   return (
     <article
-      className="rounded-xl border border-(--color-border-default) bg-(--color-bg-muted) p-3"
+      className="border-t border-(--color-border-default) py-3 first:border-t-0 first:pt-0"
       aria-label={`Parameter ${displayNumber}`}
     >
-      <div className="flex items-start gap-2.5">
-        <span
-          className="mt-2 shrink-0 text-xs font-bold text-(--color-text-secondary)"
-          aria-hidden="true"
-        >
-          {displayNumber}
-        </span>
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
+          {dragHandle}
+          <span
+            className="text-xs font-bold text-(--color-text-secondary)"
+            aria-hidden="true"
+          >
+            Parameter {displayNumber}
+          </span>
+        </div>
 
-        {body}
-
-        <div className="flex shrink-0 flex-col items-center gap-1">
-          <Button
-            appearance="icon"
-            variant="transparent"
-            size="sm"
-            Icon={ChevronUp}
-            aria-label={`Move parameter ${displayNumber} up`}
-            disabled={disabled || parameterIndex === 0}
-            onClick={() => onMove(parameterIndex, parameterIndex - 1)}
-          />
-          <Button
-            appearance="icon"
-            variant="transparent"
-            size="sm"
-            Icon={ChevronDown}
-            aria-label={`Move parameter ${displayNumber} down`}
-            disabled={disabled || parameterIndex === parameterCount - 1}
-            onClick={() => onMove(parameterIndex, parameterIndex + 1)}
-          />
+        <div className="flex shrink-0 items-center gap-1">
           {onDuplicate ? (
             <Button
               appearance="icon"
@@ -406,6 +405,8 @@ export default function AuditTemplateParameterEditor({
           />
         </div>
       </div>
+
+      <div className="mt-2">{body}</div>
     </article>
   );
 }

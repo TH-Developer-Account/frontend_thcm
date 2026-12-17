@@ -10,6 +10,7 @@ import FactoryAuditGuard from "../modules/audit/factoryAudit/pages/FactoryAuditG
 import CreateFactoryTemplatePage from "../modules/audit/factoryAudit/pages/CreateFactoryTemplatePage.tsx";
 import FactoryAuditDashboardPage from "../modules/audit/factoryAudit/pages/FactoryAuditDashboardPage.tsx";
 import FactoryAuditListPage from "../modules/audit/factoryAudit/pages/FactoryAuditListPage.tsx";
+import FactoryChecklistTemplateViewPage from "../modules/audit/factoryAudit/pages/FactoryChecklistTemplateViewPage.tsx";
 import FactoryTemplateListPage from "../modules/audit/factoryAudit/pages/FactoryTemplateListPage.tsx";
 import ScheduleFactoryAuditPage from "../modules/audit/factoryAudit/pages/ScheduleFactoryAuditPage.tsx";
 
@@ -40,6 +41,10 @@ export default function FactoryAuditRoutes() {
       <Route
         path={toRelativePath(`${BASE_PATH}/templates/create`, BASE_PATH)}
         element={guarded(<CreateFactoryTemplatePage />)}
+      />
+      <Route
+        path={toRelativePath(`${BASE_PATH}/templates/:templateId`, BASE_PATH)}
+        element={guarded(<FactoryChecklistTemplateViewPage />)}
       />
       <Route
         path={toRelativePath(

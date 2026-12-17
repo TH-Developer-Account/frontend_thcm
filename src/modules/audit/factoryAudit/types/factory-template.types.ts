@@ -3,8 +3,8 @@
 // Factory Audit's checklist-template domain + payload contracts. Kept
 // separate from Dealer's dealer-template.types.ts — the two modules share
 // the builder UI (audit/shared/templates) but not their persistence shape:
-// Factory stores a fixed 0-4 criteria object and a per-checkpoint weight
-// that Dealer's flexible/arbitrary-score model has no equivalent for.
+// Factory stores a criteria object and a per-checkpoint weight that
+// Dealer's flexible/arbitrary-score model has no equivalent for.
 //
 // Confirmed against modules/factory-audit/factoryAudit.services.ts and
 // schema.prisma (FactoryAuditTemplate / FactoryAuditSection /
@@ -12,11 +12,19 @@
 
 import type { TemplateLifecycleStatus } from "../../shared/templates/audit.template.types.ts";
 
-/** One score-level description, keyed "0"-"4" as the backend stores it. */
-export type FactoryCriteriaByLevel = Record<
-  "0" | "1" | "2" | "3" | "4",
-  string
->;
+/**
+ * One score-level description, keyed by level as a string — "4".."0" for
+ * the common 5-level rubric every checksheet seen so far uses, but a
+ * checkpoint is not required to have exactly those keys or that count: the
+ * backend (assertValidCriteria in factoryAudit.services.ts) only requires
+ * at least one whole-number key, each with non-empty text. Dynamic keys
+ * rather than a fixed "0"|"1"|"2"|"3"|"4" union, so the builder can add or
+ * remove score levels per checkpoint (see factory-template.mappers.ts's
+ * level-conversion functions, which derive the actual level set from this
+ * object / from the builder's scoreLevels array, rather than assuming five
+ * fixed keys).
+ */
+export type FactoryCriteriaByLevel = Record<string, string>;
 
 export interface FactoryChecklistCheckpoint {
   id: string;
@@ -25,6 +33,9 @@ export interface FactoryChecklistCheckpoint {
   checkPoint: string;
   weight: number;
   requiresEvidence: boolean;
+  /** Required (by the backend, at publish time only) when requiresEvidence is true. */
+  minEvidence: number | null;
+  maxEvidence: number | null;
   criteria: FactoryCriteriaByLevel;
 }
 
@@ -90,6 +101,8 @@ export interface FactoryCheckpointPayload {
   checkPoint: string;
   weight: number;
   requiresEvidence: boolean;
+  minEvidence: number | null;
+  maxEvidence: number | null;
   criteria: FactoryCriteriaByLevel;
 }
 

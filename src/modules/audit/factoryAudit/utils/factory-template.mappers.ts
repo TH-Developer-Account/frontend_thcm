@@ -5,20 +5,21 @@
 //
 //   backend domain ──▶ builder form values ──▶ create/update payload
 //
-// Two shape conversions have no Dealer equivalent and are specific to
-// Factory's fixed 0-4 model:
-//   • criteria: backend keyed object {"0".."4"} <-> builder's
-//     scoreLevels array of {score, criteria}
-//   • evidence: backend boolean `requiresEvidence` only — Factory has no
-//     min/max evidence count, so the builder's min/max fields are simply
-//     never read from or written to (see AuditTemplateParameterEditor,
-//     which hides those inputs in fixed-score mode, and
-//     audit-template.schemas.ts's validateEvidence, which skips them
-//     entirely in "fixed0to4" mode). minEvidenceCount/maxEvidenceCount are
-//     declared as plain `number` on the shared form shape (never nullable
-//     — see auditTemplateParameterSchema), so NaN, not null, is the
-//     correct "not applicable here" value — the same convention the
-//     shared schema already uses for every other empty number input.
+// One shape conversion has no Dealer equivalent and is specific to
+// Factory's model:
+//   • criteria: backend keyed object (e.g. {"4":"...",...,"0":"..."}, but
+//     not limited to those five keys or that count — see
+//     FactoryCriteriaByLevel's own comment) <-> builder's scoreLevels
+//     array of {score, criteria}. Both directions below derive the level
+//     set from whichever data is in hand, not from a fixed list.
+//
+// Evidence (minEvidenceCount/maxEvidenceCount) now round-trips the same
+// way it does for Dealer: backend `minEvidence`/`maxEvidence` are
+// nullable Ints (schema.prisma's FactoryAuditCheckpoint), the shared
+// form fields are plain `number` and never nullable (see
+// auditTemplateParameterSchema), so null <-> NaN is the conversion at
+// each boundary — same convention the shared schema already uses for
+// every other empty number input.
 
 import type { ServerFieldError } from "../../shared/audit-error.utils.ts";
 import type {
@@ -42,22 +43,26 @@ import type {
   UpdateFactoryTemplatePayload,
 } from "../types/factory-template.types.ts";
 
-const CRITERIA_LEVELS = ["0", "1", "2", "3", "4"] as const;
-
 // ── Criteria object <-> score levels array ──────────────────────────────
+//
+// No fixed key list on either side any more: a checkpoint's criteria
+// object can hold any non-empty set of whole-number levels (see
+// FactoryCriteriaByLevel's own comment, and assertValidCriteria in
+// factoryAudit.services.ts, which is what actually enforces that shape
+// server-side). Both conversions below read the level set off whichever
+// data they're given, instead of assuming it's always exactly "0".."4".
 
 const mapCriteriaByLevelToScoreLevels = (criteria: FactoryCriteriaByLevel) =>
-  CRITERIA_LEVELS.map((level) =>
-    createScoreLevel(Number(level), criteria[level] ?? ""),
-  ).sort((a, b) => b.score - a.score); // 4 → 0, matches the builder's display order
+  Object.keys(criteria)
+    .map((level) => createScoreLevel(Number(level), criteria[level] ?? ""))
+    .sort((a, b) => b.score - a.score); // highest → lowest, matches the builder's display order
 
 const mapScoreLevelsToCriteriaByLevel = (
   levels: AuditTemplateParameterFormValues["scoreLevels"],
 ): FactoryCriteriaByLevel => {
-  const byScore = new Map(levels.map((level) => [String(level.score), level]));
-  const criteria = {} as FactoryCriteriaByLevel;
-  for (const level of CRITERIA_LEVELS) {
-    criteria[level] = (byScore.get(level)?.criteria ?? "").trim();
+  const criteria: FactoryCriteriaByLevel = {};
+  for (const level of levels) {
+    criteria[String(level.score)] = (level.criteria ?? "").trim();
   }
   return criteria;
 };
@@ -87,9 +92,8 @@ const mapCheckpointToParameterForm = (
   scoreLevels: mapCriteriaByLevelToScoreLevels(checkpoint.criteria),
   weight: checkpoint.weight,
   evidenceRequired: checkpoint.requiresEvidence,
-  // Not applicable in fixed0to4 mode — see this file's header comment.
-  minEvidenceCount: NaN,
-  maxEvidenceCount: NaN,
+  minEvidenceCount: checkpoint.minEvidence ?? NaN,
+  maxEvidenceCount: checkpoint.maxEvidence ?? NaN,
   referencePhoto: null,
 });
 
@@ -142,6 +146,18 @@ const mapParameterToCheckpointPayload = (
     checkPoint: parameter.guidance.trim() || title,
     weight: isFiniteNumber(parameter.weight) ? parameter.weight : 1,
     requiresEvidence: parameter.evidenceRequired,
+    // null (not NaN) going out to the backend — same evidenceRequired ?
+    // value : null convention dealerAuditTemplate.validation.ts uses, so
+    // "evidence off" and "evidence on but not yet filled in" both persist
+    // as a clean null rather than a stray NaN reaching Prisma.
+    minEvidence:
+      parameter.evidenceRequired && isFiniteNumber(parameter.minEvidenceCount)
+        ? parameter.minEvidenceCount
+        : null,
+    maxEvidence:
+      parameter.evidenceRequired && isFiniteNumber(parameter.maxEvidenceCount)
+        ? parameter.maxEvidenceCount
+        : null,
     criteria: mapScoreLevelsToCriteriaByLevel(parameter.scoreLevels),
   };
 };

@@ -1,11 +1,29 @@
 // modules/audit/shared/templates/AuditTemplateScoringMatrix.tsx
 //
-// Per-parameter scoring rubric. Two modes:
+// Per-parameter scoring rubric. Two modes, differing only in what's
+// validated/persisted around the matrix — not in how rows are edited:
 //   • "flexible"  (Dealer) — "Include score?" Yes / No; Yes → one row per
 //     score (0–5, any subset: 0/3/5, 1–5, 5/0 …) with the criteria that
-//     earns it. Rows can be added / removed / prefilled from a preset.
-//   • "fixed0to4" (Factory) — always scored, always five rows (4..0,
-//     locked); only the criteria text is edited.
+//     earns it. No weight; evidence has a min/max count.
+//   • "fixed0to4" (Factory) — always scored (no Yes/No toggle); carries a
+//     `weight` used to combine checkpoint scores within a section, and
+//     evidence is a single yes/no with no count. Starts pre-filled with
+//     the common 4..0 rubric (see createFixedScoreLevels) as a sane
+//     default, but — like "flexible" — rows can be added, removed, and
+//     rescored freely; nothing locks them. The "fixed" in the mode name
+//     refers to what it persists (weight, no evidence count), not to the
+//     rows being immutable.
+//
+// Rows can be added / removed / prefilled from a preset in both modes.
+// Criteria text is a multi-line textarea in both modes — real checksheets
+// put full sentences in a criteria cell, not a short label.
+//
+// Row layout: each row is a flex item (not a fixed grid). On mobile it
+// stacks full-width inside a light card so the number input, textarea and
+// delete action never fight for space; from sm: up it lays out as a row,
+// with a visible label on each field doing the job the old hidden header
+// row used to do (that header disappeared below sm, leaving unlabeled
+// inputs on small screens — this removes that gap instead of patching it).
 
 import { Plus, Trash2 } from "lucide-react";
 import {
@@ -17,6 +35,7 @@ import {
 
 import Button from "../../../../components/common/Button";
 import FormInput from "../../../../components/forms/FormInput";
+import TextareaInput from "../../../../components/forms/TextareaInput";
 import Radio from "../../../../components/forms/Radio";
 import type { AuditTemplateScoreMode } from "./audit-template.schemas.ts";
 import {
@@ -61,6 +80,8 @@ export default function AuditTemplateScoringMatrix({
 
   const basePath =
     `sections.${sectionIndex}.parameters.${parameterIndex}` as const;
+  // "Fixed" here only means "always scored, no Yes/No toggle" — see this
+  // file's header comment. It does not lock the rows themselves.
   const isFixed = scoreMode === "fixed0to4";
 
   const { fields, append, remove, replace } = useFieldArray({
@@ -82,7 +103,6 @@ export default function AuditTemplateScoringMatrix({
 
   const nextScore = getNextAvailableScore(scoreLevels ?? []);
   const canAddLevel =
-    !isFixed &&
     !disabled &&
     nextScore !== null &&
     fields.length < TEMPLATE_MAX_SCORE_LEVELS;
@@ -100,7 +120,7 @@ export default function AuditTemplateScoringMatrix({
       <div className="flex flex-wrap items-center justify-between gap-3">
         {isFixed ? (
           <span className="text-xs font-semibold text-(--color-text-secondary)">
-            Fixed 0–4 rubric
+            Scoring rubric
           </span>
         ) : (
           <Controller
@@ -132,7 +152,7 @@ export default function AuditTemplateScoringMatrix({
       </div>
 
       {isIncluded ? (
-        <div className="mt-3 space-y-2">
+        <div className="mt-3 space-y-2.5">
           {!isFixed ? (
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-xs text-(--color-text-secondary)">
@@ -151,69 +171,70 @@ export default function AuditTemplateScoringMatrix({
             </div>
           ) : null}
 
-          <div
-            className="hidden grid-cols-[88px_minmax(0,1fr)_36px] gap-2 px-0.5 text-xs font-semibold text-(--color-text-secondary) sm:grid"
-            aria-hidden="true"
-          >
-            <span>
-              Score ({TEMPLATE_SCORE_MIN}–{TEMPLATE_SCORE_MAX})
-            </span>
-            <span>Criteria for this score</span>
-            <span />
-          </div>
-
-          <ul className="space-y-2">
+          <ul className="space-y-2.5">
             {fields.map((level, levelIndex) => {
               const rowErrors = Array.isArray(levelErrors)
                 ? levelErrors[levelIndex]
                 : undefined;
+              // A quick visual anchor at the rubric's ends — the
+              // worst and best score read at a glance without a
+              // full color scale we don't otherwise have tokens for.
+              const rowScore = scoreLevels?.[levelIndex]?.score;
+              const edgeAccent =
+                rowScore === TEMPLATE_SCORE_MAX
+                  ? "sm:border-l-(--color-success)"
+                  : rowScore === TEMPLATE_SCORE_MIN
+                    ? "sm:border-l-(--color-error)"
+                    : "sm:border-l-transparent";
 
               return (
                 <li
                   key={level.fieldKey}
-                  className="grid grid-cols-[72px_minmax(0,1fr)_36px] items-start gap-2 sm:grid-cols-[88px_minmax(0,1fr)_36px]"
+                  className={`flex flex-col gap-2 rounded-md border border-(--color-border-default) bg-(--color-bg-muted) p-2.5 sm:flex-row sm:items-start sm:gap-3 sm:border-0 sm:border-l-2 sm:bg-transparent sm:p-0 sm:pl-2.5 ${edgeAccent}`}
                 >
-                  <FormInput
-                    id={`${idPrefix}-score-${levelIndex}`}
-                    type="number"
-                    inputMode="numeric"
-                    min={TEMPLATE_SCORE_MIN}
-                    max={TEMPLATE_SCORE_MAX}
-                    step={1}
-                    aria-label={`Score for row ${levelIndex + 1}`}
-                    disabled={disabled || isFixed}
-                    error={rowErrors?.score?.message}
-                    {...register(
-                      `${basePath}.scoreLevels.${levelIndex}.score`,
-                      {
-                        valueAsNumber: true,
-                      },
-                    )}
-                  />
-                  <FormInput
-                    id={`${idPrefix}-criteria-${levelIndex}`}
-                    placeholder="e.g. As per DIM"
-                    maxLength={SCORE_CRITERIA_MAX_LENGTH}
-                    aria-label={`Criteria for row ${levelIndex + 1}`}
-                    disabled={disabled}
-                    error={rowErrors?.criteria?.message}
-                    {...register(
-                      `${basePath}.scoreLevels.${levelIndex}.criteria`,
-                    )}
-                  />
-                  {isFixed ? (
-                    <span aria-hidden="true" />
-                  ) : (
-                    <Button
-                      appearance="icon"
-                      variant="transparent"
-                      size="sm"
-                      Icon={Trash2}
-                      aria-label={`Remove score row ${levelIndex + 1}`}
+                  <div className="w-full sm:w-28 sm:shrink-0">
+                    <FormInput
+                      id={`${idPrefix}-score-${levelIndex}`}
+                      type="number"
+                      inputMode="numeric"
+                      label={`Score (${TEMPLATE_SCORE_MIN}–${TEMPLATE_SCORE_MAX})`}
+                      min={TEMPLATE_SCORE_MIN}
+                      max={TEMPLATE_SCORE_MAX}
+                      step={1}
                       disabled={disabled}
-                      onClick={() => remove(levelIndex)}
+                      error={rowErrors?.score?.message}
+                      {...register(
+                        `${basePath}.scoreLevels.${levelIndex}.score`,
+                        {
+                          valueAsNumber: true,
+                        },
+                      )}
                     />
-                  )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <TextareaInput
+                      id={`${idPrefix}-criteria-${levelIndex}`}
+                      label="Criteria for this score"
+                      rows={2}
+                      placeholder="e.g. As per DIM"
+                      maxLength={SCORE_CRITERIA_MAX_LENGTH}
+                      disabled={disabled}
+                      error={rowErrors?.criteria?.message}
+                      {...register(
+                        `${basePath}.scoreLevels.${levelIndex}.criteria`,
+                      )}
+                    />
+                  </div>
+                  <Button
+                    appearance="icon"
+                    variant="transparent"
+                    size="sm"
+                    Icon={Trash2}
+                    aria-label={`Remove score row ${levelIndex + 1}`}
+                    disabled={disabled}
+                    className="self-end sm:mt-6 sm:self-start"
+                    onClick={() => remove(levelIndex)}
+                  />
                 </li>
               );
             })}
@@ -225,23 +246,19 @@ export default function AuditTemplateScoringMatrix({
             </p>
           ) : null}
 
-          {!isFixed ? (
-            <Button
-              text={
-                nextScore === null
-                  ? "All scores used"
-                  : `Add score ${nextScore}`
-              }
-              variant="outline"
-              size="sm"
-              Icon={Plus}
-              disabled={!canAddLevel}
-              onClick={() => {
-                if (nextScore === null) return;
-                append(createScoreLevel(nextScore));
-              }}
-            />
-          ) : null}
+          <Button
+            text={
+              nextScore === null ? "All scores used" : `Add score ${nextScore}`
+            }
+            variant="outline"
+            size="sm"
+            Icon={Plus}
+            disabled={!canAddLevel}
+            onClick={() => {
+              if (nextScore === null) return;
+              append(createScoreLevel(nextScore));
+            }}
+          />
         </div>
       ) : null}
     </fieldset>

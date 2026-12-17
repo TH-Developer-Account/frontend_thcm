@@ -36,12 +36,15 @@ export type AuditTemplateLayout = "sections" | "flat";
 /**
  * "flexible" (Dealer, default) — the admin chooses which scores to use
  * (0–5, any subset) and how many rows; parameters can also be unscored.
- * "fixed0to4" (Factory) — every parameter uses the same 5-row 4..0
- * rubric (only the criteria text is edited) and carries a `weight` used
- * to combine checkpoint scores within a section; sections carry a
- * `passThreshold` (and an optional elevated threshold for critical
- * parts). Dealer never sets these — they stay optional on the shared
- * shape so its payloads are unaffected.
+ * "fixed0to4" (Factory) — every parameter is always scored (no Yes/No
+ * toggle) and carries a `weight` used to combine checkpoint scores within
+ * a section; sections carry a `passThreshold` (and an optional elevated
+ * threshold for critical parts). Rows start pre-filled with the common
+ * 4..0 rubric (see createFixedScoreLevels) but, like "flexible", can be
+ * added, removed and rescored freely — "fixed" describes what this mode
+ * persists (weight, no evidence count), not that the rows are locked.
+ * Dealer never sets weight/passThreshold — they stay optional on the
+ * shared shape so its payloads are unaffected.
  */
 export type AuditTemplateScoreMode = "flexible" | "fixed0to4";
 
@@ -137,8 +140,12 @@ export const auditTemplateScoreLevelSchema = z.object({
 type ScoreLevelShape = z.infer<typeof auditTemplateScoreLevelSchema>;
 
 /**
- * Rules for a scored parameter in "flexible" mode. Exported separately so
- * it can be unit tested and reused by execution-side validation later.
+ * Rules for a scored parameter, in either mode: both "flexible" and
+ * "fixed0to4" now let the admin add, remove and rescore rows freely (see
+ * AuditTemplateScoreMode's own comment), so there is exactly one set of
+ * row-level rules — count bounds, integer/range check, no duplicate
+ * scores, non-empty criteria text. Exported separately so it can be unit
+ * tested and reused by execution-side validation later.
  */
 export const validateScoreLevels = (
   levels: readonly ScoreLevelShape[],
@@ -198,35 +205,6 @@ export const validateScoreLevels = (
       seenScores.set(level.score, index);
     }
 
-    const criteria = level.criteria.trim();
-    if (!criteria) {
-      ctx.addIssue({
-        code: "custom",
-        path: criteriaPath,
-        message: "Describe what earns this score",
-      });
-    } else if (criteria.length > SCORE_CRITERIA_MAX_LENGTH) {
-      ctx.addIssue({
-        code: "custom",
-        path: criteriaPath,
-        message: `Criteria cannot exceed ${SCORE_CRITERIA_MAX_LENGTH} characters`,
-      });
-    }
-  });
-};
-
-/**
- * Rules for a scored parameter in "fixed0to4" mode. The five rows (score,
- * count, order) are locked by the UI, so only the criteria text needs
- * validating here.
- */
-const validateFixedScoreLevels = (
-  levels: readonly ScoreLevelShape[],
-  ctx: z.RefinementCtx,
-  basePath: ReadonlyArray<string | number>,
-) => {
-  levels.forEach((level, index) => {
-    const criteriaPath = [...basePath, index, "criteria"];
     const criteria = level.criteria.trim();
     if (!criteria) {
       ctx.addIssue({
@@ -312,21 +290,14 @@ export const auditTemplateParameterSchema = z.object({
 type ParameterShape = z.infer<typeof auditTemplateParameterSchema>;
 
 /**
- * Evidence rules differ by scoring mode: "flexible" (Dealer) lets the
- * admin set a min/max photo count; "fixed0to4" (Factory) persists only a
- * single requiresEvidence boolean — there is no count field on that
- * backend to validate (see factoryAudit.services.ts's CheckpointInput,
- * and AuditTemplateParameterEditor, which hides the count inputs in this
- * mode for the same reason). Validating them here regardless of mode
- * would block every Factory checkpoint that requires evidence, since its
- * min/max fields are never populated.
+ * Evidence rules are now the same in both scoring modes: both Dealer
+ * ("flexible") and Factory ("fixed0to4") checkpoints persist a min/max
+ * photo count (FactoryAuditCheckpoint grew minEvidence/maxEvidence
+ * columns alongside Dealer's ChecklistItem — see
+ * factoryAudit.services.ts's assertEvidenceRulesForPublish), so there is
+ * one shared rule rather than a scoreMode-gated one.
  */
-const validateEvidence = (
-  parameter: ParameterShape,
-  ctx: z.RefinementCtx,
-  scoreMode: AuditTemplateScoreMode,
-) => {
-  if (scoreMode === "fixed0to4") return;
+const validateEvidence = (parameter: ParameterShape, ctx: z.RefinementCtx) => {
   if (!parameter.evidenceRequired) return;
 
   const { minEvidenceCount: min, maxEvidenceCount: max } = parameter;
@@ -382,13 +353,19 @@ export const createAuditTemplateParameterSchema = (
     validateConfiguredFields(parameterFields, parameter.attributes, ctx, [
       "attributes",
     ]);
-    if (scoreMode === "fixed0to4") {
-      validateFixedScoreLevels(parameter.scoreLevels, ctx, ["scoreLevels"]);
-      validateWeight(parameter, ctx);
-    } else if (parameter.isScored) {
+    // "fixed0to4" parameters are always scored (no Yes/No toggle — see
+    // AuditTemplateScoreMode's own comment); "flexible" ones only when
+    // the admin turned scoring on. Either way, once scored, the same
+    // row-level rules apply — no separate "fixed" variant any more.
+    const isScoredForValidation =
+      scoreMode === "fixed0to4" || parameter.isScored;
+    if (isScoredForValidation) {
       validateScoreLevels(parameter.scoreLevels, ctx, ["scoreLevels"]);
     }
-    validateEvidence(parameter, ctx, scoreMode);
+    if (scoreMode === "fixed0to4") {
+      validateWeight(parameter, ctx);
+    }
+    validateEvidence(parameter, ctx);
   });
 
 // ── Section / Build step ──────────────────────────────────────────────
