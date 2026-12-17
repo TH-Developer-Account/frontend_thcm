@@ -12,7 +12,8 @@ export const GUEST_TOKEN_KEY = "guestAuthToken";
 export const GUEST_PROFILE_KEY = "guestAuthProfile";
 
 export const GUEST_LOGIN_PATH = "/guest/login";
-export const GUEST_HOME_PATH = "/guest/medi-claim/listing";
+/** Guest landing page: the card home screen. */
+export const GUEST_HOME_PATH = "/guest/home";
 
 /** Clock-skew allowance so a token isn't used in its last seconds. */
 const EXPIRY_SKEW_MS = 30_000;

@@ -2,6 +2,7 @@
 import type {
 	CppAmortRow,
 	CppConditionGroup,
+	CppDocBucket,
 	CppConditionOption,
 	CppCostTrackerRow,
 	CppFinancialPlantRow,
@@ -94,28 +95,10 @@ const CPP_MODELS_KGP = [
 	"EX1900 14 Cum",
 ];
 
-export const CPP_MODELS = [...CPP_MODELS_DWD, ...CPP_MODELS_KGP];
+export const CPP_MODELS = [...CPP_MODELS_DWD, ...CPP_MODELS_KGP, "N/A"];
 
-/** Only offered for Indirect material. */
-export const CPP_MODEL_NA = "N/A";
-
-/** Models of the request's plant. Spares gets both plants; no plant, no models. */
-export const getPlantModels = (plant: string): string[] => {
-	if (plant === "DWD") return CPP_MODELS_DWD;
-	if (plant === "KGP") return CPP_MODELS_KGP;
-	if (plant === "Spares") return [...CPP_MODELS_DWD, ...CPP_MODELS_KGP];
-	return [];
-};
-
-/** Model options for the plant and material type: Indirect adds N/A. */
-export const getModelOptions = (
-	plant: string,
-	materialType: string,
-): string[] => {
-	if (!plant) return [];
-	const models = getPlantModels(plant);
-	return materialType === "Indirect" ? [...models, CPP_MODEL_NA] : models;
-};
+/** Every model, whatever the plant or material. */
+export const getPlantModels = (_plant?: string): string[] => CPP_MODELS;
 
 export const CPP_PLANTS: CppPlant[] = ["DWD", "KGP", "SPARE"];
 export const CPP_PLANT_CODES: Record<CppPlant, string> = {
@@ -166,28 +149,17 @@ export const CPP_PRICING_CONDITIONS = [
 export const AMORTISED_CONDITION = "PB50";
 
 /**
- * Attachment slots. "annualisedImpact" and the first seven are the Mandatory
- * Check List (see CPP_CHECKLIST); the rest are supporting documents; "partSummary"
- * is the parts pricing details (part info) uploaded from the Purchasing details tab.
+ * Single-file slots. "partSummary" is the parts pricing details (part info), uploaded
+ * from the Purchasing details tab. Everything else is a multi-file document area below.
  */
 export const CPP_ATTACHMENTS = [
-	{ key: "annualisedImpact", label: "Annualized impact calculation" },
-	{ key: "modelImpact", label: "Model wise impact calculation" },
-	{ key: "zbc", label: "ZBC calculation" },
-	{ key: "commodityTrend", label: "Commodity price trend" },
-	{ key: "ecn", label: "ECN note" },
-	{ key: "nesting", label: "Nesting calculation" },
-	{ key: "comparativeQuote", label: "Comparative quote / analysis" },
-	{ key: "addDeleteList", label: "Add / delete list (change details)" },
-	{ key: "oldCost", label: "Old cost details with workings" },
-	{ key: "clpSpares", label: "CLP for spares" },
-	{ key: "steelApproval", label: "Steel rate approvals" },
 	{ key: "partSummary", label: "Part Pricing Details" },
 ] as const;
 
 /**
- * Mandatory Check List (Attachments tab). Each row has a Yes / No / NA answer
- * and an upload button. Every row must be answered before submit.
+ * Mandatory Check List (Attachments tab). Each item has a Yes / No / NA answer.
+ * Every item must be answered before submit. The documents are uploaded in the
+ * Checklist document area, not per row.
  */
 export const CPP_CHECKLIST = [
 	{ key: "annualisedImpact", label: "Annualized Impact Cal." },
@@ -199,15 +171,40 @@ export const CPP_CHECKLIST = [
 	{ key: "comparativeQuote", label: "Comparative Quote./Ana." },
 ] as const;
 
-/** The checklist rows' attachment keys. */
+/** The checklist rows' keys. */
 const CHECKLIST_KEYS: ReadonlyArray<string> = CPP_CHECKLIST.map(
 	(item) => item.key,
 );
 
-/** Supporting documents: the attachments that are not checklist rows or the summary. */
-export const CPP_SUPPORTING_DOCS = CPP_ATTACHMENTS.filter(
-	(item) => !CHECKLIST_KEYS.includes(item.key) && item.key !== "partSummary",
-);
+/** The three multi-file areas on the Attachments step, in screen order. */
+export const CPP_DOC_AREAS: ReadonlyArray<{
+	key: CppDocBucket;
+	title: string;
+	hint: string;
+	sentToTcs: boolean;
+}> = [
+	{
+		key: "checklistDoc",
+		title: "Mandatory check list documents",
+		hint: "Attach the calculations and quotes behind the Yes answers. Give each file a label.",
+		sentToTcs: true,
+	},
+	{
+		key: "otherDoc",
+		title: "Other documents",
+		hint: "Optional. Any other supporting file. Give each file a label.",
+		sentToTcs: true,
+	},
+	{
+		key: "mailCommunication",
+		title: "Mail communications (internal)",
+		hint: "Optional. Internal reference only. Not printed and not sent to TCS.",
+		sentToTcs: false,
+	},
+];
+
+/** Most files one area can hold (matches the server limit). */
+export const CPP_MAX_DOCS_PER_BUCKET = 25;
 
 // Sample master-data lists — replace with master APIs when available.
 export const MATERIAL_GROUPS = [
@@ -224,7 +221,7 @@ export const TAX_CODES = ["BA", "BB", "VA", "N/A"];
 export const YES_NO = ["Yes", "No"];
 export const UOM_OPTIONS = ["NOS", "KG", "MTR", "SET", "LTR"];
 
-export const MIN_JUSTIFICATION = 50;
+export const MIN_JUSTIFICATION = 10;
 
 /** Row cap for the amortisation / per-machine / tracker tables (backend allows the same). */
 export const CPP_MAX_TABLE_ROWS = 20;
@@ -323,7 +320,16 @@ export const isLocationApplicable = (
 	plant: string,
 ): boolean => row.applicable || row.code === getOwnLocationCode(plant);
 
-/** Rows of the plant's group that apply — what is saved and sent to TCS. */
+/**
+ * Every applicable row, whatever the raised plant is: the Master data table shows all
+ * plants and warehouses, and each applicable one is saved.
+ */
+export const getAllApplicableLocations = (
+	rows: CppLocationRow[],
+	plant: string,
+): CppLocationRow[] => rows.filter((row) => isLocationApplicable(row, plant));
+
+/** Rows of the plant's group that apply — used for the workflow's plant list. */
 export const getApplicableLocations = (
 	rows: CppLocationRow[],
 	plant: string,
@@ -448,6 +454,7 @@ export const getDefaultValues = (): CppFormValues => ({
 		plantPrices: [],
 	},
 	attachments: Object.fromEntries(CPP_ATTACHMENTS.map((a) => [a.key, null])),
+	documents: { checklistDoc: [], otherDoc: [], mailCommunication: [] },
 	masterData: {
 		materialGroup: "",
 		materialType: "",

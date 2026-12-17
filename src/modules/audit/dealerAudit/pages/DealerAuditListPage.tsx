@@ -38,7 +38,7 @@ import Card from "../../../../components/common/Card";
 const text = content.ui.list;
 const ALL_VALUE = "";
 
-const QUARTERS: readonly DealerAuditQuarter[] = [1, 2, 3, 4];
+const QUARTERS: readonly DealerAuditQuarter[] = [1, 2, 3];
 
 interface FilterOption {
 	value: string;

@@ -58,8 +58,17 @@ export const useCppMutations = () => {
 	});
 
 	const uploadAttachmentMutation = useMutation({
-		mutationFn: ({ id, file, type }: { id: string; file: File; type: string }) =>
-			cppApi.uploadAttachment(id, file, type),
+		mutationFn: ({
+			id,
+			file,
+			type,
+			label,
+		}: {
+			id: string;
+			file: File;
+			type: string;
+			label?: string;
+		}) => cppApi.uploadAttachment(id, file, type, label),
 		onSuccess: (_attachment, { id }) =>
 			queryClient.invalidateQueries({ queryKey: cppKeys.detail(id) }),
 	});
@@ -71,11 +80,26 @@ export const useCppMutations = () => {
 			queryClient.invalidateQueries({ queryKey: cppKeys.detail(id) }),
 	});
 
+	const updateAttachmentLabelMutation = useMutation({
+		mutationFn: ({
+			id,
+			attachmentId,
+			label,
+		}: {
+			id: string;
+			attachmentId: string;
+			label: string;
+		}) => cppApi.updateAttachmentLabel(id, attachmentId, label),
+		onSuccess: (_result, { id }) =>
+			queryClient.invalidateQueries({ queryKey: cppKeys.detail(id) }),
+	});
+
 	return {
 		createMutation,
 		updateMutation,
 		deleteDraftMutation,
 		uploadAttachmentMutation,
 		deleteAttachmentMutation,
+		updateAttachmentLabelMutation,
 	};
 };

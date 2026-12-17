@@ -9,6 +9,7 @@ import ReimbursementClaimForm from "../../medicalReimbursment/components/Reimbur
 
 import { useGuestMedicalClaimView } from "./useGuestMedicalClaimView";
 import { MEDICLAIM_BACKEND } from "../../medicalReimbursment/utils/mediclaimBackend.config";
+import { RejectedLinesBanner } from "../../medicalReimbursment/components/ClaimReviewBanners";
 
 const GuestReimbursementPage = () => {
 	const navigate = useNavigate();
@@ -30,7 +31,7 @@ const GuestReimbursementPage = () => {
 				ariaLabel: "Medical reimbursement form",
 				breadcrumbs: [
 					{
-						label: "Medical Reimbursement Forms",
+						label: "My Claims",
 						href: "/guest/medi-claim/listing",
 					},
 					{
@@ -83,8 +84,20 @@ const GuestReimbursementPage = () => {
 			<PageSectionLayout>
 				{breadcrumbs}
 				<Alert
-					variant="info"
-					title="You can't start a new claim right now"
+					variant={guestClaim.profileComplete ? "info" : "warning"}
+					title={
+						guestClaim.profileComplete
+							? "You can't start a new claim right now"
+							: "Action required: complete your profile"
+					}
+					primaryAction={
+						guestClaim.profileComplete
+							? undefined
+							: {
+									label: "Complete my profile",
+									onClick: () => navigate("/guest/profile"),
+								}
+					}
 					description={
 						guestClaim.cannotCreateReason ??
 						(MEDICLAIM_BACKEND.guestCreateClaim
@@ -99,6 +112,11 @@ const GuestReimbursementPage = () => {
 	return (
 		<PageSectionLayout>
 			{breadcrumbs}
+
+			<RejectedLinesBanner
+				lines={guestClaim.rejectedLines}
+				onStartNewClaim={() => navigate("/guest/medi-claim/create")}
+			/>
 
 			<ReimbursementClaimForm
 				referenceNumber={guestClaim.referenceNumber}
@@ -121,6 +139,9 @@ const GuestReimbursementPage = () => {
 				eligibilityPendingAmount={guestClaim.holdProps.eligibilityPendingAmount}
 				hospitalisationSummary={guestClaim.holdProps.hospitalisationSummary}
 				subLimits={guestClaim.holdProps.subLimits}
+				unlimited={guestClaim.unlimited}
+				pastClaims={guestClaim.pastClaims}
+				billDateWindow={guestClaim.billDateWindow}
 				initialLineItems={guestClaim.initialLineItems}
 				statusLabel={guestClaim.detail?.status}
 				correctionReason={guestClaim.correctionReason}

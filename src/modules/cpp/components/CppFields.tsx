@@ -18,7 +18,11 @@ import {
 	type ReactNode,
 } from "react";
 import { Controller, get, useFormContext, useWatch } from "react-hook-form";
-
+import {
+	components,
+	type GroupBase,
+	type ValueContainerProps,
+} from "react-select";
 import Button from "../../../components/common/Button";
 import Checkbox from "../../../components/forms/Checkbox";
 import FormInput from "../../../components/forms/FormInput";
@@ -89,7 +93,9 @@ export const RhfInput = ({ name, cell, ...props }: RhfInputProps) => {
 				{...(readOnly
 					? {
 							value:
-								current === null || current === undefined ? "" : String(current),
+								current === null || current === undefined
+									? ""
+									: String(current),
 						}
 					: register(name))}
 				error={readOnly ? undefined : message}
@@ -223,7 +229,9 @@ export const RhfSelect = ({ name, options, ...props }: RhfSelectProps) => {
 						inputId={name}
 						mode={readOnly ? "view" : "edit"}
 						options={options}
-						value={options.find((option) => option.value === field.value) ?? null}
+						value={
+							options.find((option) => option.value === field.value) ?? null
+						}
 						onChange={(option: Option | null) =>
 							field.onChange(option?.value ?? "")
 						}
@@ -243,12 +251,30 @@ type RhfMultiSelectProps = {
 	placeholder?: string;
 	isDisabled?: boolean;
 	className?: string;
+	/** Picked values show as removable chips under the field; the box shows "N selected". */
+	chipsBelow?: boolean;
+};
+
+const HideMultiValue = () => null;
+
+/** Box text in chipsBelow mode: "N selected" instead of the chips. */
+const CountValueContainer = (
+	props: ValueContainerProps<Option, true, GroupBase<Option>>,
+) => {
+	const count = props.getValue().length;
+	return (
+		<components.ValueContainer {...props}>
+			{count > 0 ? <span>{count} selected</span> : null}
+			{props.children}
+		</components.ValueContainer>
+	);
 };
 
 /** Multi-select dropdown. Form value is string[] (the option values). */
 export const RhfMultiSelect = ({
 	name,
 	options,
+	chipsBelow,
 	...props
 }: RhfMultiSelectProps) => {
 	const { control } = useFormContext();
@@ -262,6 +288,9 @@ export const RhfMultiSelect = ({
 				control={control}
 				render={({ field }) => {
 					const selected: string[] = field.value ?? [];
+					const picked = options.filter((option) =>
+						selected.includes(option.value),
+					);
 
 					if (readOnly) {
 						return (
@@ -269,25 +298,55 @@ export const RhfMultiSelect = ({
 								label={props.label}
 								required={props.required}
 								className={props.className}
-								value={options
-									.filter((option) => selected.includes(option.value))
-									.map((option) => option.label)
-									.join(", ")}
+								value={picked.map((option) => option.label).join(", ")}
 							/>
 						);
 					}
 
 					return (
-						<MultiSelectInput
-							{...props}
-							name={name}
-							options={options}
-							value={options.filter((option) => selected.includes(option.value))}
-							onValueChange={({ value }) =>
-								field.onChange(value.map((option) => String(option.value)))
-							}
-							error={message}
-						/>
+						<>
+							<MultiSelectInput
+								{...props}
+								name={name}
+								options={options}
+								value={picked}
+								components={
+									chipsBelow
+										? {
+												MultiValue: HideMultiValue,
+												ValueContainer: CountValueContainer,
+											}
+										: undefined
+								}
+								onValueChange={({ value }) =>
+									field.onChange(value.map((option) => String(option.value)))
+								}
+								error={message}
+							/>
+							{chipsBelow && picked.length > 0 ? (
+								<ul className="form-readonly-chips">
+									{picked.map((option) => (
+										<li key={option.value} className="form-readonly-chip">
+											{option.label}
+											{props.isDisabled ? null : (
+												<button
+													type="button"
+													aria-label={`Remove ${option.label}`}
+													className="ml-1 cursor-pointer leading-none"
+													onClick={() =>
+														field.onChange(
+															selected.filter((item) => item !== option.value),
+														)
+													}
+												>
+													×
+												</button>
+											)}
+										</li>
+									))}
+								</ul>
+							) : null}
+						</>
 					);
 				}}
 			/>
@@ -339,7 +398,9 @@ export const RhfChips = ({
 								<div className="form-label-row">
 									<span className="form-label">
 										{label}
-										{required ? <span className="form-required"> *</span> : null}
+										{required ? (
+											<span className="form-required"> *</span>
+										) : null}
 									</span>
 								</div>
 							) : null}

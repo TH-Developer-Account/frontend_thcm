@@ -52,6 +52,11 @@ interface CppListingTableProps {
 	currentUserId?: string;
 	/** CPP admins only. */
 	showAllTab?: boolean;
+	/** Reports tab: only for users with wider report access. */
+	showReportsTab?: boolean;
+	/** Reports page: no filter tabs, just the heading. */
+	hideTabs?: boolean;
+	heading?: string;
 }
 
 const SKELETON_ROW_COUNT = 8;
@@ -82,6 +87,9 @@ export default function CppListingTable({
 	onEditRow,
 	currentUserId,
 	showAllTab = false,
+	showReportsTab = false,
+	hideTabs = false,
+	heading = "",
 }: CppListingTableProps) {
 	// Download the approval PDF straight from the row menu.
 	const { downloadPdf, pdfBusyId } = useCppRowPdf();
@@ -109,9 +117,11 @@ export default function CppListingTable({
 	const filterTabs = useMemo(
 		() =>
 			CPP_LISTING_FILTER_TABS.filter(
-				(item) => item.value !== "all" || showAllTab,
+				(item) =>
+					(item.value !== "all" || showAllTab) &&
+					(item.value !== "reports" || showReportsTab),
 			),
-		[showAllTab],
+		[showAllTab, showReportsTab],
 	);
 
 	// Status, category, plant, date range, search-in and sort all live in the
@@ -134,15 +144,19 @@ export default function CppListingTable({
 		<Card
 			className="cpp-listing-card"
 			title={
-				<FilterTabs
-					id="cpp-listing-filter-tabs"
-					ariaLabel="Filter CPP requests"
-					items={filterTabs}
-					value={selectedFilter}
-					onChange={onFilterChange}
-					className="border-b-none px-0 py-0"
-					variant="underline"
-				/>
+				hideTabs ? (
+					<h2 className="text-base font-semibold text-slate-900">{heading}</h2>
+				) : (
+					<FilterTabs
+						id="cpp-listing-filter-tabs"
+						ariaLabel="Filter CPP requests"
+						items={filterTabs}
+						value={selectedFilter}
+						onChange={onFilterChange}
+						className="border-b-none px-0 py-0"
+						variant="underline"
+					/>
+				)
 			}
 			headerClassName="border-none pb-3"
 			actions={

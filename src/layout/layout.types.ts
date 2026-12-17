@@ -44,4 +44,6 @@ export type SidebarItem = {
     action: PermissionAction;
   };
   superAdminOnly?: boolean;
+  /** Only administrators of this app (or super admins) see the item. */
+  appAdminOnly?: string;
 };

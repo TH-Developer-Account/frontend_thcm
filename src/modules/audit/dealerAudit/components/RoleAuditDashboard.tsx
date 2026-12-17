@@ -1,12 +1,14 @@
-// modules/audit/dealerAudit/pages/RoleAuditDashboard.tsx
+import "../styles/dashboard-print.css";
+// modules/audit/dealerAudit/components/RoleAuditDashboard.tsx
 //
-// Landing page for dealers and reviewers. Same shape as AdminAuditDashboard:
-// the metric cards pick the list under them, and every row has one primary
-// action. The list shows 5 audits and loads 3 more per click. Below the md
-// breakpoint each audit is a tile instead of a table, and scores are hidden.
-// Reviewers see the calendar and score donut in the side column (desktop only).
-// Everything is computed in the browser from the audit list the server already
-// scoped to this user.
+// Landing page for dealers, reviewers and approvers. The metric cards pick the
+// list under them, and every row has one primary action. Columns follow the role:
+// dealers see stage, status and due date for their own audits. Reviewers add zone
+// and office type. Approvers also see the assigned reviewer. The list shows 5
+// audits and loads 3 more per click. Below the lg breakpoint each audit is a tile,
+// and scores are hidden. Reviewers and approvers see the calendar and score donut
+// in the side column (desktop only). Everything is computed in the browser from
+// the audit list the server already scoped to this user.
 
 import {
 	AlertTriangle,
@@ -17,13 +19,11 @@ import {
 	Hourglass,
 	MapPin,
 	Play,
-	type LucideIcon,
-} from "lucide-react";
+	type LucideIcon, Printer } from "lucide-react";
 import { useEffect, useMemo, useState, type ComponentProps } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { Alert } from "../../../../components/common/Alert";
-import { Badge } from "../../../../components/common/Badge";
 import Button from "../../../../components/common/Button";
 import Card from "../../../../components/common/Card";
 import { SearchInput } from "../../../../components/forms/SearchInput";
@@ -38,6 +38,7 @@ import DetailPageLayout from "../../../../layout/DetailPageLayout";
 import PageSectionLayout from "../../../../layout/PageSectionLayout";
 import { formatPercent } from "../../shared/execution/audit-execution.format.ts";
 import { dealerCycleContent } from "../content/dealer-cycle.content.ts";
+import { adminLoadContent as load } from "../content/admin-load.content.ts";
 import { computeTrackerSummary } from "../utils/dealer-cycle.logic.ts";
 import { AuditDueLabel } from "./AuditStatusBadge";
 import AuditCalendar from "./AuditCalendar";
@@ -57,28 +58,35 @@ import {
 	UNSCORED_HEX,
 	type PanelSort,
 } from "../utils/admin-dashboard.logic.ts";
-import { roleDashboardContent as content } from "../content/role-dashboard.content.ts";
+import {
+	roleDashboardContent as content,
+	type RoleCopy,
+} from "../content/role-dashboard.content.ts";
 import AuditSummaryCard from "./AuditSummaryCard";
 import {
 	countInReview,
 	countOpenClarifications,
 	countPendingItems,
+	getApproverRowAction,
 	getDealerRowAction,
 	getReviewerRowAction,
 	getRolePanelAudits,
 	getScoreTrend,
+	ROLE_PANELS,
 	type DashboardRole,
 	type RolePanel,
 } from "../utils/role-dashboard.logic.ts";
 import { hasDealerDrafts } from "../hooks/useChecklistItemDraft";
-import {
-	getAuditStatusBadgeVariant,
-	getAuditStatusLabel,
-} from "../utils/dealer-audit.status.ts";
 import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes.ts";
 import { formatPeriodLabel } from "../utils/dealer-audit.sla.ts";
 import type { DealerAuditListItem } from "../types/dealer-audit.types.ts";
 import { useAllDealerAudits } from "../hooks/useDealerAudits";
+import {
+	AuditStageCell,
+	AuditStatusCell,
+	PendingCell,
+	officeTypeText,
+} from "./AuditLoadTables";
 
 /** Rows shown first, then how many each "Load more" click adds. */
 const FIRST_PAGE_ROWS = 5;
@@ -93,20 +101,24 @@ const DASH = content.common.dash;
 const NAME_BUTTON =
 	"min-w-0 max-w-full break-words text-left font-semibold text-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
-const PANEL_ICON: Record<RolePanel, LucideIcon> = {
-	upcoming: CalendarClock,
-	pending: Hourglass,
-	inProgress: CircleDashed,
-	completed: CheckCircle2,
-	overdue: AlertTriangle,
+type CardTone = ComponentProps<typeof MetricCard>["tone"];
+
+/** Icon and tone for each metric card. Overdue turns red at a count above zero. */
+const CARD_META: Record<RolePanel, { tone: CardTone; Icon: LucideIcon }> = {
+	upcoming: { tone: "info", Icon: CalendarClock },
+	pending: { tone: "pending", Icon: Hourglass },
+	inProgress: { tone: "info", Icon: CircleDashed },
+	completed: { tone: "success", Icon: CheckCircle2 },
+	overdue: { tone: "default", Icon: AlertTriangle },
 };
+
+/** Cards whose hint is hidden below the md breakpoint. */
+const HIDE_HINT_ON_MOBILE: readonly RolePanel[] = ["inProgress", "completed"];
 
 const SORT_OPTIONS: { value: PanelSort; label: string }[] = [
 	{ value: "due", label: content.common.sort.due },
 	{ value: "dealer", label: content.common.sort.dealer },
 ];
-
-type CardTone = ComponentProps<typeof MetricCard>["tone"];
 
 interface PanelCard {
 	id: RolePanel;
@@ -161,7 +173,8 @@ export default function RoleAuditDashboard({ role }: { role: DashboardRole }) {
 	const isMobile = useMediaMatch(MOBILE_QUERY);
 	const showTiles = useMediaMatch(TILE_QUERY);
 	const isDealer = role === "DEALER";
-	const copy = content[role];
+	const isApprover = role === "APPROVER";
+	const copy: RoleCopy = content[role];
 	const items = audits.items;
 	const ready = !audits.isLoading && !audits.isError;
 
@@ -190,21 +203,14 @@ export default function RoleAuditDashboard({ role }: { role: DashboardRole }) {
 		const trend = getScoreTrend(items);
 		const average = computeTrackerSummary(items, now).averageScorePercent;
 		const bands = buildScoreBands(items);
+		const counts = {} as Record<RolePanel, number>;
+		for (const id of ROLE_PANELS[role]) {
+			counts[id] = getRolePanelAudits(role, items, id, now, hasDealerDrafts)
+				.length;
+		}
 		return {
 			now,
-			counts: {
-				upcoming: getRolePanelAudits(role, items, "upcoming", now).length,
-				pending: getRolePanelAudits(role, items, "pending", now).length,
-				completed: getRolePanelAudits(role, items, "completed", now).length,
-				overdue: getRolePanelAudits(role, items, "overdue", now).length,
-				inProgress: getRolePanelAudits(
-					role,
-					items,
-					"inProgress",
-					now,
-					hasDealerDrafts,
-				).length,
-			},
+			counts,
 			trend,
 			average,
 			bands,
@@ -232,64 +238,47 @@ export default function RoleAuditDashboard({ role }: { role: DashboardRole }) {
 	const shownAudits = visibleAudits.slice(0, visibleCount);
 	const remainingCount = visibleAudits.length - shownAudits.length;
 
-	const cards: PanelCard[] = [
-		{
-			id: "upcoming",
-			label: copy.kpi.upcoming.label,
-			hint: copy.kpi.upcoming.hint,
-			count: derived.counts.upcoming,
-			tone: "info",
-			Icon: CalendarClock,
-		},
-		{
-			id: "pending",
-			label: copy.kpi.pending.label,
-			hint: format(copy.kpi.pending.hint, derived.hintVars),
-			count: derived.counts.pending,
-			tone: "pending",
-			Icon: Hourglass,
-		},
-		{
-			id: "inProgress",
-			label: copy.kpi.inProgress.label,
-			hint: isMobile ? undefined : copy.kpi.inProgress.hint,
-			count: derived.counts.inProgress,
-			tone: "info",
-			Icon: CircleDashed,
-		},
-		{
-			id: "completed",
-			label: copy.kpi.completed.label,
-			// Scores are not shown on mobile.
-			hint: isMobile
-				? undefined
-				: format(copy.kpi.completed.hint, derived.hintVars),
-			count: derived.counts.completed,
-			tone: "success",
-			Icon: CheckCircle2,
-		},
-		{
-			id: "overdue",
-			label: copy.kpi.overdue.label,
-			hint: copy.kpi.overdue.hint,
-			count: derived.counts.overdue,
-			tone: derived.counts.overdue > 0 ? "danger" : "default",
-			Icon: AlertTriangle,
-		},
-	];
+	// Metric cards for this role only, in the role's order.
+	const cards: PanelCard[] = ROLE_PANELS[role].flatMap((id): PanelCard[] => {
+		const kpi = copy.kpi[id];
+		if (!kpi) return [];
+		const count = derived.counts[id];
+		const meta = CARD_META[id];
+		const hideHint = isMobile && HIDE_HINT_ON_MOBILE.includes(id);
+		return [
+			{
+				id,
+				label: kpi.label,
+				hint:
+					kpi.hint && !hideHint
+						? format(kpi.hint, derived.hintVars)
+						: undefined,
+				count,
+				tone: id === "overdue" && count > 0 ? "danger" : meta.tone,
+				Icon: meta.Icon,
+			},
+		];
+	});
+
+	/** Where the row's button goes. Dealers, reviewers and approvers differ. */
+	const rowRoute = (audit: DealerAuditListItem): string => {
+		if (isDealer) return getDealerRowAction(audit).to;
+		if (isApprover) return getApproverRowAction(audit).to;
+		return getReviewerRowAction(audit).to;
+	};
 
 	// Same place as the row button: straight to what can be done or seen.
 	const openAudit = (audit: DealerAuditListItem): void => {
 		// Some router versions type navigate() as returning Promise<void>;
 		// discard it explicitly so it is not returned from a void function.
-		void navigate(
-			(isDealer ? getDealerRowAction : getReviewerRowAction)(audit).to,
-		);
+		void navigate(rowRoute(audit));
 	};
 
 	const seeAllRoute = isDealer
 		? DEALER_AUDIT_ROUTES.myAudits
-		: DEALER_AUDIT_ROUTES.reviewQueue;
+		: isApprover
+			? DEALER_AUDIT_ROUTES.approvals
+			: DEALER_AUDIT_ROUTES.reviewQueue;
 
 	/** The single button on each row. Its label depends on the role. */
 	const actionFor = (
@@ -301,6 +290,10 @@ export default function RoleAuditDashboard({ role }: { role: DashboardRole }) {
 				label: dealerCycleContent.myAudits.primary[next.key],
 				to: next.to,
 			};
+		}
+		if (isApprover) {
+			const next = getApproverRowAction(audit);
+			return { label: content.APPROVER.actions[next.key], to: next.to };
 		}
 		const next = getReviewerRowAction(audit);
 		return {
@@ -331,12 +324,12 @@ export default function RoleAuditDashboard({ role }: { role: DashboardRole }) {
 		</>
 	);
 
-	const renderStatus = (audit: DealerAuditListItem) => (
-		<Badge
-			text={getAuditStatusLabel(audit.status)}
-			variant={getAuditStatusBadgeVariant(audit.status)}
-			withIcon
-		/>
+	/** Stage with who it waits on, then the status badge under it. */
+	const renderStage = (audit: DealerAuditListItem) => (
+		<div className="flex flex-col gap-1.5">
+			<AuditStageCell status={audit.status} />
+			<AuditStatusCell status={audit.status} />
+		</div>
 	);
 
 	const renderDue = (audit: DealerAuditListItem) => (
@@ -357,6 +350,29 @@ export default function RoleAuditDashboard({ role }: { role: DashboardRole }) {
 		);
 	};
 
+	// Column sets. Dealers see fewer columns, approvers see the reviewer too.
+	const zoneColumns: SimpleTableColumn<DealerAuditListItem>[] = [
+		{
+			key: "zone",
+			header: content.common.columns.zone,
+			widthUnits: 1,
+			render: (audit) => audit.zone ?? DASH,
+		},
+		{
+			key: "office",
+			header: content.common.columns.office,
+			widthUnits: 2,
+			render: (audit) => officeTypeText(audit.facilityType),
+		},
+	];
+	const reviewerColumns: SimpleTableColumn<DealerAuditListItem>[] = [
+		{
+			key: "reviewer",
+			header: content.common.columns.reviewer,
+			widthUnits: 2,
+			render: (audit) => audit.assignedReviewer?.name ?? DASH,
+		},
+	];
 	const columns: SimpleTableColumn<DealerAuditListItem>[] = [
 		{
 			key: "dealer",
@@ -364,17 +380,25 @@ export default function RoleAuditDashboard({ role }: { role: DashboardRole }) {
 			widthUnits: 3,
 			render: renderDealerName,
 		},
+		...(isDealer ? [] : zoneColumns),
 		{
 			key: "period",
 			header: content.common.columns.period,
 			widthUnits: 2,
 			render: (audit) => formatPeriodLabel(audit.period),
 		},
+		...(isApprover ? reviewerColumns : []),
 		{
-			key: "status",
-			header: content.common.columns.status,
+			key: "stage",
+			header: content.common.columns.stage,
+			widthUnits: 3,
+			render: renderStage,
+		},
+		{
+			key: "pending",
+			header: load.detail.columns.pending,
 			widthUnits: 2,
-			render: renderStatus,
+			render: (audit) => <PendingCell audit={audit} />,
 		},
 		{
 			key: "due",
@@ -460,6 +484,16 @@ export default function RoleAuditDashboard({ role }: { role: DashboardRole }) {
 				}}
 				headerText={copy.title}
 			/>
+			<div className="no-print flex justify-end">
+				<Button
+					type="button"
+					text={load.report.saveAsPdf}
+					Icon={Printer}
+					appearance="standard"
+					variant="outline"
+					onClick={() => window.print()}
+				/>
+			</div>
 
 			<DetailPageLayout className="mt-2">
 				<DetailPageLayout.Body>
@@ -494,7 +528,7 @@ export default function RoleAuditDashboard({ role }: { role: DashboardRole }) {
 						<Card
 							variant="outlined"
 							padding="default"
-							title={copy.panels[panel].title}
+							title={copy.panels[panel]?.title}
 							actions={
 								<Button
 									type="button"
@@ -542,11 +576,11 @@ export default function RoleAuditDashboard({ role }: { role: DashboardRole }) {
 									</p>
 								) : audits.isError ? null : visibleAudits.length === 0 ? (
 									<CardEmpty
-										Icon={PANEL_ICON[panel]}
+										Icon={CARD_META[panel].Icon}
 										align="center"
 										title={
 											panelAudits.length === 0
-												? copy.panels[panel].empty
+												? (copy.panels[panel]?.empty ?? DASH)
 												: content.common.noMatch
 										}
 									/>
@@ -555,7 +589,7 @@ export default function RoleAuditDashboard({ role }: { role: DashboardRole }) {
 										{showTiles ? (
 											<ul
 												className="grid grid-cols-1 sm:grid-cols-2 gap-2"
-												aria-label={copy.panels[panel].title}
+												aria-label={copy.panels[panel]?.title}
 											>
 												{shownAudits.map(renderTile)}
 											</ul>
@@ -564,7 +598,7 @@ export default function RoleAuditDashboard({ role }: { role: DashboardRole }) {
 												data={shownAudits}
 												columns={columns}
 												getRowId={(audit) => audit.id}
-												ariaLabel={copy.panels[panel].title}
+												ariaLabel={copy.panels[panel]?.title ?? copy.title}
 											/>
 										)}
 
@@ -625,14 +659,13 @@ export default function RoleAuditDashboard({ role }: { role: DashboardRole }) {
 												? DASH
 												: format(
 														adminDashboardContent.scoreDistribution.average,
-														{
-															score: averageText,
-														},
+														{ score: averageText },
 													)}
 										</span>
 									}
 								>
 									<DonutChart
+									exportLabels={load.export}
 										slices={scoreSlices}
 										centerValue={
 											ready ? `${derived.scoredCount} of ${items.length}` : DASH

@@ -72,7 +72,8 @@ export const getPeriodOf = (
 	if (type === "YEARLY") return { type, year, quarter: null };
 
 	const monthsSinceStart = (month - startMonth + 12) % 12;
-	const quarter = (Math.floor(monthsSinceStart / 3) + 1) as DealerAuditQuarter;
+	const quarter = (Math.floor(monthsSinceStart / DEALER_AUDIT_RULES.quarterMonths) +
+		1) as DealerAuditQuarter;
 	return { type, year, quarter };
 };
 
@@ -81,8 +82,12 @@ export const getPeriodRange = (
 	period: DealerAuditPeriod,
 ): { start: Date; end: Date } => {
 	const startMonth = startMonthIndex();
-	const offsetMonths = period.quarter === null ? 0 : (period.quarter - 1) * 3;
-	const lengthMonths = period.type === "YEARLY" ? 12 : 3;
+	const offsetMonths =
+		period.quarter === null
+			? 0
+			: (period.quarter - 1) * DEALER_AUDIT_RULES.quarterMonths;
+	const lengthMonths =
+		period.type === "YEARLY" ? 12 : DEALER_AUDIT_RULES.quarterMonths;
 	const start = new Date(period.year, startMonth + offsetMonths, 1);
 	const end = new Date(
 		period.year,

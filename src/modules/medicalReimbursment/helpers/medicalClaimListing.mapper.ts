@@ -1,9 +1,11 @@
 import type {
+	BillReviewEntry,
 	MedicalClaimDetail,
 	MedicalClaimListItem,
 	MedicalClaimListingRow,
 	PendingOnValue,
 } from "../types/medicalClaimListing.types";
+import { getStatusLabel } from "../utils/medicalClaimStatus.constants";
 
 import type {
 	ClaimHead,
@@ -61,9 +63,19 @@ export const toMedicalClaimListingRow = (
 	mobile: claim.mobile?.trim() || "—",
 	grade: claim.grade?.trim() || "—",
 	totalClaimed: toNumber(claim.totalClaimed),
+	totalApproved:
+		claim.totalApproved === null || claim.totalApproved === undefined
+			? null
+			: toNumber(claim.totalApproved),
+	rejectedBillCount: claim.rejectedBillCount ?? 0,
 	status: claim.status || "--",
+	statusLabel: getStatusLabel(claim.status),
 	pendingOn: formatPendingOn(claim.pendingOn, claim.status),
+	currentStage: claim.currentStage ?? null,
+	sla: claim.sla ?? null,
 	createdAt: claim.created_at,
+	lastReminderAt: claim.lastReminderAt ?? null,
+	canRemind: Boolean(claim.canRemind),
 });
 
 const toDateInputValue = (value?: string | null): string =>
@@ -149,7 +161,11 @@ export const toMedicalClaimLineItems = (
 				})
 			: null;
 
-		const approved = Boolean(bill.approved);
+		const rejected = bill.decision === "REJECTED";
+		const approved = Boolean(bill.approved) && !rejected;
+		const latestReview = bill.reviews?.length
+			? bill.reviews[bill.reviews.length - 1]
+			: null;
 
 		return {
 			id: bill.id,
@@ -174,10 +190,55 @@ export const toMedicalClaimLineItems = (
 				? toAmountString(bill.approvedClaimAmount)
 				: "",
 			remarks: bill.remarks ?? "",
+			remarkCode: bill.remarkCode ?? null,
 			approved,
-			approvalStatus: approved ? "APPROVED" : "PENDING",
+			approvalStatus: rejected ? "REJECTED" : approved ? "APPROVED" : "PENDING",
+			serverDecision: rejected ? "REJECTED" : approved ? "APPROVED" : null,
+			previousReview: latestReview ? describeReview(latestReview) : null,
+			decisionLocked: false,
 		};
 	});
+};
+
+const inrShort = (amount: number) =>
+	`₹${amount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+
+/** "Approver (Asha): approved ₹1,200" / "TCS: rejected — Duplicate bill". */
+export const describeReview = (review: BillReviewEntry): string => {
+	const who = review.stageName || (review.external ? "TCS" : "Approver");
+	const by = review.byName ? `${who} (${review.byName})` : who;
+	return review.decision === "REJECTED"
+		? `${by}: rejected${review.remarks ? ` — ${review.remarks}` : ""}`
+		: `${by}: approved ${inrShort(review.approvedAmount)}${review.remarks ? ` — ${review.remarks}` : ""}`;
+};
+
+/**
+ * Lines as the CURRENT reviewer starts with them: every open line is
+ * undecided for this stage (the earlier stage's decision is shown as a hint,
+ * and its approved amount pre-fills the amount box). Lines rejected by an
+ * earlier stage stay rejected and locked.
+ */
+export const toReviewerLineItems = (
+	items: ClaimHeadRow[],
+	lockedBillIds: readonly string[] = [],
+): ClaimHeadRow[] => {
+	const locked = new Set(lockedBillIds);
+	return items.map((item) =>
+		locked.has(item.id)
+			? { ...item, approvalStatus: "REJECTED", decisionLocked: true }
+			: {
+					...item,
+					approvalStatus: "PENDING",
+					approved: false,
+					decisionLocked: false,
+					// Prefill with the earlier stage's approved amount, if any.
+					approvedClaimAmount:
+						item.serverDecision === "APPROVED" ? item.approvedClaimAmount : "",
+					// The reviewer writes their own remark; the earlier one is in previousReview.
+					remarks: "",
+					remarkCode: null,
+				},
+	);
 };
 
 export const getMedicalAuditMessage = (entry: AuditLogEntry): string => {
@@ -201,6 +262,18 @@ export const getMedicalAuditMessage = (entry: AuditLogEntry): string => {
 				`${actorName} closed the medical claim.`,
 			MEDICAL_RETIREE_CONTACT_CHANGED: ({ actorName }) =>
 				`${actorName} changed the retiree's email or mobile.`,
+			MEDICAL_CLAIM_RECOMMENDED: ({ actorName }) =>
+				`${actorName} recommended the claim for payment.`,
+			MEDICAL_CLAIM_REMINDER_SENT: ({ actorName }) =>
+				`${actorName} sent a reminder to expedite the claim.`,
+			MEDICAL_CLAIM_SLA_ESCALATED: () =>
+				"The approval was escalated: pending beyond 3 working days.",
+			MEDICAL_PROFILE_COMPLETED: ({ actorName }) =>
+				`${actorName} completed the retiree profile.`,
+			MEDICAL_PROFILE_MOBILE_CHANGED: ({ actorName }) =>
+				`${actorName} changed the retiree's mobile number (OTP verified).`,
+			MEDICAL_CLAIM_APPROVAL_MAIL_SENT: () =>
+				"The approved claim PDF was emailed.",
 		},
 	});
 };

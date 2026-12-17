@@ -1,18 +1,24 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useReimbursementClaimListQuery } from "./useReimbursementClaimQueries";
-import type { ReimbursementListingTab } from "./reimbursementClaim.types";
+import type {
+	ReimbursementListingTab,
+	ReimbursementListingView,
+} from "./reimbursementClaim.types";
 import { useDebouncedValue } from "../../medicalReimbursment/hooks/useDebouncedValue";
 
 interface UseReimbursementClaimListingOptions {
 	initialTab?: ReimbursementListingTab;
 	initialPageSize?: number;
+	/** all / pending / past — fixed per page. */
+	view?: ReimbursementListingView;
 }
 
 /** Guest claim list — search + pagination are server-side. */
 export const useReimbursementClaimListing = ({
 	initialTab = "createdByMe",
 	initialPageSize = 25,
+	view = "all",
 }: UseReimbursementClaimListingOptions = {}) => {
 	const [tab, setTab] = useState<ReimbursementListingTab>(initialTab);
 	const [search, setSearch] = useState("");
@@ -23,16 +29,17 @@ export const useReimbursementClaimListing = ({
 
 	useEffect(() => {
 		setPageIndex(0);
-	}, [debouncedSearch]);
+	}, [debouncedSearch, view]);
 
 	const params = useMemo(
 		() => ({
 			tab,
+			view,
 			search: debouncedSearch || undefined,
 			pageIndex,
 			pageSize,
 		}),
-		[tab, debouncedSearch, pageIndex, pageSize],
+		[tab, view, debouncedSearch, pageIndex, pageSize],
 	);
 
 	const query = useReimbursementClaimListQuery(params);

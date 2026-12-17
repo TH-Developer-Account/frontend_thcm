@@ -45,7 +45,7 @@ import type { DealerPageQuery } from "../api/dealer-cycle.api.ts";
 
 const text = dealerCycleContent.wizard;
 
-const QUARTERS: readonly DealerAuditQuarter[] = [1, 2, 3, 4];
+const QUARTERS: readonly DealerAuditQuarter[] = [1, 2, 3];
 const PERIOD_TYPES: readonly DealerAuditPeriodType[] = ["QUARTERLY", "YEARLY"];
 
 const PAGE_SIZE = 10;

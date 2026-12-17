@@ -12,6 +12,7 @@ import { Alert } from "../../../../components/common/Alert";
 import { PageHeader } from "../../../../components/ui/PageHeader";
 import PageSectionLayout from "../../../../layout/PageSectionLayout";
 import { FilterTabs } from "../../../../components/ui/FilterTabs";
+import ApprovalBulkPanel from "../components/ApprovalBulkPanel";
 import AuditList from "../components/AuditList";
 import type { AuditCardAction } from "../components/AuditSummaryCard";
 import { dealerCycleContent as content } from "../content/dealer-cycle.content.ts";
@@ -176,18 +177,28 @@ export default function ReviewQueuePage({ mode }: ReviewQueuePageProps) {
 					) : null
 				}
 			>
-				<AuditList
-					key={mode + tab}
-					audits={isApprover ? audits.items : inTab(tab)}
-					ariaLabel={title}
-					loading={audits.isLoading}
-					errorMessage={audits.errorMessage}
-					onRetry={() => void audits.refetch()}
-					getAction={buildAction}
-					defaultSort="dueAt"
-					showReviewer={isApprover}
-					emptyTitle={emptyText}
-				/>
+				{isApprover && !audits.isLoading && !audits.errorMessage ? (
+					<ApprovalBulkPanel
+						audits={audits.items}
+						emptyTitle={emptyText}
+						onOpen={(auditId) =>
+							navigate(DEALER_AUDIT_ROUTES.audits.approval(auditId))
+						}
+					/>
+				) : (
+					<AuditList
+						key={mode + tab}
+						audits={isApprover ? audits.items : inTab(tab)}
+						ariaLabel={title}
+						loading={audits.isLoading}
+						errorMessage={audits.errorMessage}
+						onRetry={() => void audits.refetch()}
+						getAction={buildAction}
+						defaultSort="dueAt"
+						showReviewer={isApprover}
+						emptyTitle={emptyText}
+					/>
+				)}
 			</Card>
 		</PageSectionLayout>
 	);

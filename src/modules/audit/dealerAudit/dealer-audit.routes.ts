@@ -18,6 +18,7 @@ export const DEALER_AUDIT_ROUTES = {
 
 	// Role landing screens.
 	tracker: `${DEALER_AUDIT_BASE_PATH}/tracker`,
+	dealerUsers: `${DEALER_AUDIT_BASE_PATH}/dealer-users`,
 	myAudits: `${DEALER_AUDIT_BASE_PATH}/my-audits`,
 	reviewQueue: `${DEALER_AUDIT_BASE_PATH}/review-queue`,
 	approvals: `${DEALER_AUDIT_BASE_PATH}/approvals`,

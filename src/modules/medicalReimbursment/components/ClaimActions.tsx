@@ -12,6 +12,7 @@ import {
 } from "../hooks/useReimbursementClaimForm";
 import { MEDICLAIM_BACKEND } from "../utils/mediclaimBackend.config";
 import { MAX_REASON_LENGTH } from "../utils/reimbursementClaim.schemas";
+import ClaimDecisionPanel from "./ClaimDecisionPanel";
 
 /**
  * - "claimant": Back / Reset / Save as Draft / Submit (public, guest).
@@ -30,11 +31,13 @@ export const useHasClaimActions = (variant: ClaimActionsVariant): boolean => {
 		hasCloseAction,
 		hasApproveStageAction,
 		hasClarifyStageAction,
+		hasDecisionAction,
 	} = useReimbursementClaimFormContext();
 
 	if (variant === "claimant") return canEditClaimForm;
 	if (variant === "reviewer") {
 		return (
+			(hasDecisionAction && (canApprove || canClarify)) ||
 			(canApprove && hasApproveStageAction) ||
 			(canClarify && hasClarifyStageAction) ||
 			(canClose && hasCloseAction)
@@ -77,8 +80,11 @@ export const ClaimActions = ({
 		hasApproveStageAction,
 		hasClarifyStageAction,
 		hasCloseAction,
+		hasDecisionAction,
 		canCompleteStage,
 		eligibility,
+		isUnlimited,
+		resolvedEligibleAmount,
 		hospitalisation,
 		clarifyLoading,
 		handleSubmit,
@@ -99,9 +105,14 @@ export const ClaimActions = ({
 	/* --------------------------- claimant: submit --------------------------- */
 
 	// How far the bills are above the available limit (both limits combined).
+	// MD grade (no limit) and grades whose limit isn't configured are never
+	// "over" the regular limit here; the server decides for them.
+	const regularLimitApplies = !isUnlimited && resolvedEligibleAmount !== null;
 	const overBy =
 		Math.round(
-			((eligibility.isOverLimit ? Math.max(-eligibility.balanceAfter, 0) : 0) +
+			((regularLimitApplies && eligibility.isOverLimit
+				? Math.max(-eligibility.balanceAfter, 0)
+				: 0) +
 				(hospitalisation?.isOverLimit
 					? Math.max(-hospitalisation.balanceAfter, 0)
 					: 0)) *
@@ -255,6 +266,12 @@ export const ClaimActions = ({
 	/* ------------------------------- reviewer ------------------------------- */
 
 	const canShowClose = canClose && hasCloseAction;
+
+	// Line-item review: every line decision + the claim action in one request.
+	if (hasDecisionAction && (canApprove || canClarify)) {
+		return <ClaimDecisionPanel card={card} />;
+	}
+
 	const isApproverFooter =
 		(canApprove && hasApproveStageAction) ||
 		(canClarify && hasClarifyStageAction);

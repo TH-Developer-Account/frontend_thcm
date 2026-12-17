@@ -5,10 +5,16 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import CppGuard from "../modules/cpp/components/CppGuard";
 import FullScreenLoader from "./FullScreenLoader";
 
-const CppListingPage = lazy(() => import("../modules/cpp/pages/CppListingPage"));
-const CppRequestCreatePage = lazy(() => import("../modules/cpp/pages/CppRequestCreatePage"));
+const CppListingPage = lazy(
+	() => import("../modules/cpp/pages/CppListingPage"),
+);
+const CppRequestCreatePage = lazy(
+	() => import("../modules/cpp/pages/CppRequestCreatePage"),
+);
 const CppViewPage = lazy(() => import("../modules/cpp/pages/CppViewPage"));
-const CppApprovalMatrixPage = lazy(() => import("../modules/cpp/pages/CppApprovalMatrixPage"));
+const CppApprovalMatrixPage = lazy(
+	() => import("../modules/cpp/pages/CppApprovalMatrixPage"),
+);
 
 export default function CppRoutes() {
 	return (
@@ -21,6 +27,11 @@ export default function CppRoutes() {
 							<CppListingPage />
 						</CppGuard>
 					}
+				/>
+				{/* Reports now lives on the Listing, as a tab for users with wider access. */}
+				<Route
+					path="reports"
+					element={<Navigate to="/cpp/listing?tab=reports" replace />}
 				/>
 				<Route
 					path="create"

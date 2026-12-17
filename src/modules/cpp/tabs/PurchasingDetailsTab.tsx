@@ -24,7 +24,7 @@ import {
 	useFieldError,
 } from "../components/CppFields";
 import type { CppFormValues } from "../types/cpp.types";
-import { amountBandOptions, partBandOptions } from "../utils/cpp.bands";
+import { partBandOptions } from "../utils/cpp.bands";
 import {
 	CPP_AMOUNT_BASIS_LABELS,
 	CPP_PART_BASIS_LABELS,
@@ -59,7 +59,7 @@ const SupplierBlock = ({
 					name={`${base}.name`}
 					label="Supplier name"
 					placeholder="Enter supplier name"
-					required={keyName !== "other"}
+					required={keyName === "recommended"}
 				/>
 				<RhfInput
 					name={`${base}.code`}
@@ -114,31 +114,23 @@ const ApprovalValuesFields = () => {
 		name: ["condition", "category", "plant", "approvalValues"],
 	});
 	const partBand = approval?.partBand ?? "";
-	const amountBand = approval?.amountBand ?? "";
 	const condition = getCondition(conditionCode);
 
 	const partOptions = useMemo(
 		() => partBandOptions(conditionCode, category, plant),
 		[conditionCode, category, plant],
 	);
-	const amountOptions = useMemo(
-		() => amountBandOptions(conditionCode, category, plant, partBand),
-		[conditionCode, category, plant, partBand],
-	);
 
-	// Keep the picks valid when the condition, the Spares flow or the part range
-	// changes, so a stale range never routes. A single possible range (e.g. ">₹1 L
-	// per part" -> "Any value") is picked for the user. View mode never rewrites.
+	// Keep the part range valid when the condition or plant changes, so a stale range never
+	// routes. View mode never rewrites.
 	useEffect(() => {
 		if (readOnly) return;
-		const options = { shouldDirty: true, shouldValidate: false };
 		if (partBand && !partOptions.some((o) => o.value === partBand))
-			setValue("approvalValues.partBand", "", options);
-		if (amountBand && !amountOptions.some((o) => o.value === amountBand))
-			setValue("approvalValues.amountBand", "", options);
-		else if (!amountBand && amountOptions.length === 1)
-			setValue("approvalValues.amountBand", amountOptions[0].value, options);
-	}, [amountBand, amountOptions, partBand, partOptions, readOnly, setValue]);
+			setValue("approvalValues.partBand", "", {
+				shouldDirty: true,
+				shouldValidate: false,
+			});
+	}, [partBand, partOptions, readOnly, setValue]);
 
 	if (!condition)
 		return (
@@ -147,11 +139,9 @@ const ApprovalValuesFields = () => {
 			</p>
 		);
 
+	// A request saved with the typed part value / variation (before the part ranges).
 	const legacy =
-		readOnly &&
-		!partBand &&
-		!amountBand &&
-		Boolean(approval?.partValue || approval?.variationPct || approval?.amount);
+		readOnly && Boolean(approval?.partValue || approval?.variationPct);
 	if (legacy) return <LegacyApprovalValues />;
 
 	const needsPart = partOptions.length > 0;
@@ -167,17 +157,12 @@ const ApprovalValuesFields = () => {
 					options={partOptions}
 				/>
 			) : null}
-			<RhfSelect
-				name="approvalValues.amountBand"
+			{/* The annualised value is typed; the approval route is worked out from it and the part range. */}
+			<RhfAmountInput
+				name="approvalValues.amount"
 				label={CPP_AMOUNT_BASIS_LABELS[condition.amountBasis]}
 				required
-				placeholder={
-					needsPart && !partBand
-						? `Select ${condition.partBasis === "VARIATION_PCT" ? "the variation %" : "the part value"} first`
-						: "Select range"
-				}
-				isDisabled={amountOptions.length === 0}
-				options={amountOptions}
+				placeholder="Enter the annualised value"
 			/>
 		</div>
 	);

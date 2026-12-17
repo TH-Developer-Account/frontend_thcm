@@ -3,6 +3,8 @@ import { PublicAxios } from "../../../services/PublicAxios";
 import type {
 	GradeEligibilityRow,
 	MedicalClaimDetail,
+	RetireeProfile,
+	RetireeProfileInput,
 } from "../types/medicalClaimListing.types";
 import { MEDICLAIM_BACKEND } from "../utils/mediclaimBackend.config";
 
@@ -40,6 +42,25 @@ export const publicReimburseClaimApi = {
 			formData,
 		);
 		return response.data.message ?? "Claim submitted successfully";
+	},
+
+	/** The retiree's profile behind this link (mandatory before submitting). */
+	getProfile: async (token: string): Promise<RetireeProfile> => {
+		const response = await PublicAxios.get<ApiDataResponse<RetireeProfile>>(
+			`${PUBLIC_URL}/${encodeURIComponent(token)}/profile`,
+		);
+		return response.data.data;
+	},
+
+	saveProfile: async (
+		token: string,
+		input: RetireeProfileInput,
+	): Promise<RetireeProfile> => {
+		const response = await PublicAxios.put<ApiDataResponse<RetireeProfile>>(
+			`${PUBLIC_URL}/${encodeURIComponent(token)}/profile`,
+			input,
+		);
+		return response.data.data;
 	},
 
 	/** Returns the saved claim (with server bill ids) so the form can re-sync. */

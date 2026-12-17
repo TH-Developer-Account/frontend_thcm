@@ -4,6 +4,11 @@ import { Outlet, useLocation } from "react-router-dom";
 import { DashboardLayout } from "./DashboardLayout";
 import { guestSidebar } from "../modules/guest/GuestSidebar";
 import Header from "../components/ui/Header";
+import { MAIN_CONTENT_ID } from "./MainLayout";
+import { SkipLink } from "./SkipLink";
+
+/** Guest pages shown full-width like the staff home screen (no sidebar). */
+const GUEST_HOME_ROUTES = ["/guest/home"];
 
 const MOBILE_SIDEBAR_QUERY = "(max-width: 767px)";
 
@@ -53,6 +58,27 @@ export default function GuestLayoutWrapper() {
 	const isSidebarOpen =
 		sidebarState.isOpen &&
 		(!isMobileViewport || sidebarState.openedAtPathname === location.pathname);
+
+	// Home: same layout as the staff home screen (HomeLayout), no sidebar.
+	if (GUEST_HOME_ROUTES.includes(location.pathname.replace(/\/+$/, ""))) {
+		return (
+			<div className="home-layout">
+				<SkipLink targetId={MAIN_CONTENT_ID} />
+				<header className="home-layout-header">
+					<div className="home-layout-header-inner">
+						<Header />
+					</div>
+				</header>
+				<main
+					id={MAIN_CONTENT_ID}
+					tabIndex={-1}
+					className="home-layout-main scrollbar-sleek"
+				>
+					<Outlet />
+				</main>
+			</div>
+		);
+	}
 
 	return (
 		<DashboardLayout

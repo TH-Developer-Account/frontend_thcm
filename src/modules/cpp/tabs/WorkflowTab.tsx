@@ -93,7 +93,11 @@ const WorkflowTab = () => {
 				<Row
 					label="Attachments"
 					value={`${
-						Object.values(values.attachments ?? {}).filter(Boolean).length
+						Object.values(values.attachments ?? {}).filter(Boolean).length +
+						Object.values(values.documents ?? {}).reduce(
+							(count, files) => count + files.length,
+							0,
+						)
 					} file(s)`}
 				/>
 			</dl>

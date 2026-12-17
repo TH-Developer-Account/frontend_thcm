@@ -30,6 +30,8 @@ interface ReimbursementClaimListingTableProps {
 	onPageChange: (pageIndex: number) => void;
 	onPageSizeChange: (pageSize: number) => void;
 	onViewRow: (row: ReimbursementClaimListItem) => void;
+	/** Shown when there are no claims and no search. */
+	emptyMessage?: string;
 }
 
 const SKELETON_ROW_COUNT = 8;
@@ -50,6 +52,7 @@ const ReimbursementClaimListingTable = ({
 	onPageChange,
 	onPageSizeChange,
 	onViewRow,
+	emptyMessage = "Claims you submit will appear here.",
 }: ReimbursementClaimListingTableProps) => {
 	const columns = useMemo(
 		() => getReimbursementClaimListingColumns({ onView: onViewRow }),
@@ -112,7 +115,7 @@ const ReimbursementClaimListingTable = ({
 						emptyDescription={
 							search
 								? "No claims match this search."
-								: "Claims you submit will appear here."
+								: emptyMessage
 						}
 					/>
 				)}

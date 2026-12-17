@@ -54,7 +54,8 @@ export type ClaimHead =
 	| "EXCESS_HOSPITALISATION";
 
 export type PatientType = "SELF" | "SPOUSE";
-export type LineItemApprovalStatus = "PENDING" | "APPROVED";
+/** The reviewer's decision on a line (kept on screen until the claim action). */
+export type LineItemApprovalStatus = "PENDING" | "APPROVED" | "REJECTED";
 
 export interface ClaimHeadRowBase {
 	id: string;
@@ -71,9 +72,17 @@ export interface ClaimHeadRowBase {
 	approvedClaimAmount?: string | null;
 	approvalStatus?: LineItemApprovalStatus;
 	remarks?: string | null;
+	/** Reason picked from the remarks dropdown (REMARK_OPTIONS code). */
+	remarkCode?: string | null;
 	approved?: boolean;
 	/** true for rows that exist on the server (have a real bill id). */
 	isPersisted?: boolean;
+	/** Rejected by an earlier stage: shown highlighted, not decidable now. */
+	decisionLocked?: boolean;
+	/** What the server holds now (the previous stage's decision, for TCS). */
+	serverDecision?: "APPROVED" | "REJECTED" | null;
+	/** One-line summary of earlier reviews, e.g. "Approver: approved ₹1,200". */
+	previousReview?: string | null;
 }
 
 export interface ClaimHeadRow extends ClaimHeadRowBase {
@@ -173,4 +182,6 @@ export interface LiveEligibility {
 	hospitalisation: HospitalisationSummary | null;
 	/** EG only: dental / health check-up / spectacles limits. */
 	subLimits?: EgSubLimits | null;
+	/** MD grade: no limit at all (the numbers above are not shown). */
+	unlimited?: boolean;
 }

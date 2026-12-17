@@ -53,6 +53,19 @@ import {
 	type ReimbursementClaimSubmission,
 } from "../types/reimbursementClaim.types";
 import { getEligibilityPeriodLabel } from "../utils/mediclaimBackend.config";
+import {
+	OTHER_REMARK_CODE,
+	composeRemarks,
+	getBillDateWindow,
+	isUnlimitedGrade,
+} from "../utils/claimReview.constants";
+import type {
+	BillDateWindow,
+	ClaimDecisionAction,
+	ClaimDecisionLine,
+	ClaimDecisionPayload,
+	PastClaim,
+} from "../types/medicalClaimListing.types";
 
 export const COVERAGE_OPTIONS: Array<{ label: string; value: CoverageType }> = [
 	{ label: "Self", value: "SELF" },
@@ -178,7 +191,35 @@ export interface UseReimbursementClaimFormArgs {
 	eligibilityPeriodLabel?: string;
 	/** true → submit is blocked when the claimed total exceeds the balance. */
 	enforceEligibilityLimit?: boolean;
+
+	/**
+	 * Approver / TCS: sends every line decision + the claim-level action
+	 * (approve / reject / clarify) in ONE request. When given, line approve /
+	 * reject only changes the screen (nothing is sent per line).
+	 */
+	onDecision?: (payload: ClaimDecisionPayload) => void | Promise<void>;
+	/** Last workflow stage (TCS): approving = "Approved for payment". */
+	isFinalStage?: boolean;
+	/** MD grade (no limit): no balance anywhere, only past claims. */
+	unlimited?: boolean;
+	/** The retiree's other claims (shown instead of a balance for MD). */
+	pastClaims?: PastClaim[];
+	/**
+	 * Accepted bill dates while the claimant edits (last 3 months). Omitted =
+	 * counted from today. The guest resubmission passes the server's window.
+	 */
+	billDateWindow?: BillDateWindow | null;
 }
+
+/** What the reviewer has decided on screen so far. */
+export type DecisionSummary = {
+	approved: number;
+	rejected: number;
+	pending: number;
+	/** Rejected by an earlier stage (can't be changed now). */
+	locked: number;
+	approvedTotal: number;
+};
 
 export function deriveClaimStatusLabel(stages: ApprovalStage[]): string {
 	if (!stages.length) return "Draft";
@@ -263,13 +304,18 @@ export const mergeReviewedLineItems = (
 	const localById = new Map(local.map((item) => [item.id, item]));
 	return server.map((row) => {
 		const mine = localById.get(row.id);
-		if (!mine || row.approvalStatus === "APPROVED") return { ...row };
+		// Locked lines (rejected by an earlier stage) always follow the server.
+		if (!mine || row.decisionLocked) return { ...row };
 		const typedAmount = mine.approvedClaimAmount?.toString().trim();
 		const typedRemarks = mine.remarks?.trim();
 		const keepRemarks =
 			Boolean(typedRemarks) || Boolean(keepLocalRemarksFor?.has(row.id));
 		return {
 			...row,
+			// Decisions are only on screen until the claim action, so a
+			// refetch (e.g. after a reminder) must not wipe them.
+			approvalStatus: mine.approvalStatus ?? row.approvalStatus,
+			remarkCode: mine.remarkCode ?? row.remarkCode,
 			approvedClaimAmount: typedAmount
 				? mine.approvedClaimAmount
 				: row.approvedClaimAmount,
@@ -294,6 +340,8 @@ const getLineItemsKey = (items: ClaimHeadRow[]): string =>
 			approvedClaimAmount: item.approvedClaimAmount,
 			approvalStatus: item.approvalStatus,
 			remarks: item.remarks,
+			remarkCode: item.remarkCode,
+			decisionLocked: item.decisionLocked,
 		})),
 	);
 
@@ -435,6 +483,11 @@ export function useReimbursementClaimForm({
 	spouseCovered,
 	eligibilityPeriodLabel,
 	enforceEligibilityLimit = true,
+	onDecision,
+	isFinalStage = false,
+	unlimited = false,
+	pastClaims = [],
+	billDateWindow: billDateWindowProp,
 }: UseReimbursementClaimFormArgs) {
 	const { showToast } = useToast();
 
@@ -577,12 +630,18 @@ export function useReimbursementClaimForm({
 		() => gradeOptions.find((option) => option.value === values.grade),
 		[gradeOptions, values.grade],
 	);
-	/** null when the grade has no known cap — panel + limit check adapt. */
-	const resolvedEligibleAmount: number | null =
-		selectedGrade?.eligibility ?? null;
+	// MD (unlimited grade): no limit at all — every bill is processed whatever
+	// the amount, and no balance is shown, only past claims.
+	const isUnlimited = unlimited || isUnlimitedGrade(values.grade);
 
-	// ---- Hospitalisation (EG grades only, separate limit) ----
-	const allowsHospitalisation = isHospitalisationGrade(values.grade);
+	/** null when the grade has no known cap (or no cap at all) — panel + limit check adapt. */
+	const resolvedEligibleAmount: number | null = isUnlimited
+		? null
+		: (selectedGrade?.eligibility ?? null);
+
+	// ---- Hospitalisation (EG grades only, separate limit; MD: any head) ----
+	const allowsHospitalisation =
+		isHospitalisationGrade(values.grade) || isUnlimited;
 	const claimHeadOptions = useMemo(
 		() => getClaimHeadOptions(allowsHospitalisation),
 		[allowsHospitalisation],
@@ -647,7 +706,7 @@ export function useReimbursementClaimForm({
 
 	/** null for non-EG grades — they have no hospitalisation cover. */
 	const hospitalisation = useMemo(() => {
-		if (!allowsHospitalisation) return null;
+		if (!allowsHospitalisation || isUnlimited) return null;
 		const cap = hospitalisationSummary?.annualCap ?? HOSPITALISATION_ANNUAL_CAP;
 		const settled = hospitalisationSummary?.alreadySettled ?? 0;
 		const held = hospitalisationSummary?.inProgressAmount ?? 0;
@@ -661,7 +720,12 @@ export function useReimbursementClaimForm({
 			balanceAfter: remaining - hospitalisationTotal,
 			isOverLimit: hospitalisationTotal > remaining + 0.001,
 		};
-	}, [allowsHospitalisation, hospitalisationSummary, hospitalisationTotal]);
+	}, [
+		allowsHospitalisation,
+		hospitalisationSummary,
+		hospitalisationTotal,
+		isUnlimited,
+	]);
 
 	const resolvedEligibilityPeriodLabel =
 		eligibilityPeriodLabel ?? getEligibilityPeriodLabel();
@@ -671,26 +735,39 @@ export function useReimbursementClaimForm({
 		[gradeOptions],
 	);
 
+	// Bill dates: only the last 3 months, never the future (claimant editing).
+	const billDateWindow = useMemo<BillDateWindow>(
+		() => billDateWindowProp ?? getBillDateWindow(),
+		[billDateWindowProp],
+	);
+
 	const submitSchema = useMemo(
 		() =>
 			createReimbursementClaimSubmitSchema({
 				allowedGrades,
 				allowHospitalisation: allowsHospitalisation,
+				billDateMin: billDateWindow.min,
+				billDateMax: billDateWindow.max,
 				// Available = limit − settled − on hold in other claims.
 				remainingAmount: eligibility.remaining,
 				heldAmount,
 				hospitalisationRemainingAmount: hospitalisation?.remaining,
 				hospitalisationHeldAmount: hospitalisation?.held,
-				// Only EG grades have sub-limits.
-				subLimits: allowsHospitalisation ? subLimits : null,
+				// Only EG grades have sub-limits (MD has no limit of any kind).
+				subLimits: allowsHospitalisation && !isUnlimited ? subLimits : null,
 				spouseCovered,
 				// Without a known cap we can't know the limit, so don't block.
 				enforceRemaining:
-					enforceEligibilityLimit && resolvedEligibleAmount !== null,
+					enforceEligibilityLimit &&
+					!isUnlimited &&
+					resolvedEligibleAmount !== null,
 			}),
 		[
 			allowedGrades,
 			allowsHospitalisation,
+			billDateWindow.max,
+			billDateWindow.min,
+			isUnlimited,
 			eligibility.remaining,
 			enforceEligibilityLimit,
 			heldAmount,
@@ -724,8 +801,12 @@ export function useReimbursementClaimForm({
 	);
 	const rowSchema = useMemo(
 		() =>
-			createClaimHeadRowSchema({ allowHospitalisation: allowsHospitalisation }),
-		[allowsHospitalisation],
+			createClaimHeadRowSchema({
+				allowHospitalisation: allowsHospitalisation,
+				billDateMin: billDateWindow.min,
+				billDateMax: billDateWindow.max,
+			}),
+		[allowsHospitalisation, billDateWindow.max, billDateWindow.min],
 	);
 
 	const canEditClaimForm = !isReadOnly;
@@ -877,7 +958,11 @@ export function useReimbursementClaimForm({
 		const warnBeforeUnload = (event: BeforeUnloadEvent) => {
 			const unsaved =
 				pendingRemarkSavesRef.current > 0 ||
-				savedClaimsRef.current.some(isRemarksDirty);
+				savedClaimsRef.current.some(isRemarksDirty) ||
+				// Line decisions are only on screen until the claim action.
+				savedClaimsRef.current.some(
+					(row) => !row.decisionLocked && row.approvalStatus !== "PENDING",
+				);
 			if (!unsaved) return;
 			event.preventDefault();
 			event.returnValue = "";
@@ -977,7 +1062,7 @@ export function useReimbursementClaimForm({
 	const addLimits = useMemo(
 		() => ({
 			standardRemaining:
-				enforceEligibilityLimit && resolvedEligibleAmount !== null
+				enforceEligibilityLimit && !isUnlimited && resolvedEligibleAmount !== null
 					? eligibility.remaining
 					: null,
 			hospitalisationRemaining:
@@ -986,7 +1071,7 @@ export function useReimbursementClaimForm({
 					: null,
 			heldAmount,
 			subLimits:
-				enforceEligibilityLimit && allowsHospitalisation
+				enforceEligibilityLimit && allowsHospitalisation && !isUnlimited
 					? (subLimits ?? null)
 					: null,
 		}),
@@ -996,6 +1081,7 @@ export function useReimbursementClaimForm({
 			enforceEligibilityLimit,
 			heldAmount,
 			hospitalisation,
+			isUnlimited,
 			resolvedEligibleAmount,
 			subLimits,
 		],
@@ -1204,11 +1290,12 @@ export function useReimbursementClaimForm({
 		async (claim: ClaimHeadRow) => {
 			if (!canReviewLineItems) return;
 
+			if (claim.decisionLocked) return;
 			const approvedClaimAmount = resolveApprovedAmount(claim);
 			const validation = lineItemApprovalSchema.safeParse({
 				amount: String(claim.amount),
 				approvedClaimAmount,
-				remarks: claim.remarks ?? "",
+				remarks: composeRemarks(claim.remarkCode, claim.remarks),
 			});
 			if (!validation.success) {
 				const fieldErrors = toRowErrors(claim.id, validation.error);
@@ -1275,6 +1362,41 @@ export function useReimbursementClaimForm({
 			setRowReviewState,
 			showToast,
 		],
+	);
+
+	/** Reject one line (kept on screen; a reason is needed before the claim action). */
+	const handleRejectLineItem = useCallback(
+		(claim: ClaimHeadRow) => {
+			if (!canReviewLineItems || claim.decisionLocked) return;
+			setRowReviewState(claim.id, { approvalStatus: "REJECTED", approved: false });
+			clearClaimError(`approvedClaimAmount-${claim.id}`);
+		},
+		[canReviewLineItems, clearClaimError, setRowReviewState],
+	);
+
+	/** Undo a line's decision (back to undecided). */
+	const handleResetLineItem = useCallback(
+		(id: string) => {
+			if (!canReviewLineItems) return;
+			const claim = savedClaims.find((item) => item.id === id);
+			if (!claim || claim.decisionLocked) return;
+			setRowReviewState(id, { approvalStatus: "PENDING", approved: false });
+		},
+		[canReviewLineItems, savedClaims, setRowReviewState],
+	);
+
+	/** Reason picked from the remarks dropdown. */
+	const handleRemarkCodeChange = useCallback(
+		(id: string, code: string | null) => {
+			if (!canReviewLineItems) return;
+			setSavedClaims((current) =>
+				current.map((claim) =>
+					claim.id === id ? { ...claim, remarkCode: code || null } : claim,
+				),
+			);
+			clearClaimError(`remarks-${id}`);
+		},
+		[canReviewLineItems, clearClaimError],
 	);
 
 	const handleRemarksChange = useCallback(
@@ -1475,14 +1597,14 @@ export function useReimbursementClaimForm({
 	/** Builds a suggested clarification reason from flagged (unapproved) bills. */
 	const buildClarifyReasonPrefix = useCallback((): string => {
 		const flagged = savedClaims.filter(
-			(item) => item.approvalStatus !== "APPROVED",
+			(item) => item.approvalStatus !== "APPROVED" && !item.decisionLocked,
 		);
 		if (flagged.length === 0) return "";
 		const lines = flagged.map((item) => {
 			const label = item.billNumber
 				? `Bill ${item.billNumber}`
 				: item.billName || item.claimHead;
-			const remark = item.remarks?.trim();
+			const remark = composeRemarks(item.remarkCode, item.remarks);
 			return remark ? `• ${label}: ${remark}` : `• ${label}: Not approved`;
 		});
 		return `Flagged line items:\n${lines.join("\n")}`;
@@ -1520,8 +1642,178 @@ export function useReimbursementClaimForm({
 	const allLineItemsApproved =
 		savedClaims.length > 0 &&
 		savedClaims.every((item) => item.approvalStatus === "APPROVED");
-	const canCompleteStage =
-		canApprove && (isExternalApprover || allLineItemsApproved);
+
+	/** Counts of what the reviewer has decided on screen. */
+	const decisionSummary = useMemo<DecisionSummary>(() => {
+		const summary: DecisionSummary = {
+			approved: 0,
+			rejected: 0,
+			pending: 0,
+			locked: 0,
+			approvedTotal: 0,
+		};
+		for (const item of savedClaims) {
+			if (item.decisionLocked) summary.locked += 1;
+			else if (item.approvalStatus === "APPROVED") {
+				summary.approved += 1;
+				summary.approvedTotal += Number(resolveApprovedAmount(item)) || 0;
+			} else if (item.approvalStatus === "REJECTED") summary.rejected += 1;
+			else summary.pending += 1;
+		}
+		summary.approvedTotal = roundMoney(summary.approvedTotal);
+		return summary;
+	}, [savedClaims]);
+
+	// With the decision endpoint: every open line decided and at least one
+	// approved. (Legacy flow: every line approved, or the external approver's OK.)
+	const canCompleteStage = onDecision
+		? canApprove && decisionSummary.pending === 0 && decisionSummary.approved > 0
+		: canApprove && (isExternalApprover || allLineItemsApproved);
+
+	/** Approve every undecided line at its claimed (or typed) amount. */
+	const handleApproveAllRemaining = useCallback(() => {
+		if (!canReviewLineItems) return;
+		// Worked out from the rows on screen now, then applied in one update.
+		const errors: ClaimHeadValidationErrors = {};
+		const approvedIds = new Map<string, string>();
+		for (const item of savedClaims) {
+			if (item.decisionLocked || item.approvalStatus !== "PENDING") continue;
+			const approvedClaimAmount = resolveApprovedAmount(item);
+			const validation = lineItemApprovalSchema.safeParse({
+				amount: String(item.amount),
+				approvedClaimAmount,
+				remarks: composeRemarks(item.remarkCode, item.remarks),
+			});
+			if (validation.success) approvedIds.set(item.id, approvedClaimAmount);
+			else Object.assign(errors, toRowErrors(item.id, validation.error));
+		}
+		if (approvedIds.size) {
+			setSavedClaims((current) =>
+				current.map((item) =>
+					approvedIds.has(item.id) && item.approvalStatus === "PENDING"
+						? {
+								...item,
+								approvalStatus: "APPROVED",
+								approvedClaimAmount: approvedIds.get(item.id) ?? item.approvedClaimAmount,
+							}
+						: item,
+				),
+			);
+		}
+		if (Object.keys(errors).length) {
+			setClaimErrors((current) => ({ ...current, ...errors }));
+			showToast({
+				type: "error",
+				title: "Some lines were not approved",
+				description: Object.values(errors)[0],
+			});
+		}
+	}, [canReviewLineItems, savedClaims, showToast]);
+
+	/**
+	 * Checks the on-screen decisions for `action`. Returns the problems by
+	 * row key (shown under the fields) — empty when the action can be sent.
+	 */
+	const validateDecision = useCallback(
+		(action: ClaimDecisionAction): ClaimHeadValidationErrors => {
+			const errors: ClaimHeadValidationErrors = {};
+			if (action !== "APPROVE") return errors;
+			for (const item of savedClaims) {
+				if (item.decisionLocked) continue;
+				const label = item.billNumber ? `Bill ${item.billNumber}` : "This line";
+				if (item.approvalStatus === "PENDING") {
+					errors[`review-${item.id}`] = `${label}: approve or reject it first.`;
+					continue;
+				}
+				if (item.remarkCode === OTHER_REMARK_CODE && !item.remarks?.trim()) {
+					errors[`remarks-${item.id}`] = 'Describe the reason for "Other".';
+					continue;
+				}
+				const remarks = composeRemarks(item.remarkCode, item.remarks);
+				if (item.approvalStatus === "REJECTED" && !remarks) {
+					errors[`remarks-${item.id}`] = "Pick a reason for rejecting this line.";
+					continue;
+				}
+				if (item.approvalStatus === "APPROVED") {
+					const validation = lineItemApprovalSchema.safeParse({
+						amount: String(item.amount),
+						approvedClaimAmount: resolveApprovedAmount(item),
+						remarks,
+					});
+					if (!validation.success) {
+						Object.assign(errors, toRowErrors(item.id, validation.error));
+					}
+				}
+			}
+			if (
+				!Object.keys(errors).length &&
+				!savedClaims.some(
+					(item) => !item.decisionLocked && item.approvalStatus === "APPROVED",
+				)
+			) {
+				errors.form = "Every line is rejected. Use Reject to reject the whole claim.";
+			}
+			return errors;
+		},
+		[savedClaims],
+	);
+
+	/** The lines as the server expects them (open lines only). */
+	const buildDecisionLines = useCallback(
+		(): ClaimDecisionLine[] =>
+			savedClaims
+				.filter((item) => !item.decisionLocked)
+				.map((item) => ({
+					billId: item.id,
+					decision:
+						item.approvalStatus === "APPROVED" || item.approvalStatus === "REJECTED"
+							? item.approvalStatus
+							: null,
+					approvedClaimAmount:
+						item.approvalStatus === "APPROVED"
+							? Number(resolveApprovedAmount(item))
+							: null,
+					remarkCode: item.remarkCode ?? null,
+					remarks: item.remarks?.trim() || null,
+				})),
+		[savedClaims],
+	);
+
+	const [decisionLoading, setDecisionLoading] = useState(false);
+
+	/**
+	 * The claim-level action. Validates the on-screen line decisions, then
+	 * sends everything in ONE request (onDecision). Throws when blocked so the
+	 * decision panel keeps the typed reason.
+	 */
+	const handleDecision = useCallback(
+		async (action: ClaimDecisionAction, reason: string) => {
+			if (!onDecision) return;
+			const errors = validateDecision(action);
+			if (Object.keys(errors).length) {
+				setClaimErrors((current) => ({ ...current, ...errors }));
+				showToast({
+					type: "error",
+					title: "Check the bill lines",
+					description: errors.form ?? Object.values(errors)[0],
+				});
+				throw new Error(errors.form ?? Object.values(errors)[0]);
+			}
+			const trimmed = reason.trim();
+			const flagged = action === "CLARIFY" ? buildClarifyReasonPrefix() : "";
+			setDecisionLoading(true);
+			try {
+				await onDecision({
+					action,
+					reason: flagged ? `${trimmed}\n\n${flagged}` : trimmed,
+					lines: buildDecisionLines(),
+				});
+			} finally {
+				setDecisionLoading(false);
+			}
+		},
+		[buildClarifyReasonPrefix, buildDecisionLines, onDecision, showToast, validateDecision],
+	);
 
 	const handleReset = useCallback(() => {
 		setValues(
@@ -1597,6 +1889,23 @@ export function useReimbursementClaimForm({
 		isClaimant,
 		allLineItemsApproved,
 		canCompleteStage,
+		/** Approved / rejected / undecided counts of the on-screen review. */
+		decisionSummary,
+		decisionLoading,
+		/** Approve every undecided line at once. */
+		handleApproveAllRemaining,
+		handleRejectLineItem,
+		handleResetLineItem,
+		handleRemarkCodeChange,
+		/** Approve / Reject / Clarify with every line decision, in one request. */
+		handleDecision,
+		hasDecisionAction: Boolean(onDecision),
+		isFinalStage,
+		/** MD grade: no limit; show past claims instead of a balance. */
+		isUnlimited,
+		pastClaims,
+		/** Accepted bill dates while editing (last 3 months). */
+		billDateWindow,
 		mode,
 		actorRole,
 		canApprove,

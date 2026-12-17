@@ -555,6 +555,7 @@ export default function DealerAuditWorkspace({
 	const autoFinalized =
 		audit.finalScoreSource === "SELF_AUTO" ? (
 			<Alert
+				type="banner"
 				variant="warning"
 				title={detailText.autoFinalizedTitle}
 				description={detailText.autoFinalizedDescription}

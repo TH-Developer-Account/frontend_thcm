@@ -227,6 +227,7 @@ export const mapAuditListItemResponse = (
 	dealerCode: response.dealer_code ?? null,
 	dealerName: response.dealer_name,
 	location: response.location ?? EMPTY_LOCATION,
+	zone: response.zone ?? null,
 	facilityType: response.facility_type ?? null,
 	templateName: response.template_name,
 	templateVersion: response.template_version,
@@ -443,6 +444,7 @@ export const DEFAULT_AUDIT_LIST_PARAMS: DealerAuditListParams = {
 	periodType: null,
 	year: null,
 	quarter: null,
+	zone: "",
 	sortBy: "updatedAt",
 	sortOrder: "desc",
 };
@@ -462,6 +464,7 @@ export const normalizeAuditListParams = (
 		page: Math.max(1, Math.floor(merged.page)),
 		pageSize: Math.max(1, Math.floor(merged.pageSize)),
 		search: merged.search.trim().toLowerCase(),
+		zone: (merged.zone ?? "").trim(),
 		statuses: [...new Set(merged.statuses)].sort(),
 		quarter: periodType === "YEARLY" ? null : merged.quarter,
 	};
@@ -484,5 +487,6 @@ export const toAuditListQuery = (
 	if (params.periodType) query.period_type = params.periodType;
 	if (params.year !== null) query.period_year = params.year;
 	if (params.quarter !== null) query.period_quarter = params.quarter;
+	if (params.zone) query.zone = params.zone;
 	return query;
 };

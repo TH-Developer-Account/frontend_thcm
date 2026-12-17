@@ -37,9 +37,12 @@ const CppListingPage = () => {
 
 	const listing = useCppListing({ initialTab: urlTab });
 	const { tab: currentTab, handleTabChange: changeListingTab } = listing;
+	const reportsHidden = listing.hasLoaded && !listing.canSeeReports;
 
 	// URL is the source of truth for the tab (same pattern as medical claims).
 	useEffect(() => {
+		// Reports the user cannot see: the effect below moves them to My requests.
+		if (urlTab === "reports" && reportsHidden) return;
 		if (tabParam !== urlTab) {
 			setSearchParams(
 				(current) => {
@@ -51,7 +54,27 @@ const CppListingPage = () => {
 			);
 		}
 		if (urlTab !== currentTab) changeListingTab(urlTab);
-	}, [changeListingTab, currentTab, setSearchParams, tabParam, urlTab]);
+	}, [
+		changeListingTab,
+		currentTab,
+		reportsHidden,
+		setSearchParams,
+		tabParam,
+		urlTab,
+	]);
+
+	useEffect(() => {
+		if (!reportsHidden || urlTab !== "reports") return;
+		setSearchParams(
+			(current) => {
+				const next = new URLSearchParams(current);
+				next.set("tab", DEFAULT_CPP_TAB);
+				return next;
+			},
+			{ replace: true },
+		);
+		changeListingTab(DEFAULT_CPP_TAB);
+	}, [changeListingTab, reportsHidden, setSearchParams, urlTab]);
 
 	const rowsForTable = useMemo(
 		() => listing.rows.map(toCppListingRow),
@@ -108,6 +131,7 @@ const CppListingPage = () => {
 
 			<CppListingTable
 				showAllTab={isAdmin}
+				showReportsTab={listing.canSeeReports}
 				selectedFilter={listing.tab}
 				onFilterChange={handleTabChange}
 				search={listing.search}

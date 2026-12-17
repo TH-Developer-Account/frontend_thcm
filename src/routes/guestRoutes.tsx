@@ -17,6 +17,15 @@ const ReimbursementClaimListingPage = lazy(
 const GuestReimbursementPage = lazy(
 	() => import("../modules/guest/guestMedicalForms/GuestReimbursementPage"),
 );
+const GuestProfilePage = lazy(
+	() => import("../modules/guest/guestProfile/GuestProfilePage"),
+);
+const GuestHomeScreen = lazy(
+	() => import("../modules/guest/guestHome/GuestHomeScreen"),
+);
+const GuestReportsPage = lazy(
+	() => import("../modules/guest/guestReports/GuestReportsPage"),
+);
 
 export const GuestRoutesWrapper = () => {
 	return (
@@ -49,11 +58,30 @@ const GuestRoutes = () => {
 		<Routes>
 			<Route index element={<Navigate to={GUEST_HOME_PATH} replace />} />
 
-			<Route path="medi-claim/listing" element={<ReimbursementClaimListingPage />} />
+			{/* Card home screen (no sidebar — see GuestLayoutWrapper). */}
+			<Route path="home" element={<GuestHomeScreen />} />
+
+			<Route
+				path="medi-claim/listing"
+				element={<ReimbursementClaimListingPage key="all" view="all" />}
+			/>
+			<Route
+				path="medi-claim/pending"
+				element={<ReimbursementClaimListingPage key="pending" view="pending" />}
+			/>
+			<Route
+				path="medi-claim/past"
+				element={<ReimbursementClaimListingPage key="past" view="past" />}
+			/>
+
+			<Route path="reports" element={<GuestReportsPage />} />
 
 			<Route path="medi-claim/create" element={<GuestReimbursementPage />} />
 
 			<Route path="medi-claim/:claimId" element={<GuestReimbursementPage />} />
+
+			{/* "My Profile": contacts + address (mandatory before a new claim). */}
+			<Route path="profile" element={<GuestProfilePage />} />
 
 			<Route path="*" element={<Navigate to={GUEST_HOME_PATH} replace />} />
 		</Routes>

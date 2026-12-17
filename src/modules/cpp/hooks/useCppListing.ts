@@ -133,6 +133,9 @@ export const useCppListing = ({
 		pageCount,
 		totalCount,
 		rows,
+		/** The first response has arrived, so canSeeReports is known. */
+		hasLoaded: listingQuery.data !== undefined,
+		canSeeReports: listingQuery.data?.canSeeReports ?? false,
 		isLoading: listingQuery.isLoading,
 		isFetching: listingQuery.isFetching,
 		isError: listingQuery.isError,

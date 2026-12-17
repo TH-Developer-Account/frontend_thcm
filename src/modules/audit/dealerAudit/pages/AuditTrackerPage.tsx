@@ -64,12 +64,12 @@ import type {
 import { useDealerAuditSession } from "../hooks/useDealerAuditAccess";
 import { useDealerAuditListParams } from "../hooks/useDealerAuditListParams";
 import { useReassignReviewer } from "../hooks/useDealerAuditMutations";
-import { useDealerAuditList } from "../hooks/useDealerAudits";
+import { useAuditZones, useDealerAuditList } from "../hooks/useDealerAudits";
 
 const text = content.tracker;
 const listText = dealerAuditContent.ui.list;
 const ALL_VALUE = "";
-const QUARTERS: readonly DealerAuditQuarter[] = [1, 2, 3, 4];
+const QUARTERS: readonly DealerAuditQuarter[] = [1, 2, 3];
 
 interface FilterOption {
 	value: string;
@@ -137,6 +137,15 @@ export default function AuditTrackerPage() {
 			})),
 		],
 		[],
+	);
+
+	const zones = useAuditZones();
+	const zoneOptions = useMemo<FilterOption[]>(
+		() => [
+			{ value: ALL_VALUE, label: listText.allZones },
+			...(zones.data ?? []).map((zone) => ({ value: zone, label: zone })),
+		],
+		[zones.data],
 	);
 
 	const canManage = permissions.canAssignAudit;
@@ -234,6 +243,12 @@ export default function AuditTrackerPage() {
 				header: listText.columns.period,
 				enableSorting: false,
 				cell: ({ row }) => formatPeriodLabel(row.original.period),
+			},
+			{
+				id: "zone",
+				header: listText.columns.zone,
+				enableSorting: false,
+				cell: ({ row }) => row.original.zone ?? "—",
 			},
 			{
 				id: "status",
@@ -372,6 +387,13 @@ export default function AuditTrackerPage() {
 										option && option.value ? Number(option.value) : null,
 									)
 								}
+							/>
+							<SelectInput
+								name="zone"
+								aria-label={listText.columns.zone}
+								options={zoneOptions}
+								value={zoneOptions.find((o) => o.value === params.zone) ?? zoneOptions[0] ?? null}
+								onChange={(option) => params.setZone(option?.value ?? "")}
 							/>
 							<SelectInput
 								name="quarter"

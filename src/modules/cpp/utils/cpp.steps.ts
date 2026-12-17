@@ -10,7 +10,7 @@
 import type { FieldErrors, FieldPath } from "react-hook-form";
 
 import type { CppFormValues, CppStep, CppStepKey } from "../types/cpp.types";
-import { CPP_CHECKLIST, CPP_SUPPORTING_DOCS } from "./cpp.utils";
+import { CPP_CHECKLIST, CPP_DOC_AREAS } from "./cpp.utils";
 
 export const STEP_FIELD_PATHS: Record<CppStepKey, readonly string[]> = {
 	basic: [
@@ -43,13 +43,10 @@ export const STEP_FIELD_PATHS: Record<CppStepKey, readonly string[]> = {
 	volumes: ["volumes", "perMachineImpact", "costTracker"],
 	master: ["masterData"],
 	other: ["other.remarks", "other.plantPrices"],
-	// Row by row, as the check list is drawn: answer, then its document.
+	// The check list answers, then the three document areas.
 	attachments: [
-		...CPP_CHECKLIST.flatMap((item) => [
-			`other.checklist.${item.key}`,
-			`attachments.${item.key}`,
-		]),
-		...CPP_SUPPORTING_DOCS.map((item) => `attachments.${item.key}`),
+		...CPP_CHECKLIST.map((item) => `other.checklist.${item.key}`),
+		...CPP_DOC_AREAS.map((area) => `documents.${area.key}`),
 	],
 	workflow: [],
 };
@@ -57,6 +54,7 @@ export const STEP_FIELD_PATHS: Record<CppStepKey, readonly string[]> = {
 /** Fallback by top-level key, for a path no prefix above covers. */
 const STEP_OF_ROOT: Record<string, CppStepKey> = {
 	attachments: "attachments",
+	documents: "attachments",
 	other: "other",
 	financial: "volumes",
 };
@@ -169,7 +167,11 @@ const getIn = (source: unknown, path: string): unknown =>
 			source,
 		);
 
-const setIn = (target: Record<string, unknown>, path: string, value: unknown) => {
+const setIn = (
+	target: Record<string, unknown>,
+	path: string,
+	value: unknown,
+) => {
 	const keys = path.split(".");
 	let node = target;
 	keys.slice(0, -1).forEach((key) => {

@@ -4,11 +4,14 @@ import { useAuth } from "../context/Auth/AuthContext";
 import type { SidebarItem } from "../layout/layout.types";
 
 export function useSidebarPermissions(items: SidebarItem[]) {
-  const { can, isSuperAdmin } = useAuth();
+  const { can, isSuperAdmin, canManageApp } = useAuth();
 
   return useMemo(() => {
     const isItemAllowed = (item: SidebarItem): boolean => {
       if (item.superAdminOnly && !isSuperAdmin) return false;
+      if (item.appAdminOnly && !isSuperAdmin && !canManageApp(item.appAdminOnly)) {
+        return false;
+      }
       if (!item.permission) return true;
 
       const { app, module, action = "read" } = item.permission;
@@ -25,5 +28,5 @@ export function useSidebarPermissions(items: SidebarItem[]) {
       });
 
     return filterItems(items);
-  }, [items, can, isSuperAdmin]);
+  }, [items, can, isSuperAdmin, canManageApp]);
 }

@@ -11,7 +11,12 @@ import {
 	type BillRemarksPayload,
 } from "../api/medicalClaim.api";
 import type {
+	ClaimDecisionPayload,
+	EscalationTeam,
+	EscalationTeamInput,
 	MedicalClaimDetail,
+	RetireeProfile,
+	RetireeProfileInput,
 	ReviewedBill,
 } from "../types/medicalClaimListing.types";
 import { publicReimburseClaimApi } from "../api/publicClaim.api";
@@ -29,6 +34,16 @@ export const medicalClaimKeys = {
 
 	grades: (source: string) =>
 		[...medicalClaimKeys.all, "grades", source] as const,
+
+	publicProfile: (token: string) =>
+		[...medicalClaimKeys.all, "public-profile", token] as const,
+
+	access: () => [...medicalClaimKeys.all, "me-access"] as const,
+
+	escalationTeam: () => [...medicalClaimKeys.all, "escalation-team"] as const,
+
+	escalationCandidates: (search: string) =>
+		[...medicalClaimKeys.all, "escalation-candidates", search] as const,
 };
 
 export const invalidateMedicalClaims = (
@@ -295,5 +310,103 @@ export function useSaveMedicalClaimBillRemarksMutation() {
 						: current,
 			);
 		},
+	});
+}
+
+/**
+ * Approver / TCS decision: every line decision + approve / reject / clarify in
+ * ONE request. Refreshes the listing and the claim afterwards.
+ */
+export function useDecideMedicalClaimMutation() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: ({
+			claimId,
+			payload,
+		}: {
+			claimId: string;
+			payload: ClaimDecisionPayload;
+		}) => medicalClaimApi.decide(claimId, payload),
+		onSettled: (_data, _error, { claimId }) =>
+			invalidateMedicalClaims(queryClient, claimId),
+	});
+}
+
+/** Administrators: expedite reminder to whoever the claim is waiting on. */
+export function useRemindMedicalClaimMutation() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: (claimId: string) => medicalClaimApi.remind(claimId),
+		onSuccess: (_data, claimId) => invalidateMedicalClaims(queryClient, claimId),
+	});
+}
+
+/** Profile behind an emailed claim link (completed before the first submit). */
+export function usePublicRetireeProfileQuery(token: string, enabled = true) {
+	return useQuery({
+		queryKey: medicalClaimKeys.publicProfile(token.trim()),
+		queryFn: () => publicReimburseClaimApi.getProfile(token.trim()),
+		enabled: enabled && Boolean(token.trim()),
+		retry: false,
+		refetchOnWindowFocus: false,
+	});
+}
+
+export function useSavePublicRetireeProfileMutation() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: ({ token, input }: { token: string; input: RetireeProfileInput }) =>
+			publicReimburseClaimApi.saveProfile(token.trim(), input),
+		onSuccess: (profile: RetireeProfile, { token }) => {
+			queryClient.setQueryData(medicalClaimKeys.publicProfile(token.trim()), profile);
+			queryClient.setQueryData<MedicalClaimDetail>(
+				medicalClaimKeys.publicSession(token.trim()),
+				(current) => (current ? { ...current, profile } : current),
+			);
+		},
+	});
+}
+
+/** Administrator / escalation-team flags for the logged-in user. */
+export function useMedicalClaimAccessQuery(enabled = true) {
+	return useQuery({
+		queryKey: medicalClaimKeys.access(),
+		queryFn: () => medicalClaimApi.getMyAccess(),
+		enabled,
+		staleTime: 60_000,
+		retry: false,
+		refetchOnWindowFocus: false,
+	});
+}
+
+export function useEscalationTeamQuery(enabled = true) {
+	return useQuery({
+		queryKey: medicalClaimKeys.escalationTeam(),
+		queryFn: () => medicalClaimApi.getEscalationTeam(),
+		enabled,
+		refetchOnWindowFocus: false,
+	});
+}
+
+export function useSaveEscalationTeamMutation() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: (input: EscalationTeamInput) => medicalClaimApi.saveEscalationTeam(input),
+		onSuccess: (team: EscalationTeam) => {
+			queryClient.setQueryData(medicalClaimKeys.escalationTeam(), team);
+			// Membership changes who sees "All claims" / reminders.
+			void queryClient.invalidateQueries({ queryKey: medicalClaimKeys.access() });
+		},
+	});
+}
+
+export function useEscalationCandidatesQuery(search: string, enabled = true) {
+	const term = search.trim();
+	return useQuery({
+		queryKey: medicalClaimKeys.escalationCandidates(term),
+		queryFn: () => medicalClaimApi.searchEscalationCandidates(term),
+		enabled,
+		staleTime: 30_000,
+		refetchOnWindowFocus: false,
 	});
 }

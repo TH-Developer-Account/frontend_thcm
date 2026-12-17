@@ -1,9 +1,19 @@
-// modules/audit/dealerAudit/dashboard/role-dashboard.content.ts
+// modules/audit/dealerAudit/content/role-dashboard.content.ts
 //
-// Copy for the dealer and reviewer dashboards. Calendar and score band copy
-// is shared with the admin dashboard (admin-dashboard.content.ts). Row action
-// labels come from dealer-cycle.content.ts. Placeholders use {name} and go
-// through formatDashboardText.
+// Copy for the dealer, reviewer and approver dashboards. Calendar and score band
+// copy is shared with the admin dashboard (admin-dashboard.content.ts). Row
+// action labels for dealers and reviewers come from dealer-cycle.content.ts.
+// Placeholders use {name} and go through formatDashboardText.
+
+type RoleCopyPanel = "upcoming" | "pending" | "inProgress" | "completed" | "overdue";
+
+/** The shape every role's copy is read through. Not every role has every panel. */
+export interface RoleCopy {
+	title: string;
+	seeAll: string;
+	kpi: Partial<Record<RoleCopyPanel, { label: string; hint?: string }>>;
+	panels: Partial<Record<RoleCopyPanel, { title: string; empty: string }>>;
+}
 
 export const roleDashboardContent = {
 	common: {
@@ -22,8 +32,11 @@ export const roleDashboardContent = {
 		},
 		columns: {
 			dealer: "Dealer",
+			zone: "Zone",
+			office: "Office type",
 			period: "Period",
-			status: "Status",
+			stage: "Stage",
+			reviewer: "Reviewer",
 			due: "Due",
 		},
 		actionColumn: "Action",
@@ -124,6 +137,52 @@ export const roleDashboardContent = {
 				title: "Overdue reviews",
 				empty: "No reviews are overdue.",
 			},
+		},
+	},
+
+	APPROVER: {
+		title: "Dashboard",
+		seeAll: "Open approval queue",
+		kpi: {
+			upcoming: {
+				label: "Decisions due soon",
+				hint: "Due in the next 30 days",
+			},
+			pending: {
+				label: "Awaiting my decision",
+				hint: "Audits waiting for approval",
+			},
+			completed: {
+				label: "Decided",
+				hint: "Approved, rejected or sent back",
+			},
+			overdue: {
+				label: "Overdue",
+				hint: "Past due and not yet decided",
+			},
+		},
+		panels: {
+			upcoming: {
+				title: "Decisions due soon",
+				empty: "No decisions are due in the next 30 days.",
+			},
+			pending: {
+				title: "Awaiting my decision",
+				empty: "No audits are waiting for an approval.",
+			},
+			completed: {
+				title: "Decided audits",
+				empty: "You have not decided any audits yet.",
+			},
+			overdue: {
+				title: "Overdue decisions",
+				empty: "No decisions are overdue.",
+			},
+		},
+		actions: {
+			decide: "Review decision",
+			viewReport: "View report",
+			view: "View status",
 		},
 	},
 } as const;

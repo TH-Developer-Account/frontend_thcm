@@ -34,6 +34,7 @@ import {
 	type UseReimbursementClaimFormArgs,
 } from "../hooks/useReimbursementClaimForm";
 import ClaimActions, { useHasClaimActions } from "./ClaimActions";
+import ClaimDecisionPanel from "./ClaimDecisionPanel";
 import ClaimHeadEntryTable from "./ClaimHeadEntryTable";
 import EligibilitySidePanel from "./EligibilitySidePanel";
 import PdfPreviewModal from "./PdfPreviewModal";
@@ -78,6 +79,11 @@ export type ReimbursementClaimFormProps = UseReimbursementClaimFormArgs & {
 	 * the claim) instead of in the card footer. Claimant buttons stay in the footer.
 	 */
 	actionsInSide?: boolean;
+	/**
+	 * Read-only views: the page already shows the employee details above the
+	 * form (staff claim page), so the form doesn't repeat them.
+	 */
+	hideEmployeeDetails?: boolean;
 	/** Accepted for call-site compatibility; the form renders its own layout. */
 	children?: ReactNode;
 };
@@ -108,6 +114,7 @@ const ReimbursementClaimFormContent = ({
 	auditSection,
 	workflowSection,
 	actionsInSide = false,
+	hideEmployeeDetails = false,
 }: ReimbursementClaimFormContentProps) => {
 	const {
 		values,
@@ -142,6 +149,7 @@ const ReimbursementClaimFormContent = ({
 		hasApproveStageAction,
 		hasClarifyStageAction,
 		hasCloseAction,
+		hasDecisionAction,
 		coverageOptions,
 		spouseCovered,
 		handleChange,
@@ -216,9 +224,11 @@ const ReimbursementClaimFormContent = ({
 	// above the Claim Heads table.
 	// `w-full` makes the grid span the whole card even when the parent
 	// secondary-header is a flex container.
+	const showEmployeeDetails = !(hideEmployeeDetails && isReadOnly);
 	const headerFields = (
 		<div className="flex w-full flex-col gap-5 px-5 py-4">
 			{/* Employee / claim information */}
+			{showEmployeeDetails ? (
 			<div className="min-w-0">
 				<div className="mb-4 flex items-center gap-2">
 					<div className="h-4 w-1 rounded-full bg-accent-500" />
@@ -339,6 +349,7 @@ const ReimbursementClaimFormContent = ({
 					) : null}
 				</div>
 			</div>
+			) : null}
 
 			{/* Eligibility summary */}
 			<EligibilitySidePanel className="min-w-0" />
@@ -522,7 +533,8 @@ const ReimbursementClaimFormContent = ({
 
 	const isApproverFooter =
 		!actionsInSide &&
-		((canApprove && hasApproveStageAction) ||
+		((hasDecisionAction && (canApprove || canClarify)) ||
+			(canApprove && hasApproveStageAction) ||
 			(canClarify && hasClarifyStageAction));
 
 	const claimCard = (
@@ -601,6 +613,8 @@ const ReimbursementClaimFormContent = ({
 											/>
 										</div>
 									</div>
+								) : isApproverFooter && hasDecisionAction ? (
+									<ClaimDecisionPanel />
 								) : isApproverFooter ? (
 									<>
 										{approveBlocked ? (
@@ -796,6 +810,7 @@ const ReimbursementClaimForm = (props: ReimbursementClaimFormProps) => {
 		auditSection,
 		workflowSection,
 		actionsInSide,
+		hideEmployeeDetails,
 		children: _children,
 		...formArgs
 	} = props;
@@ -818,6 +833,7 @@ const ReimbursementClaimForm = (props: ReimbursementClaimFormProps) => {
 				auditSection={auditSection}
 				workflowSection={workflowSection}
 				actionsInSide={actionsInSide}
+				hideEmployeeDetails={hideEmployeeDetails}
 				statusBanner={showAlertBanner ? statusBanner : null}
 			/>
 		</ReimbursementClaimFormContext.Provider>

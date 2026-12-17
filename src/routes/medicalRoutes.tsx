@@ -16,6 +16,9 @@ const MedicalEnrollmentPage = lazy(
 const EnrollmentAddPage = lazy(
 	() => import("../modules/medicalReimbursment/pages/EnrollmentAddPage"),
 );
+const EscalationTeamPage = lazy(
+	() => import("../modules/medicalReimbursment/pages/EscalationTeamPage"),
+);
 const MedicalClaimInitiationPage = lazy(
 	() =>
 		import("../modules/medicalReimbursment/pages/MedicalClaimInitiationPage"),
@@ -26,6 +29,9 @@ export default function MedicalRoutes() {
 		<Suspense fallback={<FullScreenLoader />}>
 			<Routes>
 				<Route path="listing" element={<MedicalClaimListingPage />} />
+
+				{/* Medical Claim administrators (the page checks it too). */}
+				<Route path="escalation-team" element={<EscalationTeamPage />} />
 
 				<Route path="initiate" element={<MedicalClaimInitiationPage />} />
 

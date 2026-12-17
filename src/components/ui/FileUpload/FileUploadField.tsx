@@ -104,6 +104,7 @@ export const FileUploadField = React.memo((props: FileUploadFieldProps) => {
 		captionLabel = "Photo caption",
 		captionPlaceholder = "Describe what is shown in this photo",
 		captionError,
+		captionForAllFiles = false,
 		maxFiles,
 	} = props;
 
@@ -417,6 +418,7 @@ export const FileUploadField = React.memo((props: FileUploadFieldProps) => {
 							disabled={disabled}
 							showActions={showActions}
 							enableCaption={enableCaption}
+							captionForAllFiles={captionForAllFiles}
 							captionRequired={captionRequired}
 							captionLabel={captionLabel}
 							captionPlaceholder={captionPlaceholder}
@@ -483,6 +485,7 @@ type PreviewCardProps = {
 	captionLabel: string;
 	captionPlaceholder: string;
 	captionError?: string;
+	captionForAllFiles: boolean;
 	onCaptionChange: (value: FileUploadValue, caption: string) => void;
 	onPreview: () => void;
 	onDownload: (event?: React.MouseEvent) => void;
@@ -504,6 +507,7 @@ const FileUploadPreviewCard = React.memo(
 		captionLabel,
 		captionPlaceholder,
 		captionError,
+		captionForAllFiles,
 		onCaptionChange,
 		onPreview,
 		onDownload,
@@ -769,7 +773,7 @@ const FileUploadPreviewCard = React.memo(
 					</div>
 				) : null}
 
-				{enableCaption && showImagePreview ? (
+				{enableCaption && (showImagePreview || captionForAllFiles) ? (
 					<div className="file-upload-caption-field">
 						<label htmlFor={captionId} className="form-label">
 							{captionLabel}

@@ -1,12 +1,13 @@
-// modules/audit/dealerAudit/dashboard/role-dashboard.logic.ts
+// modules/audit/dealerAudit/utils/role-dashboard.logic.ts
 //
-// Pure functions for the dealer and reviewer dashboards. No React, no fetching.
-// Rules that are the same for every role (upcoming window, overdue, search,
-// sort, score bands) come from admin-dashboard.logic.ts. Only the parts that
-// differ by role live here: which statuses count as pending or completed, the
-// score trend, and where each row's one action goes.
+// Pure functions for the dealer, reviewer and approver dashboards. No React, no
+// fetching. Rules shared by every role (upcoming window, search, sort, score
+// bands) come from admin-dashboard.logic.ts. What differs by role lives here:
+// which metric cards a role sees, which statuses count as pending or completed,
+// the score trend, and where each row's one action goes.
 
 import {
+	APPROVER_QUEUE_STATUSES,
 	getDealerPrimaryAction,
 	IN_PROGRESS_STATUSES,
 	isAuditOverdue,
@@ -28,10 +29,11 @@ import {
 	getUpcomingAudits,
 	type DashboardPanel,
 } from "./admin-dashboard.logic.ts";
+import { isPastDue } from "./dashboard-load.logic.ts";
 
-export type DashboardRole = "DEALER" | "REVIEWER";
+export type DashboardRole = "DEALER" | "REVIEWER" | "APPROVER";
 
-/** The admin panels plus "In progress", which only these roles have. */
+/** The admin panels plus "In progress", which only dealers and reviewers have. */
 export type RolePanel = DashboardPanel | "inProgress";
 
 /** Statuses the dealer still has to act on. */
@@ -48,6 +50,33 @@ const REVIEWER_OPEN_STATUSES: readonly DealerAuditStatus[] = [
 	...REVIEW_QUEUE_STATUSES.IN_REVIEW,
 ];
 
+/** Decisions the approver has already made. */
+const APPROVER_DECIDED_STATUSES: readonly DealerAuditStatus[] = [
+	"APPROVED",
+	"IMPROVEMENT_REQUIRED",
+	"CLOSED",
+	"REJECTED",
+];
+
+const OPEN_STATUSES: Record<DashboardRole, readonly DealerAuditStatus[]> = {
+	DEALER: DEALER_OPEN_STATUSES,
+	REVIEWER: REVIEWER_OPEN_STATUSES,
+	APPROVER: APPROVER_QUEUE_STATUSES,
+};
+
+const isCompleted: Record<DashboardRole, (status: DealerAuditStatus) => boolean> = {
+	DEALER: (status) => isReportAvailableStatus(status),
+	REVIEWER: (status) => REVIEW_QUEUE_STATUSES.COMPLETED.includes(status),
+	APPROVER: (status) => APPROVER_DECIDED_STATUSES.includes(status),
+};
+
+/** Which metric cards each role sees, in display order. */
+export const ROLE_PANELS: Record<DashboardRole, readonly RolePanel[]> = {
+	DEALER: ["upcoming", "pending", "inProgress", "completed", "overdue"],
+	REVIEWER: ["upcoming", "pending", "inProgress", "completed", "overdue"],
+	APPROVER: ["upcoming", "pending", "completed", "overdue"],
+};
+
 /** Soonest due first. Undated audits go last. */
 const byDueDate = (a: DealerAuditListItem, b: DealerAuditListItem): number => {
 	const aDue = a.dueAt ? Date.parse(a.dueAt) : Number.MAX_SAFE_INTEGER;
@@ -57,11 +86,12 @@ const byDueDate = (a: DealerAuditListItem, b: DealerAuditListItem): number => {
 
 /**
  * The audits behind one metric card, for the given role.
- *  upcoming:  open, due in the next 30 days, soonest first
- *  pending:   waiting on this user, soonest first
- *  completed: finished, most recently updated first
- *  inProgress: started and not yet decided, soonest first
- *  overdue:   past due and not closed, soonest first
+ *  upcoming:   open, due in the next 30 days, soonest first
+ *  pending:    waiting on this user, soonest first
+ *  inProgress: started and not yet decided, soonest first (dealer and reviewer)
+ *  completed:  finished for this role, most recently updated first
+ *  overdue:    past due and not closed, soonest first. Dealers use the dealer-side
+ *              rule. Reviewers and approvers use any-stage past due.
  */
 export const getRolePanelAudits = (
 	role: DashboardRole,
@@ -71,33 +101,36 @@ export const getRolePanelAudits = (
 	/** True when answers for this audit are held on this device. */
 	hasUnsent: (auditId: string) => boolean = () => false,
 ): DealerAuditListItem[] => {
-	const isDealer = role === "DEALER";
-
 	switch (panel) {
 		case "upcoming":
 			return getUpcomingAudits(items, now);
-		case "inProgress":
+		case "inProgress": {
+			const statuses: readonly DealerAuditStatus[] =
+				role === "APPROVER" ? [] : IN_PROGRESS_STATUSES[role];
 			return items
 				.filter(
 					(item) =>
-						IN_PROGRESS_STATUSES[role].includes(item.status) ||
+						statuses.includes(item.status) ||
 						(item.status === "DRAFT" && hasUnsent(item.id)),
 				)
 				.sort(byDueDate);
-		case "pending": {
-			const open = isDealer ? DEALER_OPEN_STATUSES : REVIEWER_OPEN_STATUSES;
-			return items.filter((item) => open.includes(item.status)).sort(byDueDate);
 		}
+		case "pending":
+			return items
+				.filter((item) => OPEN_STATUSES[role].includes(item.status))
+				.sort(byDueDate);
 		case "completed":
 			return items
-				.filter((item) =>
-					isDealer
-						? isReportAvailableStatus(item.status)
-						: REVIEW_QUEUE_STATUSES.COMPLETED.includes(item.status),
-				)
+				.filter((item) => isCompleted[role](item.status))
 				.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 		case "overdue":
-			return items.filter((item) => isAuditOverdue(item, now)).sort(byDueDate);
+			return items
+				.filter((item) =>
+					role === "DEALER"
+						? isAuditOverdue(item, now)
+						: isPastDue(item, now),
+				)
+				.sort(byDueDate);
 		default:
 			return assertNever(panel);
 	}
@@ -216,4 +249,22 @@ export const getReviewerRowAction = (
 				? DEALER_AUDIT_ROUTES.audits.detail(audit.id)
 				: DEALER_AUDIT_ROUTES.audits.status(audit.id),
 	};
+};
+
+export type ApproverActionKey = "decide" | "viewReport" | "view";
+
+/** Awaiting approval opens the approval page. Decided audits open the report or status. */
+export const getApproverRowAction = (
+	audit: Pick<DealerAuditListItem, "id" | "status">,
+): RowAction<ApproverActionKey> => {
+	if (APPROVER_QUEUE_STATUSES.includes(audit.status)) {
+		return { key: "decide", to: DEALER_AUDIT_ROUTES.audits.approval(audit.id) };
+	}
+	if (isReportAvailableStatus(audit.status)) {
+		return {
+			key: "viewReport",
+			to: DEALER_AUDIT_ROUTES.audits.report(audit.id),
+		};
+	}
+	return { key: "view", to: DEALER_AUDIT_ROUTES.audits.status(audit.id) };
 };
