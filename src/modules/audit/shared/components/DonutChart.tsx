@@ -342,12 +342,12 @@ export default function DonutChart({
 			)}
 
 			{exportLabels ? (
-				<div className="no-print flex flex-wrap items-center justify-center gap-2">
+				<div className="no-print flex flex-wrap items-center justify-end gap-2 w-full">
 					<Button
 						type="button"
-						text={exportLabels.copy}
+						isTooltip={exportLabels.copy}
 						Icon={Copy}
-						appearance="standard"
+						appearance="icon"
 						variant="outline"
 						size="sm"
 						disabled={total === 0}
@@ -355,9 +355,9 @@ export default function DonutChart({
 					/>
 					<Button
 						type="button"
-						text={exportLabels.download}
+						isTooltip={exportLabels.download}
 						Icon={Download}
-						appearance="standard"
+						appearance="icon"
 						variant="outline"
 						size="sm"
 						disabled={total === 0}

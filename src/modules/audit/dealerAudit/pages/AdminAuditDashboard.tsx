@@ -360,30 +360,33 @@ export default function AdminAuditDashboard() {
 				}}
 				headerText={content.header.title}
 				headerChildren={
-					permissions.canCreateAudit ? (
-						<div className="flex justify-end">
+					<>
+						{permissions.canCreateAudit ? (
+							<div className="flex justify-end">
+								<Button
+									type="button"
+									text={content.newCycle}
+									Icon={Plus}
+									appearance="standard"
+									variant="brand"
+									onClick={() => navigate(DEALER_AUDIT_ROUTES.cycles.create)}
+								/>
+							</div>
+						) : null}
+						<div className="no-print flex justify-end">
 							<Button
 								type="button"
-								text={content.newCycle}
-								Icon={Plus}
+								text={load.report.saveAsPdf}
+								Icon={Printer}
 								appearance="standard"
-								variant="brand"
-								onClick={() => navigate(DEALER_AUDIT_ROUTES.cycles.create)}
+								variant="outline"
+								onClick={() => window.print()}
 							/>
 						</div>
-					) : null
+					</>
 				}
 			/>
-			<div className="no-print flex justify-end">
-				<Button
-					type="button"
-					text={load.report.saveAsPdf}
-					Icon={Printer}
-					appearance="standard"
-					variant="outline"
-					onClick={() => window.print()}
-				/>
-			</div>
+
 			<DetailPageLayout className="mt-2">
 				<DetailPageLayout.Body>
 					<DetailPageLayout.Main className="flex flex-col gap-4">
