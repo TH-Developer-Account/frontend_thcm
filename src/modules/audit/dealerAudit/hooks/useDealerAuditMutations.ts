@@ -39,6 +39,7 @@ import type {
 	DealerAuditChecklist,
 	DealerAuditChecklistItem,
 	ReAuditVariables,
+	ChangeDueDateVariables,
 	ReassignReviewerVariables,
 	RaiseClarificationVariables,
 	RejectAuditVariables,
@@ -499,6 +500,30 @@ export function useReassignReviewer() {
 		onSuccess: (audit) => {
 			applyAuditTransition(queryClient, audit);
 			toastSuccess(content.toasts.reassigned);
+		},
+	});
+}
+
+export function useChangeDueDate() {
+	const queryClient = useQueryClient();
+	const toastSuccess = useSuccessToast();
+
+	return useMutation({
+		mutationFn: (variables: ChangeDueDateVariables) =>
+			dealerAuditApi.changeDueDate(variables),
+		onSuccess: (audit, variables) => {
+			queryClient.setQueryData<DealerAudit>(
+				dealerAuditKeys.detail(audit.id),
+				audit,
+			);
+			void queryClient.invalidateQueries({
+				queryKey: dealerAuditKeys.history(variables.auditId),
+			});
+			void queryClient.invalidateQueries({ queryKey: dealerAuditKeys.lists() });
+			toastSuccess({
+				title: "Due date changed",
+				description: "The dealer has been told the new due date.",
+			});
 		},
 	});
 }

@@ -81,8 +81,84 @@
 	margin-top: var(--space-3);
 }
 
+.approval-bulk-filters {
+	display: grid;
+	grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+	align-items: center;
+	gap: var(--space-3);
+}
+
+.approval-bulk-score {
+	font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 1023px) {
+	.approval-bulk-filters {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	}
+
+	.approval-bulk-search {
+		grid-column: 1 / -1;
+	}
+}
+
 @media (max-width: 720px) {
+	.approval-bulk-filters {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.approval-bulk-group-head {
+		flex-direction: column;
+		align-items: stretch;
+	}
+
+	/* Phone row: dealer on top, details under it, one full-width Open button. */
 	.approval-bulk-row {
 		grid-template-columns: minmax(0, 1fr) auto;
+		row-gap: var(--space-2);
+	}
+
+	.approval-bulk-pick {
+		grid-column: 1 / -1;
+		font-weight: 600;
+	}
+
+	.approval-bulk-meta {
+		color: var(--color-text-secondary, #64748b);
+		font-size: 0.875rem;
+	}
+
+	.approval-bulk-score {
+		justify-self: end;
+		font-weight: 600;
+	}
+
+	.approval-bulk-open {
+		grid-column: 1 / -1;
+		width: 100%;
+	}
+
+	/* Action bar stays in reach at the bottom of the screen. */
+	.approval-bulk-bar {
+		position: sticky;
+		bottom: 0;
+		margin: 0 calc(var(--space-4) * -1);
+		border-radius: 0;
+		border-inline: 0;
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+	}
+
+	.approval-bulk-bar > span {
+		grid-column: 1 / -1;
+		margin-right: 0;
+	}
+
+	.approval-bulk-bar > :nth-child(2) {
+		grid-column: 1 / -1;
+	}
+
+	.approval-bulk-actions {
+		flex-direction: column-reverse;
 	}
 }

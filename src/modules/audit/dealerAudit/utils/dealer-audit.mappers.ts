@@ -246,6 +246,10 @@ export const mapAuditListItemResponse = (
 	reviewedItems: response.reviewed_items ?? null,
 	reviewerScore: response.reviewer_score ?? null,
 	submittedAt: response.submitted_at ?? null,
+	cycleId: response.cycle_id ?? null,
+	cycleName: response.cycle_name ?? null,
+	cycleDueAt: response.cycle_due_at ?? null,
+	cycleLaunchedAt: response.cycle_launched_at ?? null,
 });
 
 export const mapDealerAuditResponse = (
@@ -290,6 +294,7 @@ export const mapReportResponse = (
 	finalScore: response.final_score ?? null,
 	maxScore: response.max_score,
 	finalScoreSource: response.final_score_source,
+	grade: response.grade ?? null,
 	sections: (response.sections ?? []).map((section) => ({
 		sectionId: section.section_id,
 		name: section.name,

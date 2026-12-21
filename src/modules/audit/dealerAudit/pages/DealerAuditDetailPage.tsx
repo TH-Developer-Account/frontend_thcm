@@ -173,6 +173,12 @@ export default function DealerAuditDetailPage() {
 		);
 	}
 
+	// One screen for "view" and "report": a finished audit opens its report
+	// straight away, for every role (dealers never see submit options).
+	if (isReportAvailableStatus(audit.status) && permissions.canDownloadReport) {
+		return <Navigate to={DEALER_AUDIT_ROUTES.audits.report(audit.id)} replace />;
+	}
+
 	if (permissions.canViewMyAudits) {
 		// Something to fill in: the checklist. Otherwise: where the audit stands.
 		return (

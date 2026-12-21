@@ -41,12 +41,16 @@ import { DeficiencyList, ScoreRing } from "../components/AuditReviewSections";
 import { ResendReportDialog } from "../components/AuditWorkflowDialogs";
 import { dealerCycleContent as cycleContent } from "../content/dealer-cycle.content.ts";
 import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes.ts";
+import type { DealerAuditGrade } from "../types/dealer-audit.types.ts";
 import { formatPeriodLabel } from "../utils/dealer-audit.sla.ts";
 import {
 	DEALER_AUDIT_ACTION_MESSAGES,
 	isReportAvailableStatus,
 } from "../utils/dealer-audit.status.ts";
-import { useAuditPermissions } from "../hooks/useDealerAuditAccess";
+import {
+	useAuditPermissions,
+	useDealerAuditSession,
+} from "../hooks/useDealerAuditAccess";
 import {
 	useDealerAudit,
 	useDealerAuditChecklist,
@@ -54,6 +58,12 @@ import {
 } from "../hooks/useDealerAudits";
 
 const text = content.ui.report;
+
+const GRADE_STYLE: Record<DealerAuditGrade, string> = {
+	GOOD: "bg-positive-bg text-positive-text",
+	AVERAGE: "bg-caution-bg text-caution-text",
+	POOR: "bg-danger-bg text-danger-text",
+};
 
 const toPercent = (score: number, max: number): number =>
 	max > 0 ? Math.round((score / max) * 1000) / 10 : 0;
@@ -67,6 +77,7 @@ export default function DealerAuditReportPage() {
 		permissions.canDownloadReport,
 	);
 	const checklistQuery = useDealerAuditChecklist(auditId);
+	const { role } = useDealerAuditSession();
 	const [isResendOpen, setIsResendOpen] = useState(false);
 	const report = reportQuery.data;
 
@@ -78,15 +89,23 @@ export default function DealerAuditReportPage() {
 		[checklistQuery.data],
 	);
 
+	// The audit page now opens this report, so the trail goes straight back
+	// to the list the person came from instead of looping through it.
+	const listCrumb =
+		role === "DEALER"
+			? { label: "My audits", href: DEALER_AUDIT_ROUTES.myAudits }
+			: role === "REVIEWER" || role === "REVIEWER_MANAGER"
+				? { label: "Review queue", href: DEALER_AUDIT_ROUTES.reviewQueue }
+				: role === "APPROVER"
+					? { label: "Approvals", href: DEALER_AUDIT_ROUTES.approvals }
+					: { label: "Audit reports", href: DEALER_AUDIT_ROUTES.reports.root };
 	const navigation: PageNavigationProps = {
 		variant: "breadcrumbs",
 		ariaLabel: "Audit report navigation",
 		breadcrumbs: [
 			{ label: "Home Screen", href: "/" },
-			{ label: "Audits", href: DEALER_AUDIT_ROUTES.audits.list },
-			...(auditId
-				? [{ label: "Audit", href: DEALER_AUDIT_ROUTES.audits.detail(auditId) }]
-				: []),
+			{ label: "Dashboard", href: DEALER_AUDIT_ROUTES.dashboard },
+			listCrumb,
 			{ label: text.title },
 		],
 		separator: "›",
@@ -190,6 +209,13 @@ export default function DealerAuditReportPage() {
 									<p className="text-2xl font-bold tabular-nums text-fg">
 										{formatPercent(finalPercent)}
 									</p>
+									{report.grade ? (
+										<span
+											className={`mt-1 inline-block rounded-full px-3 py-1 text-xs font-semibold ${GRADE_STYLE[report.grade]}`}
+										>
+											Grade: {report.grade}
+										</span>
+									) : null}
 								</div>
 							</div>
 							{report.selfScore !== null ? (
@@ -282,6 +308,80 @@ export default function DealerAuditReportPage() {
 						</div>
 					</Card>
 				</div>
+
+				{items.length > 0 ? (
+					<Card
+						variant="outlined"
+						title="Score for each parameter"
+						padding="compact"
+						className="min-w-0"
+					>
+						<div className="overflow-x-auto">
+							<table className="w-full text-sm">
+								<thead>
+									<tr className="bg-surface-muted text-left text-xs text-fg-label">
+										<th scope="col" className="px-3 py-2 font-semibold">
+											Parameter
+										</th>
+										{showDealerColumn ? (
+											<th
+												scope="col"
+												className="px-2 py-2 text-right font-semibold"
+											>
+												Dealer
+											</th>
+										) : null}
+										{canSeeReviewerDetail ? (
+											<th
+												scope="col"
+												className="px-2 py-2 text-right font-semibold"
+											>
+												Reviewer
+											</th>
+										) : null}
+										<th
+											scope="col"
+											className="px-3 py-2 text-right font-semibold"
+										>
+											Final
+										</th>
+									</tr>
+								</thead>
+								<tbody>
+									{items.map((item) => {
+										const dealer = item.self.score;
+										const reviewer = item.review?.score ?? null;
+										const final = reviewer ?? dealer;
+										return (
+											<tr key={item.id} className="border-t border-line">
+												<td className="px-3 py-2 break-words text-fg">
+													<p className="font-medium">{item.title}</p>
+													<p className="text-xs text-fg-secondary">
+														{item.sectionName}
+													</p>
+												</td>
+												{showDealerColumn ? (
+													<td className="px-2 py-2 text-right tabular-nums text-fg-secondary">
+														{dealer ?? "—"}
+													</td>
+												) : null}
+												{canSeeReviewerDetail ? (
+													<td className="px-2 py-2 text-right tabular-nums text-fg-secondary">
+														{reviewer ?? "—"}
+													</td>
+												) : null}
+												<td className="px-3 py-2 text-right whitespace-nowrap font-medium tabular-nums text-fg">
+													{final ?? "—"}
+													{item.isScored ? ` / ${item.maxScore}` : ""}
+												</td>
+											</tr>
+										);
+									})}
+								</tbody>
+							</table>
+						</div>
+					</Card>
+				) : null}
 
 				{checklistQuery.isError ? (
 					<Alert

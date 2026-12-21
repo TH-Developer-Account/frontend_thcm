@@ -241,6 +241,9 @@ function ReportsDashboard() {
 
 	if (isDealer) return <RoleAuditDashboard role="DEALER" />;
 	if (isReviewer) return <RoleAuditDashboard role="REVIEWER" />;
+	// Approvers with no admin or review access land on their own dashboard.
+	if (!isAdmin && permissions.canApprove && permissions.canViewApprovals)
+		return <RoleAuditDashboard role="APPROVER" />;
 
 	return (
 		<PageSectionLayout className="audit-page">

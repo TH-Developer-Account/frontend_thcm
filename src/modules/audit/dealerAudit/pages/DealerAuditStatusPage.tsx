@@ -8,7 +8,7 @@
 // so those dates and that column only show for people who have them.
 
 import { Download } from "lucide-react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
 
 import { Alert } from "../../../../components/common/Alert";
 import Button from "../../../../components/common/Button";
@@ -278,6 +278,11 @@ export default function DealerAuditStatusPage() {
 				/>
 			</PageSectionLayout>
 		);
+	}
+
+	// Finished audits open the report: one screen for view and report.
+	if (hasReport && permissions.canDownloadReport) {
+		return <Navigate to={DEALER_AUDIT_ROUTES.audits.report(audit.id)} replace />;
 	}
 
 	const reached = reachedStep(audit.status);

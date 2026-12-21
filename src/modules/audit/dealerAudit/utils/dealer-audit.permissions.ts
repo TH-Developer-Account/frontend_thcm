@@ -45,6 +45,8 @@ export interface DealerAuditPermissions {
 	canReassignReviewer: boolean;
 	canManageTemplates: boolean; // create/update/publish checklist templates
 	canReAudit: boolean;
+	/** Admin only: move the due date, e.g. to reopen an overdue audit. */
+	canChangeDueDate: boolean;
 	canDownloadReport: boolean;
 
 	// ── What the user is allowed to SEE ──
@@ -79,6 +81,7 @@ const NO_PERMISSIONS: DealerAuditPermissions = {
 	canReassignReviewer: false,
 	canManageTemplates: false,
 	canReAudit: false,
+	canChangeDueDate: false,
 	canDownloadReport: false,
 	canViewHistory: false,
 	canViewWorkflow: false,
@@ -118,8 +121,8 @@ const ROLE_PERMISSIONS: Record<DealerAuditRole, DealerAuditPermissions> = {
 		canReassignReviewer: true,
 		canManageTemplates: true,
 		canReAudit: true,
+		canChangeDueDate: true,
 		canViewReviewQueue: true,
-		canViewApprovals: true,
 		canViewChecklists: true,
 	},
 
@@ -141,7 +144,6 @@ const ROLE_PERMISSIONS: Record<DealerAuditRole, DealerAuditPermissions> = {
 		canRaiseClarification: true,
 		canSubmitReview: true,
 		canViewReviewQueue: true,
-		canViewApprovals: true,
 	},
 
 	REVIEWER_MANAGER: {
@@ -151,7 +153,6 @@ const ROLE_PERMISSIONS: Record<DealerAuditRole, DealerAuditPermissions> = {
 		canSubmitReview: true,
 		canReassignReviewer: true,
 		canViewReviewQueue: true,
-		canViewApprovals: true,
 	},
 
 	APPROVER: {
@@ -170,8 +171,7 @@ const ROLE_PERMISSIONS: Record<DealerAuditRole, DealerAuditPermissions> = {
 		canReAudit: true,
 	},
 
-	// Approvers without another grant land here.
-	READ_ONLY: { ...INTERNAL_VIEWER, canViewApprovals: true },
+	READ_ONLY: { ...INTERNAL_VIEWER },
 };
 
 /**

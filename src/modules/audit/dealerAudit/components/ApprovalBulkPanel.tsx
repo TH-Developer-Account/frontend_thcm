@@ -9,6 +9,8 @@ import { useMemo, useState } from "react";
 import { Alert } from "../../../../components/common/Alert";
 import Button from "../../../../components/common/Button";
 import Card from "../../../../components/common/Card";
+import { SearchInput } from "../../../../components/forms/SearchInput";
+import SelectInput from "../../../../components/forms/SelectInput";
 import TextareaInput from "../../../../components/forms/TextareaInput";
 import { AUDIT_EXECUTION_RULES } from "../../shared/execution/audit-execution.config.ts";
 import { getAuditActionErrorMessage } from "../../shared/audit-error.utils.ts";
@@ -28,6 +30,9 @@ const text = content.queue.approver.bulk;
 const MIN_REJECT_REMARK = AUDIT_EXECUTION_RULES.text.reasonMinLength;
 
 type Decision = "approve" | "reject";
+
+/** Value of the "All zones" / "All reviewers" choice in the filter menus. */
+const ALL = "";
 
 interface ApprovalGroup {
 	key: string;
@@ -96,18 +101,79 @@ export default function ApprovalBulkPanel({
 	const [error, setError] = useState<string | null>(null);
 	const [summary, setSummary] = useState<BulkDecisionSummary | null>(null);
 
+	const [query, setQuery] = useState("");
+	const [zoneFilter, setZoneFilter] = useState(ALL);
+	const [reviewerFilter, setReviewerFilter] = useState(ALL);
+
+	const zoneOf = (audit: DealerAuditListItem) => audit.zone ?? text.noZone;
+	const reviewerOf = (audit: DealerAuditListItem) =>
+		audit.assignedReviewer?.name ?? text.noReviewer;
+
+	const zoneOptions = useMemo(
+		() => [
+			{ value: ALL, label: text.allZones },
+			...[...new Set(audits.map(zoneOf))]
+				.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+				.map((zone) => ({ value: zone, label: zone })),
+		],
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+		[audits],
+	);
+	const reviewerOptions = useMemo(
+		() => [
+			{ value: ALL, label: text.allReviewers },
+			...[...new Set(audits.map(reviewerOf))]
+				.sort((a, b) => a.localeCompare(b))
+				.map((name) => ({ value: name, label: name })),
+		],
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+		[audits],
+	);
+
+	// What the filters show. Selection only ever acts on audits you can see.
+	const visibleAudits = useMemo(() => {
+		const needle = query.trim().toLowerCase();
+		return audits.filter((audit) => {
+			if (zoneFilter !== ALL && zoneOf(audit) !== zoneFilter) return false;
+			if (reviewerFilter !== ALL && reviewerOf(audit) !== reviewerFilter)
+				return false;
+			if (!needle) return true;
+			return [
+				audit.dealerName,
+				audit.dealerCode,
+				audit.location,
+				audit.auditNumber,
+				audit.assignedReviewer?.name,
+			]
+				.filter(Boolean)
+				.some((value) => String(value).toLowerCase().includes(needle));
+		});
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [audits, query, zoneFilter, reviewerFilter]);
+
 	const groups = useMemo(
 		() =>
-			groupApprovalQueue(audits, {
+			groupApprovalQueue(visibleAudits, {
 				noReviewer: text.noReviewer,
 				noZone: text.noZone,
 			}),
-		[audits],
+		[visibleAudits],
 	);
 	const selectedItems = useMemo(
-		() => audits.filter((audit) => selectedIds.has(audit.id)),
-		[audits, selectedIds],
+		() => visibleAudits.filter((audit) => selectedIds.has(audit.id)),
+		[visibleAudits, selectedIds],
 	);
+	const allVisibleSelected =
+		visibleAudits.length > 0 && selectedItems.length === visibleAudits.length;
+	const toggleAllVisible = () =>
+		setSelectedIds((current) => {
+			const next = new Set(current);
+			for (const audit of visibleAudits) {
+				if (allVisibleSelected) next.delete(audit.id);
+				else next.add(audit.id);
+			}
+			return next;
+		});
 	const inRemarksStep = decision !== null;
 
 	const toggle = (auditId: string) =>
@@ -225,6 +291,50 @@ export default function ApprovalBulkPanel({
 
 					{audits.length === 0 ? (
 						<p className="approval-bulk-empty">{emptyTitle}</p>
+					) : (
+						<div className="approval-bulk-filters">
+							<SearchInput
+								value={query}
+								onChange={setQuery}
+								placeholder={text.searchPlaceholder}
+								containerClassName="approval-bulk-search"
+							/>
+							<SelectInput
+								name="approval-zone"
+								aria-label={text.zoneLabel}
+								options={zoneOptions}
+								value={
+									zoneOptions.find((option) => option.value === zoneFilter) ??
+									zoneOptions[0]
+								}
+								onChange={(option) => setZoneFilter(option?.value ?? ALL)}
+							/>
+							<SelectInput
+								name="approval-reviewer"
+								aria-label={text.reviewerLabel}
+								options={reviewerOptions}
+								value={
+									reviewerOptions.find(
+										(option) => option.value === reviewerFilter,
+									) ?? reviewerOptions[0]
+								}
+								onChange={(option) => setReviewerFilter(option?.value ?? ALL)}
+							/>
+							<Button
+								type="button"
+								text={allVisibleSelected ? text.clearSelection : text.selectAll}
+								appearance="standard"
+								variant="outline"
+								disabled={visibleAudits.length === 0}
+								onClick={toggleAllVisible}
+							/>
+						</div>
+					)}
+
+					{audits.length > 0 && visibleAudits.length === 0 ? (
+						<p className="approval-bulk-empty" role="status">
+							{text.noMatch}
+						</p>
 					) : null}
 
 					{groups.map((group) => {
@@ -268,14 +378,19 @@ export default function ApprovalBulkPanel({
 													{item.location ? ` · ${item.location}` : ""}
 												</span>
 											</label>
-											<span>{formatPeriodLabel(item.period)}</span>
-											<span>Due {formatDue(item.dueAt)}</span>
-											<span>{formatScore(item)}</span>
+											<span className="approval-bulk-meta">
+												{formatPeriodLabel(item.period)}
+											</span>
+											<span className="approval-bulk-meta">
+												Due {formatDue(item.dueAt)}
+											</span>
+											<span className="approval-bulk-score">{formatScore(item)}</span>
 											<Button
 												type="button"
 												text={text.open}
 												appearance="standard"
 												variant="outline"
+												className="approval-bulk-open"
 												onClick={() => onOpen(item.id)}
 											/>
 										</li>
@@ -285,9 +400,9 @@ export default function ApprovalBulkPanel({
 						);
 					})}
 
-					{selectedIds.size > 0 ? (
+					{selectedItems.length > 0 ? (
 						<div className="approval-bulk-bar" role="toolbar">
-							<span>{formatCycleMessage(text.selected, { count: selectedIds.size })}</span>
+							<span>{formatCycleMessage(text.selected, { count: selectedItems.length })}</span>
 							<Button
 								type="button"
 								text={text.clearSelection}

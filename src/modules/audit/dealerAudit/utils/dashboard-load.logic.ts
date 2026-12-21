@@ -490,3 +490,307 @@ export const getDealerLoadZones = (
 export const flattenDealerRows = (
 	zones: readonly DealerLoadZone[],
 ): DealerLoadRow[] => zones.flatMap((zone) => zone.offices.flatMap((o) => o.rows));
+
+// ── Reviewer summaries (dashboard card and reviewer tracker) ──────────
+
+export interface ReviewerSummary {
+	/** Reviewer id, or UNASSIGNED_REVIEWER_KEY. */
+	key: string;
+	/** Null on the unassigned row. */
+	reviewerName: string | null;
+	/** Audits not yet closed. */
+	open: number;
+	/** Every audit assigned to this reviewer, open or closed. */
+	total: number;
+	/** Distinct dealerships (outlets) assigned. */
+	outlets: number;
+	/** Zones covered, A to Z. */
+	zones: string[];
+	pastDue: number;
+	/** Soonest dated open audit, or null when none has a due date. */
+	nextDue: DealerAuditListItem | null;
+	/** Every audit for this reviewer, soonest due first. */
+	audits: DealerAuditListItem[];
+}
+
+const buildReviewerSummary = (
+	key: string,
+	reviewerName: string | null,
+	audits: DealerAuditListItem[],
+	now: Date,
+): ReviewerSummary => {
+	const sorted = [...audits].sort(compareDueAt);
+	const open = sorted.filter(isOpenAudit);
+	return {
+		key,
+		reviewerName,
+		open: open.length,
+		total: sorted.length,
+		outlets: new Set(sorted.map((audit) => audit.dealerId)).size,
+		zones: [
+			...new Set(sorted.flatMap((audit) => (audit.zone ? [audit.zone] : []))),
+		].sort((a, b) => a.localeCompare(b)),
+		pastDue: open.filter((audit) => isPastDue(audit, now)).length,
+		nextDue: open.find((audit) => audit.dueAt !== null) ?? null,
+		audits: sorted,
+	};
+};
+
+/**
+ * One row per reviewer who has any audit in the list, busiest (most open) first.
+ * Unlike getReviewerLoadRows, a reviewer with nothing open is still listed, so
+ * the full team is visible. Open audits with no reviewer get a row first.
+ */
+export const getReviewerSummaries = (
+	items: readonly DealerAuditListItem[],
+	now: Date = new Date(),
+): ReviewerSummary[] => {
+	const groups = new Map<
+		string,
+		{ name: string; audits: DealerAuditListItem[] }
+	>();
+	const unassigned: DealerAuditListItem[] = [];
+
+	for (const item of items) {
+		const reviewer = item.assignedReviewer;
+		if (!reviewer) {
+			if (isOpenAudit(item)) unassigned.push(item);
+			continue;
+		}
+		const group = groups.get(reviewer.id) ?? { name: reviewer.name, audits: [] };
+		group.audits.push(item);
+		groups.set(reviewer.id, group);
+	}
+
+	const rows = [...groups.entries()]
+		.map(([key, group]) =>
+			buildReviewerSummary(key, group.name, group.audits, now),
+		)
+		.sort(
+			(a, b) =>
+				b.open - a.open ||
+				(a.reviewerName ?? "").localeCompare(b.reviewerName ?? ""),
+		);
+
+	if (unassigned.length === 0) return rows;
+	return [
+		buildReviewerSummary(UNASSIGNED_REVIEWER_KEY, null, unassigned, now),
+		...rows,
+	];
+};
+
+// ── Dealer rows for the dashboard card and dealer tracker ─────────────
+
+export type OfficeFilter = "ALL" | DealerFacilityType;
+
+/** Dealers needing attention first: past due, then soonest due, closed last. */
+export const sortDealerRowsByUrgency = (
+	rows: readonly DealerLoadRow[],
+): DealerLoadRow[] =>
+	[...rows].sort((a, b) => {
+		const aOpen = a.open > 0 ? 0 : 1;
+		const bOpen = b.open > 0 ? 0 : 1;
+		if (aOpen !== bOpen) return aOpen - bOpen;
+		if (a.pastDue !== b.pastDue) return b.pastDue - a.pastDue;
+		return (
+			compareDueAt(a.primary, b.primary) ||
+			a.dealerName.localeCompare(b.dealerName)
+		);
+	});
+
+/** Counts for the All / HO / BO toggle, taken before the toggle is applied. */
+export const countByOffice = (
+	rows: readonly DealerLoadRow[],
+): Record<OfficeFilter, number> => ({
+	ALL: rows.length,
+	HEAD_OFFICE: rows.filter((row) => row.facilityType === "HEAD_OFFICE").length,
+	BRANCH_OFFICE: rows.filter((row) => row.facilityType === "BRANCH_OFFICE")
+		.length,
+});
+
+export const filterDealerRowsByOffice = (
+	rows: readonly DealerLoadRow[],
+	office: OfficeFilter,
+): DealerLoadRow[] =>
+	office === "ALL" ? [...rows] : rows.filter((row) => row.facilityType === office);
+
+/** Matches dealer name, code, location, zone or reviewer name. */
+export const searchDealerRows = (
+	rows: readonly DealerLoadRow[],
+	query: string,
+): DealerLoadRow[] => {
+	const needle = query.trim().toLowerCase();
+	if (!needle) return [...rows];
+	return rows.filter((row) =>
+		[row.dealerName, row.dealerCode, row.location, row.zone, ...row.reviewers]
+			.filter((part): part is string => Boolean(part))
+			.some((part) => part.toLowerCase().includes(needle)),
+	);
+};
+
+// ── Audit cycles (audit listing and cycle details) ────────────────────
+
+export interface CycleReviewerRow {
+	/** Reviewer id, or UNASSIGNED_REVIEWER_KEY. */
+	key: string;
+	reviewerName: string | null;
+	/** Dealers this reviewer covers in the cycle. */
+	dealers: number;
+	zones: string[];
+	open: number;
+	pastDue: number;
+}
+
+export interface AuditCycleSummary {
+	/** Cycle id, or a label-based key for audits that pre-date cycles. */
+	key: string;
+	name: string;
+	period: DealerAuditListItem["period"];
+	templateNames: string[];
+	launchedAt: string | null;
+	dueAt: string | null;
+	audits: DealerAuditListItem[];
+	/** Distinct dealerships in the cycle. */
+	dealers: number;
+	headOffice: number;
+	branchOffice: number;
+	open: number;
+	closed: number;
+	pastDue: number;
+	unassigned: number;
+	reviewers: CycleReviewerRow[];
+	/** Audits per stage, every stage present. */
+	stages: Record<AuditStage, number>;
+	status: "ACTIVE" | "CLOSED";
+}
+
+export const LEGACY_CYCLE_PREFIX = "legacy:";
+
+const cycleKeyOf = (audit: DealerAuditListItem): string =>
+	audit.cycleId ??
+	`${LEGACY_CYCLE_PREFIX}${audit.period.type}-${audit.period.year}-${audit.period.quarter ?? 0}`;
+
+const latestDueAt = (audits: readonly DealerAuditListItem[]): string | null => {
+	let best: string | null = null;
+	for (const audit of audits) {
+		if (audit.dueAt && (best === null || audit.dueAt > best)) best = audit.dueAt;
+	}
+	return best;
+};
+
+const buildCycleSummary = (
+	key: string,
+	audits: DealerAuditListItem[],
+	now: Date,
+	formatPeriod: (period: DealerAuditListItem["period"]) => string,
+): AuditCycleSummary => {
+	const sorted = [...audits].sort(compareDueAt);
+	const head = sorted[0];
+	const open = sorted.filter((audit) => getAuditStage(audit.status) !== "CLOSED");
+	const stages = Object.fromEntries(
+		AUDIT_STAGE_ORDER.map((stage) => [stage, 0]),
+	) as Record<AuditStage, number>;
+	for (const audit of sorted) stages[getAuditStage(audit.status)] += 1;
+
+	const templateNames = [...new Set(sorted.map((audit) => audit.templateName))];
+	const byReviewer = new Map<
+		string,
+		{ name: string | null; audits: DealerAuditListItem[] }
+	>();
+	for (const audit of sorted) {
+		const reviewer = audit.assignedReviewer;
+		const id = reviewer?.id ?? UNASSIGNED_REVIEWER_KEY;
+		const group = byReviewer.get(id) ?? {
+			name: reviewer?.name ?? null,
+			audits: [],
+		};
+		group.audits.push(audit);
+		byReviewer.set(id, group);
+	}
+	const reviewers = [...byReviewer.entries()]
+		.map(([id, group]): CycleReviewerRow => ({
+			key: id,
+			reviewerName: group.name,
+			dealers: new Set(group.audits.map((audit) => audit.dealerId)).size,
+			zones: [
+				...new Set(
+					group.audits.flatMap((audit) => (audit.zone ? [audit.zone] : [])),
+				),
+			].sort((a, b) => a.localeCompare(b)),
+			open: group.audits.filter((audit) => getAuditStage(audit.status) !== "CLOSED")
+				.length,
+			pastDue: group.audits.filter((audit) => isPastDue(audit, now)).length,
+		}))
+		.sort((a, b) => {
+			if (a.reviewerName === null) return -1;
+			if (b.reviewerName === null) return 1;
+			return a.reviewerName.localeCompare(b.reviewerName);
+		});
+
+	const period = head.period;
+	return {
+		key,
+		name:
+			head.cycleName ??
+			`${formatPeriod(period)} · ${templateNames[0] ?? ""}`.replace(/ · $/, ""),
+		period,
+		templateNames,
+		launchedAt: head.cycleLaunchedAt ?? null,
+		dueAt: head.cycleDueAt ?? latestDueAt(sorted),
+		audits: sorted,
+		dealers: new Set(sorted.map((audit) => audit.dealerId)).size,
+		headOffice: sorted.filter((audit) => audit.facilityType === "HEAD_OFFICE")
+			.length,
+		branchOffice: sorted.filter(
+			(audit) => audit.facilityType === "BRANCH_OFFICE",
+		).length,
+		open: open.length,
+		closed: sorted.length - open.length,
+		pastDue: sorted.filter((audit) => isPastDue(audit, now)).length,
+		unassigned: open.filter((audit) => !audit.assignedReviewer).length,
+		reviewers,
+		stages,
+		status: open.length > 0 ? "ACTIVE" : "CLOSED",
+	};
+};
+
+/**
+ * Groups the audit list into cycles. Active cycles come first, soonest due
+ * first; closed cycles follow, newest first. Audits that pre-date cycles are
+ * grouped by period so they still appear.
+ */
+export const getAuditCycles = (
+	items: readonly DealerAuditListItem[],
+	formatPeriod: (period: DealerAuditListItem["period"]) => string,
+	now: Date = new Date(),
+): AuditCycleSummary[] => {
+	const groups = new Map<string, DealerAuditListItem[]>();
+	for (const item of items) {
+		const key = cycleKeyOf(item);
+		const bucket = groups.get(key);
+		if (bucket) bucket.push(item);
+		else groups.set(key, [item]);
+	}
+	const cycles = [...groups.entries()].map(([key, audits]) =>
+		buildCycleSummary(key, audits, now, formatPeriod),
+	);
+	const dueMs = (cycle: AuditCycleSummary): number =>
+		cycle.dueAt ? Date.parse(cycle.dueAt) : Number.POSITIVE_INFINITY;
+	return cycles.sort((a, b) => {
+		if (a.status !== b.status) return a.status === "ACTIVE" ? -1 : 1;
+		return a.status === "ACTIVE" ? dueMs(a) - dueMs(b) : dueMs(b) - dueMs(a);
+	});
+};
+
+export const matchesCycleSearch = (
+	cycle: AuditCycleSummary,
+	query: string,
+	formatPeriod: (period: DealerAuditListItem["period"]) => string,
+): boolean => {
+	const needle = query.trim().toLowerCase();
+	if (!needle) return true;
+	return [cycle.name, formatPeriod(cycle.period), ...cycle.templateNames]
+		.join(" ")
+		.toLowerCase()
+		.includes(needle);
+};

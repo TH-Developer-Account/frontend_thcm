@@ -33,6 +33,15 @@ const DealerUsersPage = lazy(
 const AuditTrackerPage = lazy(
 	() => import("../modules/audit/dealerAudit/pages/AuditTrackerPage"),
 );
+const ReviewerTrackerPage = lazy(
+	() => import("../modules/audit/dealerAudit/pages/ReviewerTrackerPage"),
+);
+const DealerTrackerPage = lazy(
+	() => import("../modules/audit/dealerAudit/pages/DealerTrackerPage"),
+);
+const AuditCycleDetailPage = lazy(
+	() => import("../modules/audit/dealerAudit/pages/AuditCycleDetailPage"),
+);
 const MyAuditsPage = lazy(
 	() => import("../modules/audit/dealerAudit/pages/MyAuditsPage"),
 );
@@ -111,6 +120,18 @@ export default function DealerAuditRoutes() {
 			<Route
 				path={toRelativePath(DEALER_AUDIT_ROUTES.tracker)}
 				element={guarded("canViewTracker", <AuditTrackerPage />)}
+			/>
+			<Route
+				path={toRelativePath(DEALER_AUDIT_ROUTES.trackerByDealer)}
+				element={guarded("canViewTracker", <DealerTrackerPage />)}
+			/>
+			<Route
+				path={toRelativePath(DEALER_AUDIT_ROUTES.trackerByReviewer)}
+				element={guarded("canViewTracker", <ReviewerTrackerPage />)}
+			/>
+			<Route
+				path={toRelativePath(DEALER_AUDIT_ROUTES.cycles.detailPattern)}
+				element={guarded("canViewAllAudits", <AuditCycleDetailPage />)}
 			/>
 			<Route
 				path={toRelativePath(DEALER_AUDIT_ROUTES.dealerUsers)}

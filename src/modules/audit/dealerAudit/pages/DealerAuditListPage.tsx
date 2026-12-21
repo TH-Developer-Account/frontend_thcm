@@ -6,7 +6,7 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import { Plus } from "lucide-react";
-import { useMemo } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import Button from "../../../../components/common/Button";
@@ -34,6 +34,12 @@ import { useDealerAuditList } from "../hooks/useDealerAudits";
 import { useDealerAuditSession } from "../hooks/useDealerAuditAccess";
 import { useDealerAuditListParams } from "../hooks/useDealerAuditListParams";
 import Card from "../../../../components/common/Card";
+import { FilterTabs } from "../../../../components/ui/FilterTabs";
+import { adminLoadContent } from "../content/admin-load.content.ts";
+
+const AuditCycleList = lazy(() => import("../components/AuditCycleList"));
+
+type ListView = "cycles" | "audits";
 
 const text = content.ui.list;
 const ALL_VALUE = "";
@@ -71,6 +77,11 @@ export default function DealerAuditListPage() {
 	const { permissions } = useDealerAuditSession();
 	const params = useDealerAuditListParams();
 	const audits = useDealerAuditList(params.listParams);
+	// Admins and audit managers land on the cycle view; the dealer audits view
+	// below it is the same listing every other role gets.
+	const canSeeCycles = permissions.canViewAllAudits;
+	const [view, setView] = useState<ListView>("cycles");
+	const activeView: ListView = canSeeCycles ? view : "audits";
 
 	const statusOptions = useMemo<FilterOption[]>(
 		() => [
@@ -195,6 +206,46 @@ export default function DealerAuditListPage() {
 				subtitleText={text.subtitle}
 			></PageHeader>
 
+			{canSeeCycles ? (
+				<FilterTabs<ListView>
+					ariaLabel={adminLoadContent.cycles.tabs.ariaLabel}
+					value={view}
+					onChange={setView}
+					items={[
+						{ value: "cycles", label: adminLoadContent.cycles.tabs.cycles },
+						{ value: "audits", label: adminLoadContent.cycles.tabs.audits },
+					]}
+				/>
+			) : null}
+
+			{activeView === "cycles" ? (
+				<Card
+					variant="outlined"
+					padding="default"
+					actions={
+						permissions.canCreateAudit ? (
+							<Button
+								type="button"
+								text={text.create}
+								Icon={Plus}
+								appearance="standard"
+								variant="brand"
+								onClick={() => navigate(DEALER_AUDIT_ROUTES.cycles.create)}
+							/>
+						) : null
+					}
+				>
+					<Suspense
+						fallback={
+							<p role="status" className="py-6 text-center text-sm text-fg-secondary">
+								{adminLoadContent.cards.loading}
+							</p>
+						}
+					>
+						<AuditCycleList />
+					</Suspense>
+				</Card>
+			) : (
 			<Card
 				actions={
 					permissions.canCreateAudit ? (
@@ -387,6 +438,7 @@ export default function DealerAuditListPage() {
 					) : null}
 				</div>
 			</Card>
+			)}
 		</PageSectionLayout>
 	);
 }
