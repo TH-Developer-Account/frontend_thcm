@@ -14,15 +14,14 @@ import { Badge } from "../../../../components/common/Badge";
 import Button from "../../../../components/common/Button";
 import Card from "../../../../components/common/Card";
 import { SearchInput } from "../../../../components/forms/SearchInput";
-import SelectInput from "../../../../components/forms/SelectInput";
+import FilterDropdown, {
+	type FilterSection,
+} from "../../../../components/common/FilterDropdown";
 import { CardEmpty } from "../../../../components/ui/CardSkeleton";
 import { FilterTabs } from "../../../../components/ui/FilterTabs";
 import { PageHeader } from "../../../../components/ui/PageHeader";
 import PageSectionLayout from "../../../../layout/PageSectionLayout";
-import {
-	AuditMiniList,
-	FOCUS_OPTIONS,
-} from "../components/AdminLoadCards";
+import { AuditMiniList, FOCUS_OPTIONS } from "../components/AdminLoadCards";
 import { AuditLoadTable } from "../components/AuditLoadTables";
 import { adminLoadContent as L } from "../content/admin-load.content.ts";
 import {
@@ -55,6 +54,12 @@ const SORT_OPTIONS: { value: SortKey; label: string }[] = [
 	{ value: "name", label: T.sort.name },
 ];
 
+type ReviewerFilters = {
+	zone: string;
+	focus: AuditFocus;
+	sort: SortKey;
+};
+
 const sortReviewers = (
 	rows: readonly ReviewerSummary[],
 	sort: SortKey,
@@ -86,9 +91,12 @@ export default function ReviewerTrackerPage() {
 
 	const rows = useMemo(() => {
 		const now = new Date();
-		const filtered = filterLoadAudits(audits.items, { query, zone, focus }, now);
-		const scoped =
-			scope === "OPEN" ? filtered.filter(isOpenAudit) : filtered;
+		const filtered = filterLoadAudits(
+			audits.items,
+			{ query, zone, focus },
+			now,
+		);
+		const scoped = scope === "OPEN" ? filtered.filter(isOpenAudit) : filtered;
 		return sortReviewers(getReviewerSummaries(scoped, now), sort);
 	}, [audits.items, query, zone, focus, sort, scope]);
 
@@ -106,10 +114,51 @@ export default function ReviewerTrackerPage() {
 		[audits.items],
 	);
 
+	// Zone, show and sort live in one filter panel next to the search.
+	const filterSections = useMemo<FilterSection<ReviewerFilters>[]>(
+		() => [
+			{
+				type: "radio",
+				key: "zone",
+				label: L.filters.zoneLabel,
+				options: zoneOptions,
+				columns: 1,
+			},
+			{
+				type: "radio",
+				key: "focus",
+				label: L.filters.focusLabel,
+				options: FOCUS_OPTIONS,
+				columns: 1,
+			},
+			{
+				type: "radio",
+				key: "sort",
+				label: T.sortLabel,
+				options: SORT_OPTIONS,
+				columns: 1,
+			},
+		],
+		[zoneOptions],
+	);
+	const handleFilterChange = (updated: Partial<ReviewerFilters>): void => {
+		if (updated.zone !== undefined) setZone(updated.zone);
+		if (updated.focus !== undefined) setFocus(updated.focus);
+		if (updated.sort !== undefined) setSort(updated.sort);
+	};
+	const clearFilterPanel = (): void => {
+		setZone(ALL_ZONES);
+		setFocus("ALL");
+		setSort("open");
+	};
+	const activeFilterCount =
+		(zone !== ALL_ZONES ? 1 : 0) +
+		(focus !== "ALL" ? 1 : 0) +
+		(sort !== "open" ? 1 : 0);
+
 	const searching = query.trim() !== "";
 	const isOpen = (key: string, index: number): boolean =>
-		searching ||
-		(openKeys === null ? index === 0 : openKeys.includes(key));
+		searching || (openKeys === null ? index === 0 : openKeys.includes(key));
 	const toggle = (key: string): void => {
 		const current = openKeys ?? (rows[0] ? [rows[0].key] : []);
 		setOpenKeys(
@@ -136,38 +185,10 @@ export default function ReviewerTrackerPage() {
 				subtitleText={T.subtitle}
 			/>
 
-			<Card variant="outlined" padding="default">
-				<div className="flex flex-col gap-3">
-					<div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_10rem_14rem_12rem]">
-						<SearchInput
-							value={query}
-							onChange={setQuery}
-							placeholder={T.searchPlaceholder}
-						/>
-						<SelectInput
-							name="zone"
-							aria-label={L.filters.zoneLabel}
-							options={zoneOptions}
-							value={zoneOptions.find((o) => o.value === zone) ?? null}
-							onChange={(option) => setZone(option?.value ?? ALL_ZONES)}
-						/>
-						<SelectInput
-							name="focus"
-							aria-label={L.filters.focusLabel}
-							options={FOCUS_OPTIONS}
-							value={FOCUS_OPTIONS.find((o) => o.value === focus) ?? null}
-							onChange={(option) =>
-								setFocus((option?.value as AuditFocus | undefined) ?? "ALL")
-							}
-						/>
-						<SelectInput
-							name="sort"
-							aria-label={T.sortLabel}
-							options={SORT_OPTIONS}
-							value={SORT_OPTIONS.find((o) => o.value === sort) ?? null}
-							onChange={(option) => setSort(option?.value ?? "open")}
-						/>
-					</div>
+			<Card
+				variant="outlined"
+				padding="none"
+				title={
 					<FilterTabs<Scope>
 						ariaLabel={T.showClosed}
 						variant="soft"
@@ -177,9 +198,28 @@ export default function ReviewerTrackerPage() {
 							{ value: "OPEN", label: L.kpi.open.label },
 							{ value: "ALL", label: T.showClosed },
 						]}
+						className="border-b-0 mb-0"
 					/>
-				</div>
-			</Card>
+				}
+				actions={
+					<div className="flex w-full items-center gap-2">
+						<SearchInput
+							value={query}
+							onChange={setQuery}
+							placeholder={T.searchPlaceholder}
+							containerClassName="w-full"
+						/>
+						<FilterDropdown<ReviewerFilters>
+							filters={{ zone, focus, sort }}
+							sections={filterSections}
+							activeFilterCount={activeFilterCount}
+							onChange={handleFilterChange}
+							onClearAll={clearFilterPanel}
+						/>
+					</div>
+				}
+				headerClassName="pb-0"
+			/>
 
 			{audits.isError ? (
 				<Alert
@@ -249,11 +289,7 @@ export default function ReviewerTrackerPage() {
 								{expanded ? (
 									<div id={panelId} className="mt-3 border-t border-line pt-3">
 										{row.audits.length === 0 ? (
-											<CardEmpty
-												Icon={Eye}
-												align="center"
-												title={T.noAudits}
-											/>
+											<CardEmpty Icon={Eye} align="center" title={T.noAudits} />
 										) : (
 											<>
 												<div className="hidden md:block">

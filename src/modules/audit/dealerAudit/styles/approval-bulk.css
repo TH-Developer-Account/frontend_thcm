@@ -34,7 +34,10 @@
 
 .approval-bulk-row {
 	display: grid;
-	grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.8fr) auto;
+	grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr) minmax(0, 1fr) minmax(
+			0,
+			0.8fr
+		) auto;
 	align-items: center;
 	gap: var(--space-3);
 	padding: var(--space-3) var(--space-4);
@@ -63,7 +66,9 @@
 	box-shadow: 0 4px 16px rgb(8 35 74 / 0.12);
 }
 
-.approval-bulk-bar > span {
+/* Only the count label takes the free space. Button wrappers are also <span>s,
+   so a "> span" selector would spread the buttons apart. */
+.approval-bulk-count {
 	margin-right: auto;
 }
 
@@ -149,7 +154,8 @@
 		grid-template-columns: 1fr 1fr;
 	}
 
-	.approval-bulk-bar > span {
+	/* Count on its own row, Clear on its own row, Reject and Approve side by side. */
+	.approval-bulk-count {
 		grid-column: 1 / -1;
 		margin-right: 0;
 	}

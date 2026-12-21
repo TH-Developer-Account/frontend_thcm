@@ -114,6 +114,10 @@ export default function DealerAuditRoutes() {
 		<Routes>
 			{/* Role landing screens */}
 			<Route
+				index
+				element={<Navigate to={DEALER_AUDIT_ROUTES.dashboard} replace />}
+			/>
+			<Route
 				path={toRelativePath(DEALER_AUDIT_ROUTES.dashboard)}
 				element={guarded("canView", <DealerAuditDashboardPage />)}
 			/>

@@ -15,6 +15,7 @@ import TextareaInput from "../../../../components/forms/TextareaInput";
 import { AuditLogSection } from "../../../../components/ui/audit";
 import { MetricCard, MetricGrid } from "../../../../components/ui/MetricCard";
 import { PageHeader } from "../../../../components/ui/PageHeader";
+import type { PageNavigationProps } from "../../../../components/ui/PageNavigation/pageNavigation.types";
 import { StepProgress } from "../../../../components/ui/StepProgress";
 import PageSectionLayout from "../../../../layout/PageSectionLayout";
 import { getAuditActionErrorMessage } from "../../shared/audit-error.utils.ts";
@@ -88,6 +89,16 @@ export default function ApprovalPage() {
 	const goBackToQueue = (): void => {
 		void navigate(DEALER_AUDIT_ROUTES.approvals);
 	};
+	const navigation: PageNavigationProps = {
+		variant: "breadcrumbs",
+		ariaLabel: "Approval navigation",
+		breadcrumbs: [
+			{ label: "Home Screen", href: "/" },
+			{ label: "Approvals", href: DEALER_AUDIT_ROUTES.approvals },
+			{ label: text.approveTitle },
+		],
+		separator: "›",
+	};
 	const header = (
 		<PageHeader
 			headerText={text.approveTitle}
@@ -96,12 +107,7 @@ export default function ApprovalPage() {
 					? `${[audit.dealerName, audit.location].filter(Boolean).join(", ")} · ${formatPeriodLabel(audit.period)}`
 					: undefined
 			}
-			navigation={{
-				variant: "button",
-				direction: "back",
-				ariaLabel: text.back,
-				to: DEALER_AUDIT_ROUTES.approvals,
-			}}
+			navigation={navigation}
 		/>
 	);
 
@@ -233,24 +239,6 @@ export default function ApprovalPage() {
 						/>
 						<DeficiencyList items={items} showReviewerNote showEvidence />
 						<ScoreChangeList items={items} />
-
-						{permissions.canViewHistory ? (
-							<Card
-								variant="outlined"
-								accordion
-								defaultExpanded={false}
-								title={content.reports.auditTrail}
-								padding="compact"
-							>
-								<AuditLogSection
-									subjectType="DEALER_AUDIT_INSTANCE"
-									subjectId={audit.id}
-									entityName="dealer audit"
-									actionMessages={DEALER_AUDIT_ACTION_MESSAGES}
-									refreshKey={audit.status}
-								/>
-							</Card>
-						) : null}
 					</div>
 
 					<div className="audit-review-column">
@@ -285,6 +273,22 @@ export default function ApprovalPage() {
 								<div className="hidden sm:block">{actions}</div>
 							</div>
 						</Card>
+
+						{permissions.canViewHistory ? (
+							<Card
+								variant="outlined"
+								title={content.reports.auditTrail}
+								padding="compact"
+							>
+								<AuditLogSection
+									subjectType="DEALER_AUDIT_INSTANCE"
+									subjectId={audit.id}
+									entityName="dealer audit"
+									actionMessages={DEALER_AUDIT_ACTION_MESSAGES}
+									refreshKey={audit.status}
+								/>
+							</Card>
+						) : null}
 					</div>
 				</div>
 			</div>

@@ -253,11 +253,12 @@ export default function ApprovalBulkPanel({
 		}
 	};
 
-
 	const confirmLabel =
 		decision === "reject"
 			? formatCycleMessage(text.confirmReject, { count: selectedItems.length })
-			: formatCycleMessage(text.confirmApprove, { count: selectedItems.length });
+			: formatCycleMessage(text.confirmApprove, {
+					count: selectedItems.length,
+				});
 
 	return (
 		<div className="approval-bulk">
@@ -353,7 +354,10 @@ export default function ApprovalBulkPanel({
 										<span> · {group.zone}</span>
 									</div>
 									<span>
-										{group.items.length} · {formatCycleMessage(text.selected, { count: selectedInGroup })}
+										{group.items.length} ·{" "}
+										{formatCycleMessage(text.selected, {
+											count: selectedInGroup,
+										})}
 									</span>
 									<Button
 										type="button"
@@ -384,7 +388,9 @@ export default function ApprovalBulkPanel({
 											<span className="approval-bulk-meta">
 												Due {formatDue(item.dueAt)}
 											</span>
-											<span className="approval-bulk-score">{formatScore(item)}</span>
+											<span className="approval-bulk-score">
+												{formatScore(item)}
+											</span>
 											<Button
 												type="button"
 												text={text.open}
@@ -402,7 +408,11 @@ export default function ApprovalBulkPanel({
 
 					{selectedItems.length > 0 ? (
 						<div className="approval-bulk-bar" role="toolbar">
-							<span>{formatCycleMessage(text.selected, { count: selectedItems.length })}</span>
+							<span className="approval-bulk-count">
+								{formatCycleMessage(text.selected, {
+									count: selectedItems.length,
+								})}
+							</span>
 							<Button
 								type="button"
 								text={text.clearSelection}
@@ -431,7 +441,9 @@ export default function ApprovalBulkPanel({
 				<Card
 					variant="outlined"
 					padding="default"
-					title={decision === "reject" ? text.rejectSelected : text.approveSelected}
+					title={
+						decision === "reject" ? text.rejectSelected : text.approveSelected
+					}
 				>
 					<div className="approval-bulk-remarks">
 						<TextareaInput
@@ -452,7 +464,9 @@ export default function ApprovalBulkPanel({
 							<TextareaInput
 								key={item.id}
 								name={`approval-remark-${item.id}`}
-								label={formatCycleMessage(text.remarkFor, { dealer: item.dealerName })}
+								label={formatCycleMessage(text.remarkFor, {
+									dealer: item.dealerName,
+								})}
 								value={remarks[item.id] ?? ""}
 								onChange={(event) => {
 									const value = event.target.value;

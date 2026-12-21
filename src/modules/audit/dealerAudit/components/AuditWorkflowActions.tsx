@@ -62,7 +62,6 @@ const text = content.ui.actions;
 
 type OpenDialog =
 	| "SUBMIT_SELF"
-	| "START_REVIEW"
 	| "CLARIFICATION"
 	| "APPROVE"
 	| "REJECT"
@@ -241,7 +240,13 @@ export default function AuditWorkflowActions({
 	const close = (): void => setOpenDialog(null);
 
 	const { mutateAsync: submitAudit } = useSubmitAudit();
-	const { mutateAsync: startReview } = useStartReview();
+	const { mutateAsync: startReview, isPending: isStartingReview } =
+		useStartReview();
+	// One click: start the review and open the parameters, with no confirm step.
+	const handleStartReview = async () => {
+		await startReview(audit.id);
+		onOpenChecklist();
+	};
 	const { mutateAsync: raiseClarification } = useRaiseClarification();
 	const { mutateAsync: approveAudit } = useApproveAudit();
 	const { mutateAsync: rejectAudit } = useRejectAudit();
@@ -325,7 +330,8 @@ export default function AuditWorkflowActions({
 						Icon={Play}
 						appearance="standard"
 						variant="brand"
-						onClick={() => setOpenDialog("START_REVIEW")}
+						loading={isStartingReview}
+						onClick={() => void handleStartReview()}
 					/>
 				) : null}
 
@@ -438,18 +444,6 @@ export default function AuditWorkflowActions({
 				onClose={close}
 				onConfirm={async () => {
 					await submitAudit({ auditId: audit.id, version: audit.version });
-				}}
-			/>
-			<ConfirmActionDialog
-				open={openDialog === "START_REVIEW"}
-				title={text.confirm.startReviewTitle}
-				description={text.confirm.startReviewDescription}
-				confirmText={text.startReview}
-				onClose={close}
-				onConfirm={async () => {
-					await startReview(audit.id);
-					// Go straight to the parameters; no stop on the detail screen.
-					onOpenChecklist();
 				}}
 			/>
 			<RaiseClarificationDialog

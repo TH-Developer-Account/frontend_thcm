@@ -1,11 +1,11 @@
 // modules/audit/dealerAudit/pages/AdminAuditDashboard.tsx
 //
-// Admin / audit-manager landing page. KPIs, then two cards side by side:
-// reviewers with their load, and dealers with their current stage (All / HO /
-// BO). "View all" on each opens its tracker page. Below sit the needs-action
-// list, and on the right the due-date calendar and score distribution, one
-// below the other (stacked under the main column on small screens). Counts and
-// lists are computed in the browser from the audit list.
+// Admin / audit-manager landing page. KPIs on top. The main column has the
+// needs-action list (top 5, with See all) and the upcoming audits (next 30
+// days) side by side at the same height, then the reviewer and dealer load
+// cards. The right column has the due-date calendar, the status mix bar and
+// the score distribution. Counts and lists are computed in the browser from
+// the audit list.
 
 import {
 	AlertTriangle,
@@ -18,14 +18,16 @@ import {
 	ListChecks,
 	Plus,
 	UserCog,
-	Printer,
+	ArrowRight,
+	ExternalLink,
 } from "lucide-react";
-import { useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { Alert } from "../../../../components/common/Alert";
 import ActionMenu from "../../../../components/common/ActionMenu";
 import Button from "../../../../components/common/Button";
+import Badge from "../../../../components/common/Badge";
 import Card from "../../../../components/common/Card";
 import { CardEmpty } from "../../../../components/ui/CardSkeleton";
 import { MetricCard, MetricGrid } from "../../../../components/ui/MetricCard";
@@ -33,13 +35,26 @@ import { PageHeader } from "../../../../components/ui/PageHeader";
 import DetailPageLayout from "../../../../layout/DetailPageLayout";
 import PageSectionLayout from "../../../../layout/PageSectionLayout";
 import { getAuditActionErrorMessage } from "../../shared/audit-error.utils.ts";
-import { formatPercent } from "../../shared/execution/audit-execution.format.ts";
+import {
+	formatAuditDate,
+	formatPercent,
+	formatDaysDistance,
+} from "../../shared/execution/audit-execution.format.ts";
+import {
+	auditExecutionContent as executionContent,
+	formatAuditMessage,
+} from "../../shared/execution/audit-execution.content.ts";
 import {
 	canRemindAudit,
 	computeTrackerSummary,
 } from "../utils/dealer-cycle.logic.ts";
+import {
+	formatPeriodLabel,
+	getCalendarDaysUntil,
+} from "../utils/dealer-audit.sla.ts";
 import { useSendReminders } from "../hooks/useDealerCycle";
-import AuditCalendar from "../components/AuditCalendar";
+import AuditCalendar, { dayLabel } from "../components/AuditCalendar";
+import SimpleViewTable from "../../../../components/ui/tables/SimpleViewTable";
 import DonutChart, {
 	type DonutSlice,
 } from "../../shared/components/DonutChart";
@@ -50,15 +65,22 @@ import {
 import { adminLoadContent as load } from "../content/admin-load.content.ts";
 import {
 	buildScoreBands,
+	buildStatusMix,
 	countUnscoredAudits,
-	getDaysUntilDue,
 	getDueUrgency,
+	getUpcomingAudits,
 	getNeedsAction,
+	getStatusTone,
+	groupByDueDay,
+	localDayKey,
+	TONE_HEX,
 	SCORE_BAND_HEX,
+	STATUS_MIX_HEX,
 	UNSCORED_HEX,
 } from "../utils/admin-dashboard.logic.ts";
 import {
 	flattenDealerRows,
+	getAuditStage,
 	getDealerLoadZones,
 	getLoadSummary,
 	getReviewerSummaries,
@@ -66,6 +88,8 @@ import {
 import { ReassignReviewerDialog } from "../components/AuditWorkflowDialogs";
 import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes.ts";
 import {
+	getAuditStatusLabel,
+	getAuditWaitingOn,
 	isReportAvailableStatus,
 	isTerminalAuditStatus,
 } from "../utils/dealer-audit.status.ts";
@@ -73,12 +97,11 @@ import type { DealerAuditListItem } from "../types/dealer-audit.types.ts";
 import { useReassignReviewer } from "../hooks/useDealerAuditMutations";
 import { useAdminDashboardAudits } from "../hooks/useAdminDashboardAudits";
 import { useDealerAuditSession } from "../hooks/useDealerAuditAccess";
-import { AuditDueLabel } from "../components/AuditStatusBadge";
-import { AuditStageCell } from "../components/AuditLoadTables";
+import { AuditStatusCell } from "../components/AuditLoadTables";
 import { DealerLoadCard, ReviewerLoadCard } from "../components/AdminLoadCards";
 
-/** Needs-action rows visible before the list scrolls. */
-const NEEDS_ACTION_VISIBLE = 4;
+/** Needs-action rows shown on the dashboard. The rest are one click away. */
+const NEEDS_ACTION_LIMIT = 5;
 const DASH = content.common.dash;
 /** Right column width from 1024px up. Narrower than the layout default. */
 const SIDE_WIDTH = "20rem";
@@ -86,36 +109,23 @@ const SIDE_WIDTH = "20rem";
 const NAME_BUTTON =
 	"min-w-0 max-w-full break-words text-left font-semibold text-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
-/** A light mix of a colour into the card surface. */
-const tint = (color: string, percent: number): string =>
-	`color-mix(in srgb, ${color} ${percent}%, var(--color-bg-surface))`;
-
-/** Red for overdue or due today, amber for due in 1–2 days, grey otherwise. */
-const URGENCY_HEX = {
-	danger: "#dc2626",
-	warning: "#f59e0b",
-	neutral: "#94a3b8",
-} as const;
-
-type RowTone = keyof typeof URGENCY_HEX;
-
-const getRowTone = (audit: DealerAuditListItem, now: Date): RowTone => {
-	const urgency = getDueUrgency(audit, now);
-	if (urgency === "overdue" || getDaysUntilDue(audit.dueAt, now) === 0) {
-		return "danger";
-	}
-	return urgency === "soon" ? "warning" : "neutral";
+/** Row colour per stage, as in the approved design. */
+const STAGE_HEX: Record<ReturnType<typeof getAuditStage>, string> = {
+	NOT_STARTED: "#9CA3AF",
+	DEALER_FILLING: "#0891B2",
+	AWAITING_REVIEW: "#C2410C",
+	IN_REVIEW: "#2563EB",
+	DEALER_CLARIFICATION: "#B45309",
+	AWAITING_APPROVAL: "#7C3AED",
+	CLOSED: "#15803D",
 };
 
-/** Coloured left bar. Overdue and due-today rows also get a light red wash. */
-const needsRowStyle = (tone: RowTone): CSSProperties => {
-	const color = URGENCY_HEX[tone];
-	return {
-		borderLeft: `4px solid ${color}`,
-		borderRadius: "0 8px 8px 0",
-		...(tone === "danger" ? { backgroundColor: tint(color, 6) } : {}),
-	};
-};
+/** Audit row inside the day card: tinted, with a coloured left bar. */
+const DAY_ROW =
+	"flex w-full items-center justify-between gap-2 rounded-md border-l-[3px] px-2.5 py-2 text-left text-sm hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
+
+/** Overdue rows take the red regardless of stage. */
+const OVERDUE_HEX = "#B91C1C";
 
 function ListError({
 	message,
@@ -145,6 +155,9 @@ export default function AdminAuditDashboard() {
 	const [reassignTarget, setReassignTarget] =
 		useState<DealerAuditListItem | null>(null);
 	const [actionError, setActionError] = useState<string | null>(null);
+	const [selectedDay, setSelectedDay] = useState<string>(() =>
+		localDayKey(new Date()),
+	);
 
 	const listReady = !audits.isLoading && !audits.isError;
 	const canManage = permissions.canAssignAudit;
@@ -153,6 +166,7 @@ export default function AdminAuditDashboard() {
 	// Derived from the list. Recomputed when the list changes.
 	const derived = useMemo(() => {
 		const now = new Date();
+		const tracker = computeTrackerSummary(audits.items, now);
 		return {
 			now,
 			reviewers: getReviewerSummaries(audits.items, now),
@@ -161,9 +175,55 @@ export default function AdminAuditDashboard() {
 			needsAction: getNeedsAction(audits.items, now),
 			scoreBands: buildScoreBands(audits.items),
 			unscoredCount: countUnscoredAudits(audits.items),
-			average: computeTrackerSummary(audits.items, now).averageScorePercent,
+			tracker,
+			average: tracker.averageScorePercent,
+			upcoming: getUpcomingAudits(audits.items, now),
 		};
 	}, [audits.items]);
+
+	const dayGroups = useMemo(() => groupByDueDay(audits.items), [audits.items]);
+	const dayAudits = useMemo(
+		() => dayGroups.get(selectedDay) ?? [],
+		[dayGroups, selectedDay],
+	);
+	const dayStatusSlices: DonutSlice[] = useMemo(
+		() =>
+			buildStatusMix(computeTrackerSummary(dayAudits, new Date())).map(
+				(entry) => ({
+					key: entry.key,
+					label: content.statusMix.labels[entry.key],
+					value: entry.value,
+					color: STATUS_MIX_HEX[entry.key],
+				}),
+			),
+		[dayAudits],
+	);
+
+	/** Relative due text for a needs-action row: overdue, due today, or due in N days. */
+	const dueText = (audit: DealerAuditListItem): string => {
+		const days = getCalendarDaysUntil(audit.dueAt, derived.now);
+		if (days === null) return DASH;
+		if (days < 0) {
+			return formatAuditMessage(executionContent.due.overdueBy, {
+				distance: formatDaysDistance(days),
+			});
+		}
+		if (days === 0) return executionContent.due.dueToday;
+		return formatAuditMessage(executionContent.due.dueIn, {
+			distance: formatDaysDistance(days),
+		});
+	};
+
+	/** Badge tone for a due date: red when overdue, amber when due soon, blue otherwise. */
+	const dueTone = (
+		audit: DealerAuditListItem,
+	): "danger" | "warning" | "info" | "neutral" => {
+		if (!audit.dueAt) return "neutral";
+		const urgency = getDueUrgency(audit, derived.now);
+		if (urgency === "overdue") return "danger";
+		if (urgency === "soon") return "warning";
+		return "info";
+	};
 
 	const openAudit = (audit: DealerAuditListItem): void => {
 		// Some router versions type navigate() as returning Promise<void>;
@@ -278,16 +338,6 @@ export default function AdminAuditDashboard() {
 								/>
 							</div>
 						) : null}
-						<div className="no-print flex justify-end">
-							<Button
-								type="button"
-								text={load.report.saveAsPdf}
-								Icon={Printer}
-								appearance="standard"
-								variant="outline"
-								onClick={() => window.print()}
-							/>
-						</div>
 					</>
 				}
 			/>
@@ -341,84 +391,13 @@ export default function AdminAuditDashboard() {
 							/>
 						</MetricGrid>
 
-						<Card
-							variant="outlined"
-							padding="default"
-							title={content.needsAction.title}
-							actions={
-								listReady ? (
-									<span className="text-sm tabular-nums text-fg-secondary">
-										{derived.needsAction.length}
-									</span>
-								) : null
-							}
-						>
-							{audits.isLoading ? (
-								<p
-									role="status"
-									className="py-6 text-center text-sm text-fg-secondary"
-								>
-									{content.common.loading}
-								</p>
-							) : derived.needsAction.length === 0 ? (
-								<CardEmpty
-									Icon={CheckCircle2}
-									iconColor="var(--feedback-success-fg)"
-									align="center"
-									title={content.needsAction.empty}
-									description={content.needsAction.emptyHelp}
-								/>
-							) : (
-								<ul
-									className={`flex flex-col gap-2 ${
-										derived.needsAction.length > NEEDS_ACTION_VISIBLE
-											? "max-h-[22rem] overflow-y-auto pr-1"
-											: ""
-									}`}
-									tabIndex={
-										derived.needsAction.length > NEEDS_ACTION_VISIBLE
-											? 0
-											: undefined
-									}
-									aria-label={content.needsAction.title}
-								>
-									{derived.needsAction.map((audit) => (
-										<li
-											key={audit.id}
-											className="flex items-start justify-between gap-3 rounded-md border border-line bg-surface p-3"
-											style={needsRowStyle(getRowTone(audit, derived.now))}
-										>
-											<div className="flex min-w-0 flex-1 flex-col gap-1.5">
-												<div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-													<button
-														type="button"
-														className={NAME_BUTTON}
-														onClick={() => openAudit(audit)}
-													>
-														{audit.dealerName}
-													</button>
-													<AuditStageCell status={audit.status} />
-												</div>
-												<AuditDueLabel
-													status={audit.status}
-													dueAt={audit.dueAt}
-												/>
-											</div>
-											{renderRowActions(audit)}
-										</li>
-									))}
-								</ul>
-							)}
-						</Card>
-						{actionError ? <Alert variant="error" title={actionError} /> : null}
-
 						{audits.isError ? (
 							<ListError
 								message={audits.errorMessage}
 								onRetry={() => void audits.refetch()}
 							/>
 						) : (
-							<div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,22rem),1fr))] items-start gap-4">
+							<div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,22rem),1fr))] gap-4">
 								<ReviewerLoadCard
 									reviewers={derived.reviewers}
 									loading={audits.isLoading}
@@ -428,6 +407,7 @@ export default function AdminAuditDashboard() {
 								/>
 								<DealerLoadCard
 									rows={derived.dealerRows}
+									showFilters={false}
 									loading={audits.isLoading}
 									onViewAll={() =>
 										void navigate(DEALER_AUDIT_ROUTES.trackerByDealer)
@@ -438,6 +418,208 @@ export default function AdminAuditDashboard() {
 								/>
 							</div>
 						)}
+
+						{/* Needs action and upcoming audits side by side at the same height. Stacks when the main column is narrow. */}
+						<div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,30rem),1fr))] gap-4">
+							<Card
+								variant="default"
+								padding="default"
+								className="h-full [&>div]:flex [&>div]:flex-1 [&>div]:flex-col"
+								title={content.needsAction.title}
+								bodyClassName="flex flex-col"
+								// subtitle={content.needsAction.subtitle}
+								actions={
+									<>
+										<Button
+											type="button"
+											text={content.listTools.seeAll}
+											appearance="standard"
+											variant="outline"
+											Icon={ArrowRight}
+											iconPosition="right"
+											onClick={() =>
+												void navigate(DEALER_AUDIT_ROUTES.trackerByDealer)
+											}
+										/>
+									</>
+								}
+								footer={
+									<div className="flex items-center justify-between gap-3 text-sm">
+										<span className="text-fg-secondary">
+											{format(content.needsAction.showing, {
+												shown: Math.min(
+													NEEDS_ACTION_LIMIT,
+													derived.needsAction.length,
+												),
+												total: derived.needsAction.length,
+											})}
+										</span>
+									</div>
+								}
+							>
+								{audits.isLoading ? (
+									<p
+										role="status"
+										className="py-6 text-center text-sm text-fg-secondary"
+									>
+										{content.common.loading}
+									</p>
+								) : derived.needsAction.length === 0 ? (
+									<CardEmpty
+										Icon={CheckCircle2}
+										iconColor="var(--feedback-success-fg)"
+										align="center"
+										title={content.needsAction.empty}
+										description={content.needsAction.emptyHelp}
+									/>
+								) : (
+									<div className="flex min-h-0 flex-1 flex-col gap-2">
+										<ul
+											className="flex min-h-0 flex-1 flex-col gap-2"
+											aria-label={content.needsAction.title}
+										>
+											{derived.needsAction
+												.slice(0, NEEDS_ACTION_LIMIT)
+												.map((audit) => {
+													const overdue =
+														getDueUrgency(audit, derived.now) === "overdue";
+													const stage = getAuditStage(audit.status);
+													const waiting = getAuditWaitingOn(audit.status);
+													const hex = overdue ? OVERDUE_HEX : STAGE_HEX[stage];
+													return (
+														<li
+															key={audit.id}
+															className="grid min-h-[3rem] flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 rounded-lg border border-line border-l-4 bg-surface px-3 py-2 text-[13px] sm:grid-cols-[112px_minmax(0,1fr)_124px_40px] sm:gap-2 sm:py-0"
+															style={{ borderLeftColor: hex }}
+														>
+															<span
+																className="order-1 truncate font-semibold"
+																style={{ color: hex }}
+															>
+																{overdue
+																	? content.needsAction.overdue
+																	: load.stages[stage]}
+															</span>
+
+															<span className="order-3 truncate text-fg-secondary sm:order-2">
+																{waiting ? load.waitingOn[waiting] : DASH}
+															</span>
+															<span
+																className="order-2 min-w-0 sm:order-3"
+																title={formatAuditDate(audit.dueAt, DASH)}
+															>
+																<Badge
+																	text={dueText(audit)}
+																	variant={dueTone(audit)}
+																	size="sm"
+																	className="max-w-full whitespace-nowrap"
+																/>
+															</span>
+															<span className="order-4 flex justify-end">
+																<Button
+																	type="button"
+																	Icon={ExternalLink}
+																	size="sm"
+																	appearance="icon"
+																	variant="outline"
+																	aria-label={format(content.needsAction.open, {
+																		dealer: audit.dealerName,
+																	})}
+																	onClick={() => openAudit(audit)}
+																/>
+															</span>
+														</li>
+													);
+												})}
+										</ul>
+									</div>
+								)}
+							</Card>
+
+							{audits.isError ? null : (
+								<Card
+									variant="outlined"
+									padding="default"
+									className="h-full"
+									title={content.upcoming.title}
+									// subtitle={content.upcoming.tableLabel}
+									actions={
+										<Button
+											type="button"
+											text={content.listTools.seeAll}
+											appearance="standard"
+											variant="outline"
+											Icon={ArrowRight}
+											iconPosition="right"
+											onClick={() =>
+												void navigate(DEALER_AUDIT_ROUTES.trackerByDealer)
+											}
+										/>
+									}
+								>
+									<SimpleViewTable<DealerAuditListItem>
+										data={derived.upcoming}
+										getRowId={(audit) => audit.id}
+										loading={audits.isLoading}
+										emptyTitle={content.upcoming.empty}
+										emptyDescription=""
+										ariaLabel={content.upcoming.tableLabel}
+										columns={[
+											{
+												key: "due",
+												header: content.upcoming.columns.due,
+												width: "7rem",
+												render: (audit) => formatAuditDate(audit.dueAt, DASH),
+											},
+											{
+												key: "dealer",
+												header: content.upcoming.columns.dealer,
+												render: (audit) => (
+													<button
+														type="button"
+														className={NAME_BUTTON}
+														onClick={() => openAudit(audit)}
+													>
+														{audit.dealerName}
+													</button>
+												),
+											},
+											{
+												key: "period",
+												className: "hidden md:table-cell",
+												header: content.upcoming.columns.period,
+												width: "8rem",
+												render: (audit) => formatPeriodLabel(audit.period),
+											},
+											{
+												key: "status",
+												header: content.upcoming.columns.status,
+												render: (audit) => (
+													<AuditStatusCell status={audit.status} />
+												),
+											},
+											{
+												key: "reviewer",
+												className: "hidden md:table-cell",
+												header: content.upcoming.columns.reviewer,
+												render: (audit) =>
+													audit.assignedReviewer?.name ??
+													content.upcoming.noReviewer,
+											},
+											{
+												key: "actions",
+												header: "",
+												align: "right",
+												width: "4.5rem",
+												render: (audit) => renderRowActions(audit),
+											},
+										]}
+									/>
+								</Card>
+							)}
+						</div>
+
+						{actionError ? <Alert variant="error" title={actionError} /> : null}
 					</DetailPageLayout.Main>
 
 					<DetailPageLayout.Side
@@ -454,7 +636,102 @@ export default function AdminAuditDashboard() {
 									errorMessage={audits.errorMessage}
 									onRetry={() => void audits.refetch()}
 									onOpenAudit={openAudit}
+									selectedKey={selectedDay}
+									onSelectDay={setSelectedDay}
+									showDayList={false}
 								/>
+							</Card>
+
+							<Card
+								variant="outlined"
+								padding="default"
+								title={dayLabel(selectedDay)}
+								actions={
+									<span className="text-sm tabular-nums text-fg-secondary">
+										{format(content.statusMix.total, {
+											count: dayAudits.length,
+										})}
+									</span>
+								}
+							>
+								{!listReady ? (
+									<p
+										role="status"
+										className="py-6 text-center text-sm text-fg-secondary"
+									>
+										{content.common.loading}
+									</p>
+								) : dayAudits.length === 0 ? (
+									<p className="py-6 text-center text-sm text-fg-secondary">
+										{content.calendar.dayEmpty}
+									</p>
+								) : (
+									<div className="flex flex-col gap-3">
+										<div
+											aria-hidden="true"
+											className="flex h-3.5 overflow-hidden rounded-full"
+										>
+											{dayStatusSlices
+												.filter((slice) => slice.value > 0)
+												.map((slice) => (
+													<div
+														key={slice.key}
+														title={`${slice.label}: ${slice.value}`}
+														style={{
+															flex: slice.value,
+															backgroundColor: slice.color,
+														}}
+													/>
+												))}
+										</div>
+										<ul
+											aria-label={content.statusMix.title}
+											className="grid grid-cols-1 gap-x-3 gap-y-1.5 text-sm sm:grid-cols-2"
+										>
+											{dayStatusSlices.map((slice) => (
+												<li
+													key={slice.key}
+													className="flex items-center justify-between gap-2"
+												>
+													<span className="flex min-w-0 items-center gap-1.5">
+														<span
+															aria-hidden="true"
+															className="h-2 w-2 shrink-0 rounded-full"
+															style={{ backgroundColor: slice.color }}
+														/>
+														<span className="truncate">{slice.label}</span>
+													</span>
+													<b className="tabular-nums">{slice.value}</b>
+												</li>
+											))}
+										</ul>
+										<ul className="flex flex-col gap-1.5 border-t border-line pt-3">
+											{dayAudits.map((audit) => {
+												const tone = getStatusTone(audit, derived.now);
+												return (
+													<li key={audit.id}>
+														<button
+															type="button"
+															className={DAY_ROW}
+															style={{
+																borderLeftColor: TONE_HEX[tone],
+																backgroundColor: `${TONE_HEX[tone]}0d`,
+															}}
+															onClick={() => openAudit(audit)}
+														>
+															<span className="truncate font-medium text-fg">
+																{audit.dealerName}
+															</span>
+															<span className="shrink-0 text-xs text-fg-secondary">
+																{getAuditStatusLabel(audit.status)}
+															</span>
+														</button>
+													</li>
+												);
+											})}
+										</ul>
+									</div>
+								)}
 							</Card>
 
 							<Card

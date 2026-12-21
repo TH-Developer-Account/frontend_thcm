@@ -108,9 +108,7 @@ export function StagePill({
 	const stage = getAuditStage(status);
 	return (
 		<Badge
-			text={
-				stage === "CLOSED" ? getAuditStatusLabel(status) : L.stages[stage]
-			}
+			text={stage === "CLOSED" ? getAuditStatusLabel(status) : L.stages[stage]}
 			variant={getAuditStatusBadgeVariant(status)}
 			size="sm"
 		/>
@@ -255,6 +253,8 @@ interface DealerLoadCardProps {
 	loading: boolean;
 	onViewAll: () => void;
 	onOpenAudit: (auditId: string) => void;
+	/** Office toggle and search. Dashboard hides them. */
+	showFilters?: boolean;
 }
 
 export function DealerLoadCard({
@@ -262,6 +262,7 @@ export function DealerLoadCard({
 	loading,
 	onViewAll,
 	onOpenAudit,
+	showFilters = true,
 }: DealerLoadCardProps) {
 	const [office, setOffice] = useState<OfficeFilter>("ALL");
 	const [query, setQuery] = useState("");
@@ -301,14 +302,16 @@ export function DealerLoadCard({
 				/>
 			}
 		>
-			<div className="mb-2 flex flex-col gap-2">
-				<OfficeToggle value={office} onChange={setOffice} counts={counts} />
-				<SearchInput
-					value={query}
-					onChange={setQuery}
-					placeholder={T.dealer.searchPlaceholder}
-				/>
-			</div>
+			{showFilters ? (
+				<div className="mb-2 flex flex-col gap-2">
+					<OfficeToggle value={office} onChange={setOffice} counts={counts} />
+					<SearchInput
+						value={query}
+						onChange={setQuery}
+						placeholder={T.dealer.searchPlaceholder}
+					/>
+				</div>
+			) : null}
 
 			{loading ? (
 				<p role="status" className="py-6 text-center text-sm text-fg-secondary">

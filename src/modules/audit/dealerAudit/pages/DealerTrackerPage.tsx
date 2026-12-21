@@ -15,7 +15,10 @@ import { Alert } from "../../../../components/common/Alert";
 import Button from "../../../../components/common/Button";
 import Card from "../../../../components/common/Card";
 import { SearchInput } from "../../../../components/forms/SearchInput";
-import SelectInput from "../../../../components/forms/SelectInput";
+import FilterDropdown, {
+	type FilterSection,
+} from "../../../../components/common/FilterDropdown";
+import { FilterTabs } from "../../../../components/ui/FilterTabs";
 import { CardEmpty } from "../../../../components/ui/CardSkeleton";
 import { PageHeader } from "../../../../components/ui/PageHeader";
 import DataTable from "../../../../components/ui/tables/DataTable/DataTable";
@@ -24,7 +27,6 @@ import {
 	AuditMiniList,
 	FOCUS_ORDER,
 	FOCUS_OPTIONS,
-	OfficeToggle,
 	StagePill,
 } from "../components/AdminLoadCards";
 import { officeTypeText } from "../components/AuditLoadTables";
@@ -67,6 +69,13 @@ const SORT_OPTIONS: { value: SortKey; label: string }[] = [
 	{ value: "due", label: T.sort.due },
 ];
 
+type DealerFilters = {
+	zone: string;
+	focus: AuditFocus;
+	reviewer: string;
+	sort: SortKey;
+};
+
 const toFocus = (value: string | null): AuditFocus =>
 	FOCUS_ORDER.find((focus) => focus === value) ?? "ALL";
 
@@ -107,6 +116,15 @@ export default function DealerTrackerPage() {
 	}, [audits.items, query, zone, focus, reviewer]);
 
 	const counts = useMemo(() => countByOffice(baseRows), [baseRows]);
+
+	const officeItems = (["ALL", "HEAD_OFFICE", "BRANCH_OFFICE"] as const).map(
+		(key) => ({
+			value: key,
+			label: L.cards.office[key],
+			count: counts[key],
+			badgeVariant: office === key ? ("brand" as const) : ("neutral" as const),
+		}),
+	);
 
 	const rows = useMemo(() => {
 		const byOffice = filterDealerRowsByOffice(baseRows, office);
@@ -153,6 +171,62 @@ export default function DealerTrackerPage() {
 				.map(([value, label]) => ({ value, label })),
 		];
 	}, [audits.items]);
+
+	// Zone, show, reviewer and sort live in one filter panel next to the search.
+	const filterSections = useMemo<FilterSection<DealerFilters>[]>(
+		() => [
+			{
+				type: "radio",
+				key: "zone",
+				label: L.filters.zoneLabel,
+				options: zoneOptions,
+				columns: 1,
+			},
+			{
+				type: "radio",
+				key: "focus",
+				label: L.filters.focusLabel,
+				options: FOCUS_OPTIONS,
+				columns: 1,
+			},
+			{
+				type: "radio",
+				key: "reviewer",
+				label: T.reviewerLabel,
+				options: reviewerOptions,
+				columns: 1,
+			},
+			{
+				type: "radio",
+				key: "sort",
+				label: T.sortLabel,
+				options: SORT_OPTIONS,
+				columns: 1,
+			},
+		],
+		[zoneOptions, reviewerOptions],
+	);
+	const handleFilterChange = (updated: Partial<DealerFilters>): void => {
+		if (updated.zone !== undefined) setZone(updated.zone);
+		if (updated.focus !== undefined) setFocus(updated.focus);
+		if (updated.reviewer !== undefined) setReviewer(updated.reviewer);
+		if (updated.sort !== undefined) {
+			setSort(updated.sort);
+			setTableSorting([]);
+		}
+	};
+	const clearFilterPanel = (): void => {
+		setZone(ALL_ZONES);
+		setFocus("ALL");
+		setReviewer(ALL_REVIEWERS);
+		setSort("urgency");
+		setTableSorting([]);
+	};
+	const activeFilterCount =
+		(zone !== ALL_ZONES ? 1 : 0) +
+		(focus !== "ALL" ? 1 : 0) +
+		(reviewer !== ALL_REVIEWERS ? 1 : 0) +
+		(sort !== "urgency" ? 1 : 0);
 
 	const hasFilters =
 		query.trim() !== "" ||
@@ -269,64 +343,35 @@ export default function DealerTrackerPage() {
 				subtitleText={T.subtitle}
 			/>
 
-			<Card variant="outlined" padding="default">
-				<div className="flex flex-col gap-3">
-					<div className="flex flex-wrap items-center justify-between gap-3">
-						<OfficeToggle value={office} onChange={setOffice} counts={counts} />
-						{!audits.isLoading ? (
-							<p className="text-sm text-fg-secondary" aria-live="polite">
-								{format(T.count, {
-									shown: rows.length,
-									total: counts.ALL,
-								})}
-							</p>
-						) : null}
-					</div>
-
-					<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_9rem_13rem_13rem_12rem]">
+			<Card
+				variant="outlined"
+				padding="default"
+				title={
+					<FilterTabs<OfficeFilter>
+						ariaLabel={L.cards.office.ariaLabel}
+						variant="soft"
+						value={office}
+						onChange={setOffice}
+						items={officeItems}
+						className="border-b-0 mb-0"
+					/>
+				}
+				actions={
+					<div className="flex w-full items-center gap-2">
 						<SearchInput
 							value={query}
 							onChange={setQuery}
 							placeholder={T.searchPlaceholder}
-							containerClassName="sm:col-span-2 lg:col-span-1"
+							containerClassName="min-w-[14rem]"
 						/>
-						<SelectInput
-							name="zone"
-							aria-label={L.filters.zoneLabel}
-							options={zoneOptions}
-							value={zoneOptions.find((o) => o.value === zone) ?? null}
-							onChange={(option) => setZone(option?.value ?? ALL_ZONES)}
+						<FilterDropdown<DealerFilters>
+							filters={{ zone, focus, reviewer, sort }}
+							sections={filterSections}
+							activeFilterCount={activeFilterCount}
+							onChange={handleFilterChange}
+							onClearAll={clearFilterPanel}
 						/>
-						<SelectInput
-							name="focus"
-							aria-label={L.filters.focusLabel}
-							options={FOCUS_OPTIONS}
-							value={FOCUS_OPTIONS.find((o) => o.value === focus) ?? null}
-							onChange={(option) =>
-								setFocus((option?.value as AuditFocus | undefined) ?? "ALL")
-							}
-						/>
-						<SelectInput
-							name="reviewer"
-							aria-label={T.reviewerLabel}
-							options={reviewerOptions}
-							value={reviewerOptions.find((o) => o.value === reviewer) ?? null}
-							onChange={(option) => setReviewer(option?.value ?? ALL_REVIEWERS)}
-						/>
-						<SelectInput
-							name="sort"
-							aria-label={T.sortLabel}
-							options={SORT_OPTIONS}
-							value={SORT_OPTIONS.find((o) => o.value === sort) ?? null}
-							onChange={(option) => {
-								setSort(option?.value ?? "urgency");
-								setTableSorting([]);
-							}}
-						/>
-					</div>
-
-					{hasFilters ? (
-						<div>
+						{hasFilters ? (
 							<Button
 								type="button"
 								text={T.clear}
@@ -335,7 +380,19 @@ export default function DealerTrackerPage() {
 								size="sm"
 								onClick={clearFilters}
 							/>
-						</div>
+						) : null}
+					</div>
+				}
+				headerClassName="pb-0"
+			>
+				<div className="flex flex-col gap-3">
+					{!audits.isLoading ? (
+						<p className="text-sm text-fg-secondary" aria-live="polite">
+							{format(T.count, {
+								shown: rows.length,
+								total: counts.ALL,
+							})}
+						</p>
 					) : null}
 
 					{audits.isError ? (

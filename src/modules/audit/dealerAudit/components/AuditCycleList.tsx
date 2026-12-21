@@ -1,20 +1,23 @@
 // modules/audit/dealerAudit/components/AuditCycleList.tsx
 //
-// The "Audit cycles" view of the audit listing: one row per launched cycle with
-// its period, due date, dealers, reviewers and progress. Opening a cycle goes
-// to its detail page. Search, status filter and sort run in the browser on the
-// audit list the dashboard already loads.
+// The body of the "Audit cycles" view: one row per launched cycle with its
+// period, due date, dealers, reviewers and progress. The listing page owns the
+// card, the tabs, the search and sort controls and the Create button, and
+// passes the search and sort values in here. Opening a cycle goes to its
+// detail page.
 
-import type { ColumnDef, SortingState } from "@tanstack/react-table";
+import type {
+	ColumnDef,
+	OnChangeFn,
+	SortingState,
+} from "@tanstack/react-table";
 import { CalendarDays, Layers } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { Alert } from "../../../../components/common/Alert";
 import { Badge } from "../../../../components/common/Badge";
 import Button from "../../../../components/common/Button";
-import SelectInput from "../../../../components/forms/SelectInput";
-import { SearchInput } from "../../../../components/forms/SearchInput";
 import { CardEmpty } from "../../../../components/ui/CardSkeleton";
 import DataTable from "../../../../components/ui/tables/DataTable/DataTable";
 import { formatAuditDate } from "../../shared/execution/audit-execution.format.ts";
@@ -31,20 +34,16 @@ import { formatPeriodLabel } from "../utils/dealer-audit.sla.ts";
 
 const T = L.cycles;
 
-type StatusFilter = "ALL" | "ACTIVE" | "CLOSED";
-type SortKey = "due" | "dealers" | "name";
+export type CycleStatusFilter = "ALL" | "ACTIVE" | "CLOSED";
+export type CycleSortKey = "due" | "dealers" | "name";
 
-const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
-	{ value: "ALL", label: T.statusAll },
-	{ value: "ACTIVE", label: T.statusActive },
-	{ value: "CLOSED", label: T.statusClosed },
-];
-
-const SORT_OPTIONS: { value: SortKey; label: string }[] = [
-	{ value: "due", label: T.sort.due },
-	{ value: "dealers", label: T.sort.dealers },
-	{ value: "name", label: T.sort.name },
-];
+interface AuditCycleListProps {
+	query: string;
+	status: CycleStatusFilter;
+	sort: CycleSortKey;
+	tableSorting: SortingState;
+	onTableSortingChange: OnChangeFn<SortingState>;
+}
 
 /** Closed share of a cycle as a labelled bar. */
 function CycleProgress({ cycle }: { cycle: AuditCycleSummary }) {
@@ -97,14 +96,15 @@ export function CycleDueText({ cycle }: { cycle: AuditCycleSummary }) {
 	);
 }
 
-export default function AuditCycleList() {
+export default function AuditCycleList({
+	query,
+	status,
+	sort,
+	tableSorting,
+	onTableSortingChange,
+}: AuditCycleListProps) {
 	const navigate = useNavigate();
 	const audits = useAdminDashboardAudits();
-
-	const [query, setQuery] = useState("");
-	const [status, setStatus] = useState<StatusFilter>("ALL");
-	const [sort, setSort] = useState<SortKey>("due");
-	const [tableSorting, setTableSorting] = useState<SortingState>([]);
 
 	const cycles = useMemo(
 		() => getAuditCycles(audits.items, formatPeriodLabel),
@@ -208,32 +208,6 @@ export default function AuditCycleList() {
 
 	return (
 		<div className="flex flex-col gap-3">
-			<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_12rem_13rem]">
-				<SearchInput
-					value={query}
-					onChange={setQuery}
-					placeholder={T.searchPlaceholder}
-					containerClassName="sm:col-span-2 lg:col-span-1"
-				/>
-				<SelectInput
-					name="cycle-status"
-					aria-label={T.statusLabel}
-					options={STATUS_OPTIONS}
-					value={STATUS_OPTIONS.find((o) => o.value === status) ?? null}
-					onChange={(option) => setStatus(option?.value ?? "ALL")}
-				/>
-				<SelectInput
-					name="cycle-sort"
-					aria-label={T.sortLabel}
-					options={SORT_OPTIONS}
-					value={SORT_OPTIONS.find((o) => o.value === sort) ?? null}
-					onChange={(option) => {
-						setSort(option?.value ?? "due");
-						setTableSorting([]);
-					}}
-				/>
-			</div>
-
 			{!audits.isLoading && !audits.isError ? (
 				<p className="text-sm text-fg-secondary" aria-live="polite">
 					{format(T.count, { shown: rows.length, total: cycles.length })}
@@ -270,7 +244,7 @@ export default function AuditCycleList() {
 							enablePagination
 							pageSize={10}
 							sorting={tableSorting}
-							onSortingChange={setTableSorting}
+							onSortingChange={onTableSortingChange}
 							getRowId={(cycle) => cycle.key}
 							onRowClick={openCycle}
 							ariaLabel={T.tabs.cycles}
@@ -278,7 +252,10 @@ export default function AuditCycleList() {
 						/>
 					</div>
 
-					<ul className="flex flex-col gap-3 md:hidden" aria-label={T.tabs.cycles}>
+					<ul
+						className="flex flex-col gap-3 md:hidden"
+						aria-label={T.tabs.cycles}
+					>
 						{rows.map((cycle) => (
 							<li key={cycle.key}>
 								<div className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">

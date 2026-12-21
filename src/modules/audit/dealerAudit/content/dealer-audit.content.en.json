@@ -159,7 +159,10 @@
 				"3": "Q3 (Sep–Dec)"
 			},
 			"filters": {
-				"status": "Status"
+				"status": "Status",
+				"year": "Year",
+				"quarter": "Quarter",
+				"zone": "Zone"
 			},
 			"clearFilters": "Clear filters",
 			"columns": {

@@ -137,10 +137,6 @@ export const adminLoadContent = {
 		failed: "Could not export this chart",
 	},
 
-	report: {
-		saveAsPdf: "Save as PDF",
-	},
-
 	// Dashboard cards: reviewers and dealers side by side.
 	cards: {
 		viewAll: "View all",
@@ -268,7 +264,8 @@ export const adminLoadContent = {
 		noMatch: "No cycles match these filters.",
 		loadError: "Could not load audit cycles.",
 		retry: "Try again",
-		legacyNote: "Audits created before cycles were tracked are grouped by period.",
+		legacyNote:
+			"Audits created before cycles were tracked are grouped by period.",
 
 		detail: {
 			notFound: "This audit cycle was not found.",
