@@ -81,6 +81,9 @@ export default function FactoryAuditListPage() {
           data={visibleInstances}
           columns={FACTORY_INSTANCE_COLUMNS}
           getRowId={(instance) => instance.id}
+          onRowClick={(instance) =>
+            navigate(FACTORY_AUDIT_ROUTES.instances.detail(instance.id))
+          }
           loading={isLoading}
           emptyTitle={
             hasActiveQuery ? text.emptyTitleFiltered : text.emptyTitle

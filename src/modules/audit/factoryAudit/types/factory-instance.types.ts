@@ -74,11 +74,11 @@ export interface FactoryAuditInstanceListItem {
 /**
  * Minimal vendor option for the Schedule Audit screen's selector.
  *
- * Sourced from Business Partner records (GET /business-partner — see
- * businessPartnerApi.list in admin/business-partners), not a dedicated
- * "vendor" or Supplier-listing endpoint — none exists. See
- * mapBusinessPartnerToVendorOption in factory-vendor.mappers.ts for the
- * conversion.
+ * Sourced from Business Partner records tagged isFactoryVendor (GET
+ * /business-partner?isFactoryVendor=true — see businessPartnerApi.list in
+ * admin/business-partners), not a dedicated "vendor" or Supplier-listing
+ * endpoint — none exists. See mapBusinessPartnerToVendorOption in
+ * factory-vendor.mappers.ts for the conversion.
  *
  * Deliberately carries no processCategory: template resolution for a
  * scheduled audit happens entirely server-side
@@ -86,12 +86,12 @@ export interface FactoryAuditInstanceListItem {
  * Supplier row keyed by vendorId), and this screen never reads or submits
  * that field today, so there is nothing here for this type to carry.
  *
- * @unconfirmed Business Partner and Supplier (the model
- * FactoryAuditInstance.vendorId actually references) are distinct Prisma
- * models with no confirmed link between them. Whatever id this dropdown
- * submits as vendorId must resolve to a real Supplier row server-side, or
- * scheduling fails with "Vendor not found" — reconciling that is a
- * backend contract question, not something this screen can fix.
+ * Resolved: Business Partner and Supplier are now linked —
+ * BusinessPartner.isFactoryVendor tagging provisions exactly one linked
+ * Supplier row (businessPartner.services.ts's provisionSupplierForVendor),
+ * and `id` here is that Supplier's id (not the BusinessPartner's), so it
+ * always resolves against FactoryAuditInstance.vendorId server-side. See
+ * mapBusinessPartnerToVendorOption, which reads partner.supplierId.
  */
 export interface FactoryVendorOption {
   id: string;

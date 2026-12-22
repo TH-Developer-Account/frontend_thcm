@@ -1,20 +1,24 @@
 // modules/audit/factoryAudit/factoryAudit.sidebar.tsx
 //
-// Mirrors dealerAudit.sidebar.tsx's pattern. Deliberately simpler: Factory
-// Audit has no role model (admin vs auditor vs reviewer) — isAdmin alone
-// drives both canManageTemplates and canScheduleAudits identically (see
-// factory-audit.permissions.ts) — so there's no MenuRole/hideFor concept
-// to replicate here, only the `show` permission gate.
+// Mirrors dealerAudit.sidebar.tsx's pattern. Simpler than Dealer's: the
+// admin screens (Audits, Templates) are still driven by isAdmin alone
+// (canManageTemplates/canScheduleAudits — see factory-audit.permissions.ts),
+// with no further admin-side role split. "My Audits" is the one item
+// gated on a different grant (canTakeAssignments, the Auditor module) —
+// still just the one `show` flag per item, no MenuRole/hideFor concept
+// needed.
 //
-// Restructured to match Dealer Audit's shape: Dashboard, then an Audits
-// group (Listing + Schedule Audit) and a Templates group (Listing +
-// Create), each gated on the one permission flag that governs it. Group
-// headers carry no `link` of their own (just icon + label + children) —
-// SidebarLayout only needs a `link` on a leaf item; a header with
-// children toggles open/closed on click.
+// Group headers carry no `link` of their own (just icon + label +
+// children) — SidebarLayout only needs a `link` on a leaf item; a header
+// with children toggles open/closed on click.
 
 import { useMemo } from "react";
-import { ClipboardCheck, ClipboardList, LayoutDashboard } from "lucide-react";
+import {
+  ClipboardCheck,
+  ClipboardList,
+  LayoutDashboard,
+  ListChecks,
+} from "lucide-react";
 
 import type { SidebarItem } from "../../../layout/layout.types";
 import type { FactoryAuditPermissions } from "./utils/factory-audit.permissions.ts";
@@ -37,6 +41,13 @@ const factoryAuditSidebar: FactoryAuditSidebarItem[] = [
     label: "Dashboard",
     icon: <LayoutDashboard size={20} />,
     link: FACTORY_AUDIT_ROUTES.dashboard,
+  },
+  {
+    id: "my-audits",
+    label: "My Audits",
+    icon: <ListChecks size={20} />,
+    show: "canTakeAssignments",
+    link: FACTORY_AUDIT_ROUTES.assignments.list,
   },
   {
     id: "audits",

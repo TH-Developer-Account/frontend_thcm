@@ -502,6 +502,23 @@ export const workflowApi = {
     );
     return unwrapEnvelope<unknown>(response.data);
   },
+
+  // ADDED — mirrors clarifyStage's shape exactly: Reject always requires a
+  // reason (workflow.controller.ts's rejectStageController enforces a
+  // trimmed length of at least 3 characters), posts to the generic kernel
+  // workflow route added alongside approve/clarify
+  // (kernel/workflow/workflow.routes.ts's new POST /stages/:stageId/reject),
+  // and closes the whole workflow as rejected (workflow.service.ts's
+  // rejectStage) rather than resetting to a fresh iteration the way
+  // clarify does.
+  rejectStage: async (stageId: string, reason: string) => {
+    const response = await ServerAxios.post<ApiEnvelope<unknown>>(
+      `${WORKFLOW_RUNTIME_URL}/stages/${encodeURIComponent(stageId)}/reject`,
+      { reason },
+    );
+    return unwrapEnvelope<unknown>(response.data);
+  },
+
   submitClarifiedUpdatedForm: async (workflowId: string) => {
     const {
       data: { data, message },

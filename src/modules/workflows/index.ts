@@ -3,21 +3,25 @@ export * from "./types/types";
 export { getWorkflowErrorMessage, workflowApi } from "./api/workflow.api";
 
 export {
-	useAssignWorkflowUsersMutation,
-	useAttachWorkflowMutation,
-	useDeleteWorkflowMutation,
-	useSaveWorkflowMutation,
+  useAssignWorkflowUsersMutation,
+  useAttachWorkflowMutation,
+  useDeleteWorkflowMutation,
+  useSaveWorkflowMutation,
+  useApproveWorkflowStageMutation,
+  useClarifyWorkflowStageMutation,
+  useRejectWorkflowStageMutation,
+  useActivateFirstStageMutation,
 } from "./context/useWorkflowMutations";
 
 export { ApprovalTable } from "./components/ApprovalTable";
 export {
-	ApprovalWorkflowSection,
-	type ApprovalWorkflowSectionProps,
+  ApprovalWorkflowSection,
+  type ApprovalWorkflowSectionProps,
 } from "./components/ApprovalWorkflowSection";
 export {
-	ApprovalWorkflowTableContent,
-	type ApprovalWorkflowFlowGroup,
-	type ApprovalWorkflowTableContentProps,
+  ApprovalWorkflowTableContent,
+  type ApprovalWorkflowFlowGroup,
+  type ApprovalWorkflowTableContentProps,
 } from "./components/ApprovalWorkflowTableContent";
 export { WorkflowEntrySection } from "./components/WorkflowEntrySection";
 export { WorkflowFetchList } from "./components/WorkflowFetchList";
@@ -30,30 +34,30 @@ export { default as WorkflowViewForm } from "./components/WorkflowViewForm";
 export { default as WorkFlowGenForm } from "./components/WorkFlowGenForm";
 
 export {
-	getApprovalUser,
-	getWorkflowApproverData,
-	isSameWorkflowUser,
+  getApprovalUser,
+  getWorkflowApproverData,
+  isSameWorkflowUser,
 } from "./utils/approvalWorkflow.helpers";
 
 export type {
-	ActiveWorkflowLike,
-	ApprovalStageLike,
-	WorkflowApprovalLike,
-	WorkflowUserIdentity,
+  ActiveWorkflowLike,
+  ApprovalStageLike,
+  WorkflowApprovalLike,
+  WorkflowUserIdentity,
 } from "./utils/approvalWorkflow.helpers";
 export {
-	getApprovalStrategyLabel,
-	mapWorkflowStagesToApprovalRows,
+  getApprovalStrategyLabel,
+  mapWorkflowStagesToApprovalRows,
 } from "./utils/approvalWorkflow.mapper";
 export { normalizeWorkflowStatus } from "./utils/status";
 export { deriveStrategy, getStrategyLabel } from "./utils/strategy";
 export { getFullName } from "./utils/user";
 export {
-	addStageApprover,
-	buildWorkflowPayload,
-	removeStageApprover,
-	toggleStageExpanded,
-	updateStageField,
-	validateWorkflow,
-	validateWorkflowBasics,
+  addStageApprover,
+  buildWorkflowPayload,
+  removeStageApprover,
+  toggleStageExpanded,
+  updateStageField,
+  validateWorkflow,
+  validateWorkflowBasics,
 } from "./utils/workflow.helpers";

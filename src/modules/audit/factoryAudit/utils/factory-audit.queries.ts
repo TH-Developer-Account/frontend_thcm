@@ -25,4 +25,18 @@ export const factoryAuditKeys = {
   // Factory Audit doesn't own that cache entry.
   masters: () => [...factoryAuditKeys.all, "masters"] as const,
   vendorOptions: () => [...factoryAuditKeys.masters(), "vendors"] as const,
+
+  // ── Auditor "My Assignments" worklist ──
+  assignments: () => [...factoryAuditKeys.all, "assignments"] as const,
+  myAssignments: () => [...factoryAuditKeys.assignments(), "mine"] as const,
+  assignmentChecklist: (assignmentId: string) =>
+    [...factoryAuditKeys.assignments(), "checklist", assignmentId] as const,
+
+  // ── Reviewer surface (one instance's detail, progress, comparison) ──
+  instanceDetail: (instanceId: string) =>
+    [...factoryAuditKeys.instances(), "detail", instanceId] as const,
+  roundProgress: (instanceId: string) =>
+    [...factoryAuditKeys.instances(), "progress", instanceId] as const,
+  roundComparison: (instanceId: string) =>
+    [...factoryAuditKeys.instances(), "comparison", instanceId] as const,
 } as const;

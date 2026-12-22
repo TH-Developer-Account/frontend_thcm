@@ -8,6 +8,7 @@ const FACTORY_AUDIT_BASE_PATH = "/audit/factory";
 const TEMPLATE_BASE_PATH = `${FACTORY_AUDIT_BASE_PATH}/templates`;
 const INSTANCES_PATH = `${FACTORY_AUDIT_BASE_PATH}/instances`;
 const DASHBOARD_PATH = `${FACTORY_AUDIT_BASE_PATH}/dashboard`;
+const ASSIGNMENTS_PATH = `${FACTORY_AUDIT_BASE_PATH}/assignments`;
 
 export const FACTORY_AUDIT_ROUTES = {
   root: FACTORY_AUDIT_BASE_PATH,
@@ -29,5 +30,20 @@ export const FACTORY_AUDIT_ROUTES = {
     root: INSTANCES_PATH,
     list: `${INSTANCES_PATH}/listing`,
     schedule: `${INSTANCES_PATH}/schedule`,
+
+    detail: (instanceId: string) =>
+      `${INSTANCES_PATH}/${encodeURIComponent(instanceId)}`,
+  },
+
+  // ── Auditor "My Assignments" worklist ──
+  assignments: {
+    root: ASSIGNMENTS_PATH,
+    list: `${ASSIGNMENTS_PATH}/mine`,
+
+    checklist: (assignmentId: string) =>
+      `${ASSIGNMENTS_PATH}/${encodeURIComponent(assignmentId)}`,
+
+    item: (assignmentId: string, checkpointId: string) =>
+      `${ASSIGNMENTS_PATH}/${encodeURIComponent(assignmentId)}/checkpoints/${encodeURIComponent(checkpointId)}`,
   },
 } as const;
