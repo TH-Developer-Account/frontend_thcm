@@ -229,7 +229,7 @@ export default function DealerAuditStatusPage() {
 	const auditQuery = useDealerAudit(auditId);
 	const audit = auditQuery.data;
 	const permissions = useAuditPermissions(audit);
-	const { role } = useDealerAuditSession();
+	const { role, permissions: rolePermissions } = useDealerAuditSession();
 	const isDealer = role === "DEALER";
 
 	const hasReport = audit ? isReportAvailableStatus(audit.status) : false;
@@ -248,7 +248,9 @@ export default function DealerAuditStatusPage() {
 		? { label: "My audits", href: DEALER_AUDIT_ROUTES.myAudits }
 		: role === "REVIEWER" || role === "REVIEWER_MANAGER"
 			? { label: "Review queue", href: DEALER_AUDIT_ROUTES.reviewQueue }
-			: { label: "Audits", href: DEALER_AUDIT_ROUTES.audits.list };
+			: rolePermissions.canViewApprovals
+				? { label: "Approvals", href: DEALER_AUDIT_ROUTES.approvals }
+				: { label: "Audits", href: DEALER_AUDIT_ROUTES.audits.list };
 	const navigation: PageNavigationProps = {
 		variant: "breadcrumbs",
 		ariaLabel: "Audit status navigation",

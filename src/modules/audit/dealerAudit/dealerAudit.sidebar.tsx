@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import {
+	Building2,
 	ClipboardCheck,
 	ClipboardList,
 	FileCheck2,
@@ -82,6 +83,29 @@ const dealerAuditSidebar: DealerAuditSidebarItem[] = [
 		link: DEALER_AUDIT_ROUTES.tracker,
 		show: "canViewTracker",
 		hideFor: ["reviewer", "approver"],
+		children: [
+			{
+				id: "tracker-dealers",
+				label: "By dealer",
+				link: DEALER_AUDIT_ROUTES.trackerByDealer,
+				icon: <Building2 size={18} />,
+				show: "canViewTracker",
+			},
+			{
+				id: "tracker-reviewers",
+				label: "By reviewer",
+				link: DEALER_AUDIT_ROUTES.trackerByReviewer,
+				icon: <UserCheck size={18} />,
+				show: "canViewTracker",
+			},
+			{
+				id: "tracker-all",
+				label: "All audits",
+				link: DEALER_AUDIT_ROUTES.tracker,
+				icon: <ListChecks size={18} />,
+				show: "canViewTracker",
+			},
+		],
 	},
 	{
 		id: "dealer-users",

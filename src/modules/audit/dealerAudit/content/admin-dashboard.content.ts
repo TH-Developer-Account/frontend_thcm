@@ -170,11 +170,15 @@ export const adminDashboardContent = {
 
 	needsAction: {
 		title: "Needs action",
+		subtitle: "Audits that needs your action",
 		empty: "Nothing needs action right now.",
 		emptyHelp:
 			"Overdue, clarification, approval and review items show up here.",
 		showing: "Showing {shown} of {total}",
 		open: "Open {dealer} audit",
+		openCount: "{count} open",
+		overdue: "Overdue",
+		dueOn: "Due {date}",
 	},
 
 	reviewerWorkload: {

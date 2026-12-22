@@ -9,6 +9,7 @@ import type { ColumnDef, SortingState } from "@tanstack/react-table";
 import { useMemo, useState, type ReactNode } from "react";
 
 import Button from "../../../../components/common/Button";
+import Pagination from "../../../../components/common/Pagination";
 import { SearchInput } from "../../../../components/forms/SearchInput";
 import SelectInput from "../../../../components/forms/SelectInput";
 import DataTable from "../../../../components/ui/tables/DataTable/DataTable";
@@ -27,7 +28,8 @@ import { PageEmpty, PageError, PageLoading } from "./AuditPageStates";
 export type AuditListSort = "priority" | "dueAt" | "updatedAt" | "dealerName";
 type SortField = Exclude<AuditListSort, "priority"> | "status" | "score";
 
-const PAGE_STEP = 25;
+const DEFAULT_PAGE_SIZE = 10;
+const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
 const SORT_OPTIONS: { value: AuditListSort; label: string }[] = [
 	{ value: "priority", label: "Needs action first" },
@@ -107,7 +109,8 @@ export default function AuditList({
 	const [sorting, setSorting] = useState<SortingState>(() =>
 		toSorting(defaultSort),
 	);
-	const [limit, setLimit] = useState(PAGE_STEP);
+	const [pageIndex, setPageIndex] = useState(0);
+	const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
 
 	const visible = useMemo(() => {
 		const query = search.trim().toLowerCase();
@@ -120,7 +123,13 @@ export default function AuditList({
 		return found.sort((a, b) => (first.desc ? by(b, a) : by(a, b)));
 	}, [audits, search, sorting]);
 
-	const shown = visible.slice(0, limit);
+	const totalPages = Math.max(1, Math.ceil(visible.length / pageSize));
+	// A search or filter can leave fewer pages than the one you were on.
+	const currentPage = Math.min(pageIndex, totalPages - 1);
+	const shown = visible.slice(
+		currentPage * pageSize,
+		currentPage * pageSize + pageSize,
+	);
 	const sortValue =
 		SORT_OPTIONS.find(
 			(option) => option.value === (sorting[0]?.id ?? "priority"),
@@ -272,7 +281,7 @@ export default function AuditList({
 					value={search}
 					onChange={(value) => {
 						setSearch(value);
-						setLimit(PAGE_STEP);
+						setPageIndex(0);
 					}}
 					placeholder="Search dealer, code, location, period or status"
 					containerClassName="md:col-span-2"
@@ -286,6 +295,7 @@ export default function AuditList({
 					onChange={(option) => {
 						const next = SORT_OPTIONS.find((o) => o.value === option?.value);
 						setSorting(toSorting(next?.value ?? defaultSort));
+						setPageIndex(0);
 					}}
 				/>
 			</div>
@@ -338,14 +348,21 @@ export default function AuditList({
 							</li>
 						))}
 					</ul>
-					{visible.length > shown.length ? (
-						<div className="flex justify-center">
-							<Button
-								type="button"
-								text={`Show more (${visible.length - shown.length} left)`}
-								appearance="standard"
-								variant="outline"
-								onClick={() => setLimit(limit + PAGE_STEP)}
+					{visible.length > PAGE_SIZE_OPTIONS[0] ? (
+						<div className="flex flex-col items-center gap-1">
+							<p className="text-xs text-fg-secondary" aria-live="polite">
+								{`Showing ${currentPage * pageSize + 1}–${currentPage * pageSize + shown.length} of ${visible.length}`}
+							</p>
+							<Pagination
+								pageIndex={currentPage}
+								pageSize={pageSize}
+								totalPages={totalPages}
+								pageSizeOptions={PAGE_SIZE_OPTIONS}
+								onPageChange={setPageIndex}
+								onPageSizeChange={(size) => {
+									setPageSize(size);
+									setPageIndex(0);
+								}}
 							/>
 						</div>
 					) : null}

@@ -35,10 +35,10 @@ export const ENROLLMENT_COLUMN_LABELS: Record<EnrollmentImportColumn, string> =
 		mobile: "Mobile",
 		grade: "Grade",
 		location: "Location",
-		spouseCovered: "Spouse Covered",
-		spouseName: "Spouse Name",
+		// spouseCovered: "Spouse Covered",
+		// spouseName: "Spouse Name",
 		premiumAmount: "Premium Amount",
-		spousePremiumAmount: "Spouse Premium Amount",
+		// spousePremiumAmount: "Spouse Premium Amount",
 	};
 
 // Same spellings the server accepts.
@@ -63,6 +63,7 @@ const HEADER_ALIASES: Record<EnrollmentImportColumn, string[]> = {
 		"phonenumber",
 		"employeephonenumber",
 	],
+	/* Spouse aliases paused (spouse details now come from the retiree profile).
 	spouseCovered: [
 		"spousecovered",
 		"spousecover",
@@ -70,19 +71,19 @@ const HEADER_ALIASES: Record<EnrollmentImportColumn, string[]> = {
 		"spousepremiumpaid",
 		"spousecoverage",
 	],
-	spouseName: ["spousename"],
+	spouseName: ["spousename"], */
 	premiumAmount: [
 		"premiumamount",
 		"premium",
 		"subscription",
 		"subscriptionamount",
 	],
-	spousePremiumAmount: [
+	/* spousePremiumAmount: [
 		"spousepremiumamount",
 		"spousepremium",
 		"spousesubscription",
 		"spousesubscriptionamount",
-	],
+	], */
 };
 
 const compactKey = (value: string): string =>
@@ -240,6 +241,7 @@ export function validateEnrollmentRows(
 					"Mobile must be a 10-digit Indian number starting with 6-9";
 		}
 
+		/* Spouse fields paused (spouse details now come from the retiree profile).
 		const spouseCovered = parseYesNo(values.spouseCovered);
 		if (spouseCovered === undefined)
 			errors.spouseCovered = "Spouse covered must be YES or NO";
@@ -247,18 +249,18 @@ export function validateEnrollmentRows(
 		const spouseName = values.spouseName.replace(/\s+/g, " ");
 		if (spouseName && !NAME_PATTERN.test(spouseName))
 			errors.spouseName = "Spouse name may only contain letters, spaces and . ' -";
-		values.spouseName = spouseName;
+		values.spouseName = spouseName; */
 
 		const premium = parseAmount(values.premiumAmount);
 		if (premium === undefined) errors.premiumAmount = "Premium must be a number";
-		const spousePremium = parseAmount(values.spousePremiumAmount);
+		/* const spousePremium = parseAmount(values.spousePremiumAmount);
 		if (spousePremium === undefined)
 			errors.spousePremiumAmount = "Spouse premium must be a number";
 
 		if (spouseCovered === true && !spouseName)
 			warnings.push("Spouse is covered but no spouse name was given");
 		if (spouseCovered === false && (spousePremium ?? 0) > 0)
-			warnings.push("A spouse premium is listed but spouse covered is NO");
+			warnings.push("A spouse premium is listed but spouse covered is NO"); */
 
 		// Same ticket / mobile twice in one file: the first row wins.
 		if (!errors.ticketNumber) {

@@ -6,7 +6,7 @@
 // dealer → own scores; read-only viewers get the plain list.
 
 import { ListChecks, Send } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { Alert } from "../../../../components/common/Alert";
@@ -77,6 +77,20 @@ export default function DealerAuditChecklistPage() {
 	const audit = auditQuery.data;
 	const permissions = useAuditPermissions(audit);
 	const mode = getAssessmentMode(permissions);
+
+	// The reviewer opens the parameters directly, so the review starts here:
+	// once, with no extra click. A failure shows a retry button below.
+	const autoStarted = useRef(false);
+	const canAutoStart =
+		!!audit &&
+		permissions.canReview &&
+		(audit.status === "SUBMITTED" || audit.status === "RESUBMITTED");
+	useEffect(() => {
+		if (canAutoStart && audit && !autoStarted.current) {
+			autoStarted.current = true;
+			startReview.mutate(audit.id);
+		}
+	}, [canAutoStart, audit, startReview]);
 	const reminders = useAuditReminders(
 		audit,
 		role === "DEALER" ? "DEALER" : "INTERNAL",
@@ -236,10 +250,14 @@ export default function DealerAuditChecklistPage() {
 		return (
 			<PageSectionLayout className="audit-page">
 				<PageNavigation
-					variant="button"
-					direction="back"
+					variant="breadcrumbs"
 					ariaLabel={reviewText.back}
-					to={DEALER_AUDIT_ROUTES.reviewQueue}
+					breadcrumbs={[
+						{ label: "Home Screen", href: "/" },
+						{ label: "Review queue", href: DEALER_AUDIT_ROUTES.reviewQueue },
+						{ label: reviewText.itemsTitle },
+					]}
+					separator="›"
 				/>
 				<PageHeader
 					headerText={reviewText.itemsTitle}
@@ -255,7 +273,7 @@ export default function DealerAuditChecklistPage() {
 				<div className="audit-stack audit-stack-pad-footer sm:pb-0">
 					<AuditReminderBanner reminders={reminders} />
 
-					{!hasStarted ? (
+					{!hasStarted && startReview.error ? (
 						<div className="space-y-2">
 							<Alert
 								type="banner"

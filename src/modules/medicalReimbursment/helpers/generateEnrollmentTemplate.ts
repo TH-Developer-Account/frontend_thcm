@@ -9,10 +9,10 @@ const EXAMPLE: Record<(typeof ENROLLMENT_IMPORT_COLUMNS)[number], string> = {
 	mobile: "9876543210",
 	grade: "EG-1A",
 	location: "Jamshedpur",
-	spouseCovered: "YES",
-	spouseName: "Meena Sharma",
+	// spouseCovered: "YES",
+	// spouseName: "Meena Sharma",
 	premiumAmount: "12000",
-	spousePremiumAmount: "9000",
+	// spousePremiumAmount: "9000",
 };
 
 const WIDTH: Record<(typeof ENROLLMENT_IMPORT_COLUMNS)[number], number> = {
@@ -22,10 +22,10 @@ const WIDTH: Record<(typeof ENROLLMENT_IMPORT_COLUMNS)[number], number> = {
 	mobile: 16,
 	grade: 12,
 	location: 18,
-	spouseCovered: 16,
-	spouseName: 26,
+	// spouseCovered: 16,
+	// spouseName: 26,
 	premiumAmount: 16,
-	spousePremiumAmount: 22,
+	// spousePremiumAmount: 22,
 };
 
 const FIELD_GUIDE_ROWS: string[][] = [
@@ -61,20 +61,21 @@ const FIELD_GUIDE_ROWS: string[][] = [
 		"Grade, e.g. EG-1A or TM-3. Decides the yearly limit.",
 	],
 	["location", "Text", "No", "Plant or location."],
+	/* Spouse guide rows paused (spouse details now come from the retiree profile).
 	[
 		"spouseCovered",
 		"YES / NO",
 		"No",
 		"YES only when the spouse premium is paid for this financial year. Blank is treated as NO, and spouse claims are then blocked.",
 	],
-	["spouseName", "Text", "No", "Needed only when spouseCovered is YES."],
+	["spouseName", "Text", "No", "Needed only when spouseCovered is YES."], */
 	["premiumAmount", "Number", "No", "Retiree's premium for this year (information only)."],
-	[
+	/* [
 		"spousePremiumAmount",
 		"Number",
 		"No",
 		"Spouse premium for this year (information only). It does not change the limits.",
-	],
+	], */
 	["", "", "", ""],
 	[
 		"Notes",

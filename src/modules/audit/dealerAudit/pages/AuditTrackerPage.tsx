@@ -22,7 +22,9 @@ import ActionMenu from "../../../../components/common/ActionMenu";
 import Button from "../../../../components/common/Button";
 import Card from "../../../../components/common/Card";
 import { SearchInput } from "../../../../components/forms/SearchInput";
-import SelectInput from "../../../../components/forms/SelectInput";
+import FilterDropdown, {
+	type FilterSection,
+} from "../../../../components/common/FilterDropdown";
 import { PageHeader } from "../../../../components/ui/PageHeader";
 import DataTable from "../../../../components/ui/tables/DataTable/DataTable";
 import PageSectionLayout from "../../../../layout/PageSectionLayout";
@@ -38,10 +40,7 @@ import {
 	canRemindAudit,
 	isAuditOverdue,
 } from "../utils/dealer-cycle.logic.ts";
-import {
-	useSendReminders,
-	useTrackerSummary,
-} from "../hooks/useDealerCycle";
+import { useSendReminders, useTrackerSummary } from "../hooks/useDealerCycle";
 import { AuditDueLabel } from "../components/AuditStatusBadge";
 import AuditStatusBadge from "../components/AuditStatusBadge";
 import {
@@ -50,7 +49,10 @@ import {
 } from "../components/AuditWorkflowDialogs";
 import { dealerAuditContent } from "../content/dealer-audit.content.ts";
 import { DEALER_AUDIT_ROUTES } from "../dealer-audit.routes.ts";
-import { formatPeriodLabel, getSelectableYears } from "../utils/dealer-audit.sla.ts";
+import {
+	formatPeriodLabel,
+	getSelectableYears,
+} from "../utils/dealer-audit.sla.ts";
 import {
 	AUDIT_STATUS_FILTER_ORDER,
 	getAuditStatusLabel,
@@ -75,6 +77,13 @@ interface FilterOption {
 	value: string;
 	label: string;
 }
+
+type TrackerFilters = {
+	status: string;
+	year: string;
+	quarter: string;
+	zone: string;
+};
 
 const downloadCsv = (fileName: string, csv: string): void => {
 	const blob = new Blob(["﻿", csv], { type: "text/csv;charset=utf-8" });
@@ -147,6 +156,78 @@ export default function AuditTrackerPage() {
 		],
 		[zones.data],
 	);
+
+	const trackerFilters: TrackerFilters = {
+		status: params.status ?? ALL_VALUE,
+		year: params.year === null ? ALL_VALUE : String(params.year),
+		quarter: params.quarter === null ? ALL_VALUE : String(params.quarter),
+		zone: params.zone,
+	};
+
+	// Status, year, quarter and zone live in one filter panel next to the search.
+	const filterSections = useMemo<FilterSection<TrackerFilters>[]>(
+		() => [
+			{
+				type: "radio",
+				key: "status",
+				label: listText.filters.status,
+				options: statusOptions,
+				columns: 1,
+			},
+			{
+				type: "radio",
+				key: "year",
+				label: listText.filters.year,
+				options: yearOptions,
+				columns: 1,
+			},
+			{
+				type: "radio",
+				key: "quarter",
+				label: listText.filters.quarter,
+				options: quarterOptions,
+				columns: 1,
+			},
+			{
+				type: "radio",
+				key: "zone",
+				label: listText.filters.zone,
+				options: zoneOptions,
+				columns: 1,
+			},
+		],
+		[statusOptions, yearOptions, quarterOptions, zoneOptions],
+	);
+	const handleFilterChange = (updated: Partial<TrackerFilters>): void => {
+		if (updated.status !== undefined) {
+			params.setStatus(
+				AUDIT_STATUS_FILTER_ORDER.find((s) => s === updated.status) ?? null,
+			);
+		}
+		if (updated.year !== undefined) {
+			params.setYear(updated.year ? Number(updated.year) : null);
+		}
+		if (updated.quarter !== undefined) {
+			params.setQuarter(
+				QUARTERS.find((q) => String(q) === updated.quarter) ?? null,
+			);
+		}
+		if (updated.zone !== undefined) params.setZone(updated.zone);
+	};
+	// Clears only the panel filters; the search box keeps its text.
+	const clearFilterPanel = (): void => {
+		params.setStatus(null);
+		params.setYear(null);
+		params.setQuarter(null);
+		params.setZone("");
+	};
+	const activeFilterCount =
+		(params.status !== null ? 1 : 0) +
+		(params.year !== null ? 1 : 0) +
+		(params.quarter !== null ? 1 : 0) +
+		(params.zone !== "" ? 1 : 0);
+	const hasAnyFilter =
+		params.hasActiveFilters || params.searchInput.trim() !== "";
 
 	const canManage = permissions.canAssignAudit;
 
@@ -311,114 +392,17 @@ export default function AuditTrackerPage() {
 
 			<div className="audit-stack">
 				<Card
-					actions={
-						<div className="flex flex-wrap gap-2">
-							<Button
-								type="button"
-								text={text.downloadSummary}
-								Icon={Download}
-								appearance="standard"
-								variant="outline"
-								loading={isExporting}
-								onClick={() => void handleDownload()}
-							/>
-							{canManage ? (
-								<Button
-									type="button"
-									text={text.remindOverdue}
-									Icon={Send}
-									appearance="standard"
-									variant="warning-soft"
-									disabled={(summary.data?.overdue ?? 0) === 0}
-									onClick={() => setIsRemindAllOpen(true)}
-								/>
-							) : null}
-							{permissions.canCreateAudit ? (
-								<Button
-									type="button"
-									text={text.newCycle}
-									Icon={Plus}
-									appearance="standard"
-									variant="brand"
-									onClick={() => navigate(DEALER_AUDIT_ROUTES.cycles.create)}
-								/>
-							) : null}
-						</div>
-					}
 					title={
-						<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-							<SearchInput
-								value={params.searchInput}
-								onChange={params.setSearchInput}
-								placeholder={listText.searchPlaceholder}
-								containerClassName="sm:col-span-2 lg:col-span-1"
-							/>
-							<SelectInput
-								name="status"
-								aria-label={listText.filters.status}
-								options={statusOptions}
-								value={
-									statusOptions.find(
-										(o) => o.value === (params.status ?? ALL_VALUE),
-									) ?? null
-								}
-								onChange={(option) =>
-									params.setStatus(
-										option && option.value !== ALL_VALUE
-											? (AUDIT_STATUS_FILTER_ORDER.find(
-													(s) => s === option.value,
-												) ?? null)
-											: null,
-									)
-								}
-							/>
-							<SelectInput
-								name="year"
-								options={yearOptions}
-								value={
-									yearOptions.find(
-										(o) =>
-											o.value ===
-											(params.year === null ? ALL_VALUE : String(params.year)),
-									) ?? null
-								}
-								onChange={(option) =>
-									params.setYear(
-										option && option.value ? Number(option.value) : null,
-									)
-								}
-							/>
-							<SelectInput
-								name="zone"
-								aria-label={listText.columns.zone}
-								options={zoneOptions}
-								value={zoneOptions.find((o) => o.value === params.zone) ?? zoneOptions[0] ?? null}
-								onChange={(option) => params.setZone(option?.value ?? "")}
-							/>
-							<SelectInput
-								name="quarter"
-								options={quarterOptions}
-								value={
-									quarterOptions.find(
-										(o) =>
-											o.value ===
-											(params.quarter === null
-												? ALL_VALUE
-												: String(params.quarter)),
-									) ?? null
-								}
-								onChange={(option) =>
-									params.setQuarter(
-										QUARTERS.find((q) => String(q) === option?.value) ?? null,
-									)
-								}
-							/>
-						</div>
+						<SearchInput
+							value={params.searchInput}
+							onChange={params.setSearchInput}
+							placeholder={listText.searchPlaceholder}
+							containerClassName="w-full "
+						/>
 					}
-				>
-					<div className="audit-stack">
-						{params.hasActiveFilters ? (
-							<div>
+					actions={
+						<div className="flex w-full flex-wrap items-center gap-2">
+							{hasAnyFilter ? (
 								<Button
 									type="button"
 									text={content.common.clearFilters}
@@ -427,9 +411,50 @@ export default function AuditTrackerPage() {
 									size="sm"
 									onClick={params.clearFilters}
 								/>
+							) : null}
+							<div className="ml-auto flex flex-wrap gap-2">
+								{canManage ? (
+									<Button
+										type="button"
+										text={text.remindOverdue}
+										Icon={Send}
+										appearance="standard"
+										variant="warning-soft"
+										disabled={(summary.data?.overdue ?? 0) === 0}
+										onClick={() => setIsRemindAllOpen(true)}
+									/>
+								) : null}
+								<Button
+									type="button"
+									text={text.downloadSummary}
+									Icon={Download}
+									appearance="standard"
+									variant="outline"
+									loading={isExporting}
+									onClick={() => void handleDownload()}
+								/>
+								{permissions.canCreateAudit ? (
+									<Button
+										type="button"
+										text={text.newCycle}
+										Icon={Plus}
+										appearance="standard"
+										variant="brand"
+										onClick={() => navigate(DEALER_AUDIT_ROUTES.cycles.create)}
+									/>
+								) : null}
+								<FilterDropdown<TrackerFilters>
+									filters={trackerFilters}
+									sections={filterSections}
+									activeFilterCount={activeFilterCount}
+									onChange={handleFilterChange}
+									onClearAll={clearFilterPanel}
+								/>
 							</div>
-						) : null}
-
+						</div>
+					}
+				>
+					<div className="audit-stack">
 						{actionError ? <Alert variant="error" title={actionError} /> : null}
 						{audits.isError ? (
 							<Alert

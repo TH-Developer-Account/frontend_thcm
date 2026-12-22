@@ -12,7 +12,7 @@ import type {
 } from "./ManagementTable.types";
 import Pagination from "../../../common/Pagination";
 
-const DEFAULT_PAGE_SIZE = 15;
+const DEFAULT_PAGE_SIZE = 5;
 
 const joinClassNames = (
 	...classNames: Array<string | false | null | undefined>

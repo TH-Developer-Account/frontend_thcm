@@ -122,10 +122,11 @@ export const ENROLLMENT_IMPORT_COLUMNS = [
 	"mobile",
 	"grade",
 	"location",
-	"spouseCovered",
-	"spouseName",
+	// Spouse columns paused: spouse details now come from the retiree profile.
+	// "spouseCovered",
+	// "spouseName",
 	"premiumAmount",
-	"spousePremiumAmount",
+	// "spousePremiumAmount",
 ] as const;
 
 export type EnrollmentImportColumn = (typeof ENROLLMENT_IMPORT_COLUMNS)[number];

@@ -9,6 +9,7 @@
 
 import {
 	BadgeCheck,
+	CalendarClock,
 	ChevronLeft,
 	ChevronRight,
 	ClipboardCheck,
@@ -40,6 +41,7 @@ import {
 	useSendForApproval,
 	useRaiseClarification,
 	useReAudit,
+	useChangeDueDate,
 	useReassignReviewer,
 	useRejectAudit,
 	useStartReview,
@@ -60,12 +62,12 @@ const text = content.ui.actions;
 
 type OpenDialog =
 	| "SUBMIT_SELF"
-	| "START_REVIEW"
 	| "CLARIFICATION"
 	| "APPROVE"
 	| "REJECT"
 	| "REASSIGN"
 	| "RE_AUDIT"
+	| "DUE_DATE"
 	| null;
 
 interface ValidationState {
@@ -238,12 +240,19 @@ export default function AuditWorkflowActions({
 	const close = (): void => setOpenDialog(null);
 
 	const { mutateAsync: submitAudit } = useSubmitAudit();
-	const { mutateAsync: startReview } = useStartReview();
+	const { mutateAsync: startReview, isPending: isStartingReview } =
+		useStartReview();
+	// One click: start the review and open the parameters, with no confirm step.
+	const handleStartReview = async () => {
+		await startReview(audit.id);
+		onOpenChecklist();
+	};
 	const { mutateAsync: raiseClarification } = useRaiseClarification();
 	const { mutateAsync: approveAudit } = useApproveAudit();
 	const { mutateAsync: rejectAudit } = useRejectAudit();
 	const { mutateAsync: reassignReviewer } = useReassignReviewer();
 	const { mutateAsync: reAudit } = useReAudit();
+	const { mutateAsync: changeDueDate } = useChangeDueDate();
 
 	// Unsent scores must go out (from the review summary) before the report.
 	const isReviewSubmitted =
@@ -257,6 +266,16 @@ export default function AuditWorkflowActions({
 	const canContinueChecklist =
 		permissions.canEditSelfAssessment ||
 		(permissions.canReview && audit.status === "UNDER_REVIEW");
+
+	// Only an overdue audit that nobody has reviewed yet can be given more
+	// time; the server checks this again.
+	const isOverdue =
+		audit.dueAt !== null &&
+		new Date(audit.dueAt).getTime() < Date.now() &&
+		(audit.status === "DRAFT" ||
+			audit.status === "IN_PROGRESS" ||
+			audit.status === "SUBMITTED");
+	const canChangeDueDate = permissions.canChangeDueDate && isOverdue;
 
 	const handleSubmitSelfAssessment = (): void => {
 		const result = validateAuditForSubmission(checklistItems, audit.status);
@@ -311,7 +330,8 @@ export default function AuditWorkflowActions({
 						Icon={Play}
 						appearance="standard"
 						variant="brand"
-						onClick={() => setOpenDialog("START_REVIEW")}
+						loading={isStartingReview}
+						onClick={() => void handleStartReview()}
 					/>
 				) : null}
 
@@ -379,6 +399,17 @@ export default function AuditWorkflowActions({
 					/>
 				) : null}
 
+				{canChangeDueDate ? (
+					<Button
+						type="button"
+						text="Change due date"
+						Icon={CalendarClock}
+						appearance="standard"
+						variant="outline"
+						onClick={() => setOpenDialog("DUE_DATE")}
+					/>
+				) : null}
+
 				{permissions.canDownloadReport ? (
 					<Button
 						type="button"
@@ -413,18 +444,6 @@ export default function AuditWorkflowActions({
 				onClose={close}
 				onConfirm={async () => {
 					await submitAudit({ auditId: audit.id, version: audit.version });
-				}}
-			/>
-			<ConfirmActionDialog
-				open={openDialog === "START_REVIEW"}
-				title={text.confirm.startReviewTitle}
-				description={text.confirm.startReviewDescription}
-				confirmText={text.startReview}
-				onClose={close}
-				onConfirm={async () => {
-					await startReview(audit.id);
-					// Go straight to the parameters; no stop on the detail screen.
-					onOpenChecklist();
 				}}
 			/>
 			<RaiseClarificationDialog
@@ -471,6 +490,21 @@ export default function AuditWorkflowActions({
 						auditId: audit.id,
 						reviewerId: values.reviewerId,
 						reason: values.reason,
+					});
+				}}
+			/>
+			<ReAuditDialog
+				open={openDialog === "DUE_DATE"}
+				onClose={close}
+				formId="due-date-form"
+				title="Change due date"
+				description="Give the dealer more time. If the audit was already scored 0 for being late, it goes back to the dealer to complete."
+				confirmText="Change due date"
+				onSubmit={async (values) => {
+					await changeDueDate({
+						auditId: audit.id,
+						reason: values.reason,
+						dueDate: values.dueDate,
 					});
 				}}
 			/>

@@ -4,6 +4,7 @@ import { BellRing, Save, UserRound } from "lucide-react";
 import { Alert } from "../../../components/common/Alert";
 import Button from "../../../components/common/Button";
 import Card from "../../../components/common/Card";
+import Checkbox from "../../../components/forms/Checkbox";
 import FormInput from "../../../components/forms/FormInput";
 import TextareaInput from "../../../components/forms/TextareaInput";
 import { getApiErrorMessage } from "../../../utils/apiError.helper";
@@ -12,6 +13,7 @@ import type {
 	RetireeProfileInput,
 } from "../types/medicalClaimListing.types";
 import {
+	isTmGrade,
 	retireeProfileSchema,
 	toProfileErrors,
 } from "../utils/retireeProfile.schema";
@@ -40,6 +42,9 @@ const EMPTY: RetireeProfileInput = {
 	alternateEmail: "",
 	spouseMobile: "",
 	spouseEmail: "",
+	dateOfBirth: "",
+	spouseCovered: false,
+	spouseName: "",
 };
 
 /** Server field errors arrive as [{ path, message }] (error.middleware). */
@@ -73,6 +78,9 @@ export const RetireeProfileForm = ({
 			alternateEmail: profile.alternateEmail ?? "",
 			spouseMobile: profile.spouseMobile ?? "",
 			spouseEmail: profile.spouseEmail ?? "",
+				dateOfBirth: profile.dateOfBirth ?? "",
+				spouseCovered: profile.spouseCovered === true,
+				spouseName: profile.spouseName ?? "",
 		}),
 		[profile],
 	);
@@ -96,11 +104,17 @@ export const RetireeProfileForm = ({
 		});
 	};
 
+	const todayIso = new Date().toISOString().slice(0, 10);
+
+	const changeSpouseCovered = (checked: boolean) => {
+		setValues((current) => ({ ...current, spouseCovered: checked }));
+	};
+
 	const save = async () => {
 		const result = retireeProfileSchema({
 			mobile: profile.mobile,
 			email: profile.email,
-			spouseCovered: profile.spouseCovered,
+			grade: profile.grade,
 		}).safeParse(values);
 		if (!result.success) {
 			setErrors(toProfileErrors(result.error));
@@ -183,6 +197,7 @@ export const RetireeProfileForm = ({
 				<div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
 					<FormInput mode="view" label="Employee Name" value={profile.employeeName ?? "--"} readOnly />
 					<FormInput mode="view" label="Employee / Ticket Number" value={profile.ticketNumber ?? "--"} readOnly />
+					<FormInput mode="view" label="Grade" value={profile.grade ?? "--"} readOnly helperText="From HR's records." />
 					<FormInput
 						mode="view"
 						label="Email Address"
@@ -231,10 +246,45 @@ export const RetireeProfileForm = ({
 					onChange={(event) => change("residentialAddress", event.target.value)}
 				/>
 
-				{profile.spouseCovered ? (
+				{/* Date of birth and spouse cover: the retiree ticks spouse cover in the profile. */}
+				<div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+					<FormInput
+						label="Date of Birth"
+						type="date"
+						required={isTmGrade(profile.grade)}
+						max={todayIso}
+						value={values.dateOfBirth}
+						error={errors.dateOfBirth}
+						disabled={busy}
+						helperText={isTmGrade(profile.grade) ? "Required for TM grade retirees." : undefined}
+						onChange={(event) => change("dateOfBirth", event.target.value)}
+					/>
+					<Checkbox
+						name="spouseCovered"
+						label="Spouse is covered (spouse premium paid)"
+						checked={values.spouseCovered}
+						disabled={busy}
+						onChange={(checked) => changeSpouseCovered(checked)}
+						helperText="Tick if your spouse is covered. Their name, mobile and email then become required."
+					/>
+				</div>
+
+				{values.spouseCovered ? (
+					<FormInput
+						label="Spouse Name"
+						required
+						maxLength={120}
+						value={values.spouseName ?? ""}
+						error={errors.spouseName}
+						disabled={busy}
+						onChange={(event) => change("spouseName", event.target.value)}
+					/>
+				) : null}
+
+				{values.spouseCovered ? (
 					<div className="flex flex-col gap-3 rounded-md border border-slate-200 p-3">
 						<p className="text-sm font-medium text-iron-dark">
-							Spouse details{profile.spouseName ? ` (${profile.spouseName})` : ""}
+							Spouse details
 							<span className="ml-1 text-xs font-normal text-muted">
 								required because your spouse is covered
 							</span>

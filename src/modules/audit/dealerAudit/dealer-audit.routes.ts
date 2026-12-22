@@ -18,6 +18,8 @@ export const DEALER_AUDIT_ROUTES = {
 
 	// Role landing screens.
 	tracker: `${DEALER_AUDIT_BASE_PATH}/tracker`,
+	trackerByDealer: `${DEALER_AUDIT_BASE_PATH}/tracker/dealers`,
+	trackerByReviewer: `${DEALER_AUDIT_BASE_PATH}/tracker/reviewers`,
 	dealerUsers: `${DEALER_AUDIT_BASE_PATH}/dealer-users`,
 	myAudits: `${DEALER_AUDIT_BASE_PATH}/my-audits`,
 	reviewQueue: `${DEALER_AUDIT_BASE_PATH}/review-queue`,
@@ -26,6 +28,10 @@ export const DEALER_AUDIT_ROUTES = {
 	// Audit cycle (one launch = many dealer audits).
 	cycles: {
 		create: `${DEALER_AUDIT_BASE_PATH}/cycles/create`,
+		detail: (cycleKey: string) =>
+			`${DEALER_AUDIT_BASE_PATH}/cycles/${encodeURIComponent(cycleKey)}`,
+		/** Router pattern for the detail page. */
+		detailPattern: `${DEALER_AUDIT_BASE_PATH}/cycles/:cycleKey`,
 	},
 
 	template: {

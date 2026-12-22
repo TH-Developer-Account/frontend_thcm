@@ -6,14 +6,31 @@ import { COVERAGE_OPTIONS } from "../hooks/useReimbursementClaimForm";
 import type { RetireeProfile } from "../types/medicalClaimListing.types";
 import type { ReimbursementClaimFormValues } from "../types/reimbursementClaim.types";
 
-const Field = ({ label, value }: { label: string; value?: string | null }) => (
+const Field = ({
+	label,
+	value,
+	multiline = false,
+}: {
+	label: string;
+	value?: string | null;
+	multiline?: boolean;
+}) => (
 	<div className="min-w-0">
 		<dt className="text-xs text-muted">{label}</dt>
-		<dd className="truncate text-sm text-iron-dark" title={value ?? undefined}>
+		<dd
+			className={`text-sm text-iron-dark ${multiline ? "whitespace-normal break-words" : "truncate"}`}
+			title={value ?? undefined}
+		>
 			{value?.trim() ? value : "—"}
 		</dd>
 	</div>
 );
+
+/** Stored as YYYY-MM-DD; shown as DD-MM-YYYY. Anything else is shown as it is. */
+const formatDob = (value?: string | null): string | null => {
+	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value ?? "");
+	return match ? `${match[3]}-${match[2]}-${match[1]}` : (value ?? null);
+};
 
 type EmployeeDetailsCardProps = {
 	/** The claim's employee fields (name, ticket, grade, location, coverage). */
@@ -66,8 +83,9 @@ export const RetireeContactCard = ({ values, profile }: EmployeeDetailsCardProps
 						<Field label="Alternate mobile" value={profile.alternateMobile} />
 						<Field label="Email" value={profile.email} />
 						<Field label="Alternate email" value={profile.alternateEmail} />
-						<div className="sm:col-span-2">
-							<Field label="Residential address" value={profile.residentialAddress} />
+						<Field label="Date of birth" value={formatDob(profile.dateOfBirth)} />
+						<div className="sm:col-span-2 xl:col-span-4">
+							<Field label="Residential address" value={profile.residentialAddress} multiline />
 						</div>
 						{profile.spouseCovered ? (
 							<>

@@ -317,6 +317,7 @@ export default function AdminAuditView({
 	const hasActions =
 		permissions.canReassignReviewer ||
 		permissions.canReAudit ||
+		permissions.canChangeDueDate ||
 		permissions.canDownloadReport ||
 		permissions.canApprove ||
 		permissions.canReject;

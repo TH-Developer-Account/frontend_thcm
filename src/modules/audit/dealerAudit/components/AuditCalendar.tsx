@@ -45,7 +45,7 @@ const AUDIT_ROW =
 	"flex w-full items-center justify-between gap-2 rounded-md border-l-[3px] px-2.5 py-2 text-left text-sm hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
 
 /** "Tue, 2 Dec" for a local YYYY-MM-DD key. Display only. */
-const dayLabel = (key: string): string => {
+export const dayLabel = (key: string): string => {
 	const [year, month, day] = key.split("-").map(Number);
 	return new Intl.DateTimeFormat(undefined, {
 		weekday: "short",
@@ -60,6 +60,11 @@ interface AuditCalendarProps {
 	errorMessage: string | null;
 	onRetry: () => void;
 	onOpenAudit: (audit: DealerAuditListItem) => void;
+	/** Controlled selected day (YYYY-MM-DD). Omit to let the calendar own it. */
+	selectedKey?: string;
+	onSelectDay?: (key: string) => void;
+	/** Show the selected day's audit list under the grid. */
+	showDayList?: boolean;
 }
 
 interface MonthCursor {
@@ -78,13 +83,19 @@ export default function AuditCalendar({
 	errorMessage,
 	onRetry,
 	onOpenAudit,
+	selectedKey,
+	onSelectDay,
+	showDayList = true,
 }: AuditCalendarProps) {
 	const [cursor, setCursor] = useState<MonthCursor>(() =>
 		cursorForDate(new Date()),
 	);
-	const [selectedKey, setSelectedKey] = useState<string>(() =>
-		localDayKey(new Date()),
-	);
+	const [ownKey, setOwnKey] = useState<string>(() => localDayKey(new Date()));
+	const activeKey = selectedKey ?? ownKey;
+	const pickDay = (key: string): void => {
+		setOwnKey(key);
+		onSelectDay?.(key);
+	};
 
 	const now = new Date();
 	const todayKey = localDayKey(now);
@@ -98,7 +109,7 @@ export default function AuditCalendar({
 	const hasAuditsThisMonth = weeks.some((week) =>
 		week.some((day) => day.inMonth && (groups.get(day.key)?.length ?? 0) > 0),
 	);
-	const selectedAudits = groups.get(selectedKey) ?? [];
+	const selectedAudits = groups.get(activeKey) ?? [];
 
 	const shiftMonth = (delta: number): void =>
 		setCursor((current) => {
@@ -113,7 +124,7 @@ export default function AuditCalendar({
 
 	const goToToday = (): void => {
 		setCursor(cursorForDate(new Date()));
-		setSelectedKey(localDayKey(new Date()));
+		pickDay(localDayKey(new Date()));
 	};
 
 	return (
@@ -187,7 +198,7 @@ export default function AuditCalendar({
 											dayAudits.map((audit) => getStatusTone(audit, now)),
 										),
 									].slice(0, MAX_DOTS_PER_DAY);
-									const selected = day.key === selectedKey;
+									const selected = day.key === activeKey;
 
 									const numberClass = [
 										"flex size-8 items-center justify-center rounded-full text-sm",
@@ -231,7 +242,7 @@ export default function AuditCalendar({
 														date: dayLabel(day.key),
 														count: dayAudits.length,
 													})}
-													onClick={() => setSelectedKey(day.key)}
+													onClick={() => pickDay(day.key)}
 												>
 													{inner}
 												</button>
@@ -253,10 +264,10 @@ export default function AuditCalendar({
 				<p className="text-sm text-fg-secondary">{content.calendar.empty}</p>
 			) : null}
 
-			{!loading && !errorMessage ? (
+			{showDayList && !loading && !errorMessage ? (
 				<section className="border-t border-line pt-3">
 					<h4 className="text-sm font-semibold text-fg">
-						{dayLabel(selectedKey)}
+						{dayLabel(activeKey)}
 					</h4>
 					{selectedAudits.length === 0 ? (
 						<p className="mt-2 text-sm text-fg-secondary">

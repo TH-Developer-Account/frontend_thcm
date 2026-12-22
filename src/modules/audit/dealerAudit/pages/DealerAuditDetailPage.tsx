@@ -173,6 +173,26 @@ export default function DealerAuditDetailPage() {
 		);
 	}
 
+	// One screen for "view" and "report": a finished audit opens its report
+	// straight away, for every role (dealers never see submit options).
+	if (isReportAvailableStatus(audit.status) && permissions.canDownloadReport) {
+		return <Navigate to={DEALER_AUDIT_ROUTES.audits.report(audit.id)} replace />;
+	}
+
+	// Reviewers go straight to the parameters: the checklist page starts the
+	// review itself, so there is no separate screen with a "Start review" button.
+	if (
+		permissions.canReview &&
+		!audit.reviewSubmitted &&
+		(audit.status === "SUBMITTED" ||
+			audit.status === "RESUBMITTED" ||
+			audit.status === "UNDER_REVIEW")
+	) {
+		return (
+			<Navigate to={DEALER_AUDIT_ROUTES.execution.checklist(audit.id)} replace />
+		);
+	}
+
 	if (permissions.canViewMyAudits) {
 		// Something to fill in: the checklist. Otherwise: where the audit stands.
 		return (

@@ -9,7 +9,13 @@ import {
 	type PaginationState,
 	type SortingState,
 } from "@tanstack/react-table";
-import { AlertCircle, ChevronDown, ChevronUp, ChevronsUpDown, Inbox } from "lucide-react";
+import {
+	AlertCircle,
+	ChevronDown,
+	ChevronUp,
+	ChevronsUpDown,
+	Inbox,
+} from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
 import Pagination from "../../../common/Pagination";
@@ -142,7 +148,7 @@ function DataTable<T extends object>({
 	enablePagination,
 	manualPagination = false,
 	pageIndex = 0,
-	pageSize = 10,
+	pageSize = 5,
 	pageCount = 0,
 	onPageChange,
 	onPageSizeChange,
@@ -313,7 +319,8 @@ function DataTable<T extends object>({
 											className={joinClassNames(
 												"data-table-head-cell",
 												getAlignmentClass(
-													columnMeta?.align ?? (columnMeta?.numeric ? "right" : undefined),
+													columnMeta?.align ??
+														(columnMeta?.numeric ? "right" : undefined),
 												),
 												header.colSpan > 1 && "data-table-head-group",
 												columnMeta?.headerClassName,
@@ -410,12 +417,19 @@ function DataTable<T extends object>({
 									className="data-table-empty-state data-table-error-state"
 								>
 									<div className="data-table-empty-state-inner" role="alert">
-										<AlertCircle className="data-table-empty-icon" aria-hidden="true" />
-										<p className="data-table-empty-title">Couldn't load this data</p>
+										<AlertCircle
+											className="data-table-empty-icon"
+											aria-hidden="true"
+										/>
+										<p className="data-table-empty-title">
+											Couldn't load this data
+										</p>
 										{typeof error === "string" || typeof error === "number" ? (
 											<p className="data-table-empty-description">{error}</p>
 										) : error === true ? null : (
-											<div className="data-table-empty-description">{error}</div>
+											<div className="data-table-empty-description">
+												{error}
+											</div>
 										)}
 										{onRetry ? (
 											<button
@@ -436,7 +450,10 @@ function DataTable<T extends object>({
 									className="data-table-empty-state"
 								>
 									<div className="data-table-empty-state-inner">
-										<Inbox className="data-table-empty-icon" aria-hidden="true" />
+										<Inbox
+											className="data-table-empty-icon"
+											aria-hidden="true"
+										/>
 										<p className="data-table-empty-title">{emptyTitle}</p>
 
 										{emptyDescription ? (
@@ -446,7 +463,9 @@ function DataTable<T extends object>({
 										) : null}
 
 										{emptyAction ? (
-											<div className="data-table-empty-action">{emptyAction}</div>
+											<div className="data-table-empty-action">
+												{emptyAction}
+											</div>
 										) : null}
 									</div>
 								</td>
@@ -487,7 +506,8 @@ function DataTable<T extends object>({
 												? cell.getValue()
 												: undefined;
 											const cellTitle =
-												typeof rawValue === "string" || typeof rawValue === "number"
+												typeof rawValue === "string" ||
+												typeof rawValue === "number"
 													? String(rawValue)
 													: undefined;
 
@@ -514,7 +534,10 @@ function DataTable<T extends object>({
 														columnMeta?.cellClassName,
 													)}
 												>
-													<div className="data-table-cell-inner" title={cellTitle}>
+													<div
+														className="data-table-cell-inner"
+														title={cellTitle}
+													>
 														{flexRender(
 															cell.column.columnDef.cell,
 															cell.getContext(),
@@ -542,35 +565,37 @@ function DataTable<T extends object>({
 									),
 								)
 								.map((footerGroup) => (
-								<tr key={footerGroup.id} className="data-table-foot-row">
-									{footerGroup.headers.map((header) => {
-										const columnMeta = readMeta(header.column.columnDef.meta);
-										return (
-											<td
-												key={header.id}
-												colSpan={header.colSpan > 1 ? header.colSpan : undefined}
-												className={joinClassNames(
-													"data-table-foot-cell",
-													getAlignmentClass(
-														columnMeta?.align ??
-															(columnMeta?.numeric ? "right" : undefined),
-													),
-													columnMeta?.numeric && "data-table-cell-numeric",
-												)}
-											>
-												<div className="data-table-cell-inner">
-													{header.isPlaceholder
-														? null
-														: flexRender(
-																header.column.columnDef.footer,
-																header.getContext(),
-															)}
-												</div>
-											</td>
-										);
-									})}
-								</tr>
-							))}
+									<tr key={footerGroup.id} className="data-table-foot-row">
+										{footerGroup.headers.map((header) => {
+											const columnMeta = readMeta(header.column.columnDef.meta);
+											return (
+												<td
+													key={header.id}
+													colSpan={
+														header.colSpan > 1 ? header.colSpan : undefined
+													}
+													className={joinClassNames(
+														"data-table-foot-cell",
+														getAlignmentClass(
+															columnMeta?.align ??
+																(columnMeta?.numeric ? "right" : undefined),
+														),
+														columnMeta?.numeric && "data-table-cell-numeric",
+													)}
+												>
+													<div className="data-table-cell-inner">
+														{header.isPlaceholder
+															? null
+															: flexRender(
+																	header.column.columnDef.footer,
+																	header.getContext(),
+																)}
+													</div>
+												</td>
+											);
+										})}
+									</tr>
+								))}
 						</tfoot>
 					) : null}
 				</table>

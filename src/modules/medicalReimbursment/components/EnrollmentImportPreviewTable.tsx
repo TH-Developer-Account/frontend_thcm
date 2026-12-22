@@ -54,7 +54,7 @@ export default function EnrollmentImportPreviewTable({
 							<th className="px-2 py-1.5 font-medium">Name</th>
 							<th className="px-2 py-1.5 font-medium">Email</th>
 							<th className="px-2 py-1.5 font-medium">Mobile</th>
-							<th className="px-2 py-1.5 font-medium">Spouse</th>
+							{/* <th className="px-2 py-1.5 font-medium">Spouse</th> */}
 							<th className="px-2 py-1.5 font-medium">Check</th>
 						</tr>
 					</thead>
@@ -73,7 +73,7 @@ export default function EnrollmentImportPreviewTable({
 								<td className="px-2 py-1.5">{row.values.employeeName || "—"}</td>
 								<td className="px-2 py-1.5">{row.values.email || "—"}</td>
 								<td className="px-2 py-1.5">{row.values.mobile || "—"}</td>
-								<td className="px-2 py-1.5">{row.values.spouseCovered || "—"}</td>
+								{/* <td className="px-2 py-1.5">{row.values.spouseCovered || "—"}</td> */}
 								<td className="px-2 py-1.5">
 									{row.isValid ? (
 										<span className="text-green-700">
