@@ -1,7 +1,10 @@
 import type { ChangeEvent } from "react";
 
-import Checkbox from "../../../components/forms/Checkbox";
+// import Checkbox from "../../../components/forms/Checkbox"; // spouse checkbox paused
 import FormInput from "../../../components/forms/FormInput";
+import SelectInput from "../../../components/forms/SelectInput";
+
+import { useGradeOptions } from "../hooks/useGradeOptions";
 
 import type {
 	EnrollmentFormErrors,
@@ -43,6 +46,12 @@ export default function EnrollmentFields({
 		(field: Exclude<keyof EnrollmentFormValues, "spouseCovered">) =>
 		(event: ChangeEvent<HTMLInputElement>) =>
 			onChange(field, event.target.value);
+
+	const { gradeOptions, isLoading: gradesLoading } = useGradeOptions(
+		{ kind: "internal" },
+		{ grade: values.grade },
+	);
+	const selectedGrade = gradeOptions.find((option) => option.value === values.grade) ?? null;
 
 	return (
 		<div className={className}>
@@ -97,16 +106,17 @@ export default function EnrollmentFields({
 						: "10-digit number starting 6-9. It is the retiree's login and can't be changed after initiation."
 				}
 			/>
-			<FormInput
-				label="Grade"
+			<SelectInput
 				name="grade"
-				value={values.grade}
-				onChange={text("grade")}
+				label="Grade"
+				placeholder={gradesLoading ? "Loading grades..." : "Select grade"}
+				options={gradeOptions.map(({ label, value }) => ({ label, value }))}
+				value={selectedGrade ? { label: selectedGrade.label, value: selectedGrade.value } : null}
 				error={errors.grade}
 				required
-				disabled={disabled}
-				placeholder="e.g. EG-1A"
+				isDisabled={disabled}
 				helperText="Decides the yearly limit."
+				onChange={(option) => onChange("grade", option?.value ?? "")}
 			/>
 			<FormInput
 				label="Location"
@@ -126,6 +136,7 @@ export default function EnrollmentFields({
 				disabled={disabled}
 				inputMode="decimal"
 			/>
+			{/* Spouse fields paused: spouse details now come from the retiree profile.
 			<div className="flex flex-col justify-end gap-2">
 				<Checkbox
 					name="spouseCovered"
@@ -159,6 +170,7 @@ export default function EnrollmentFields({
 					/>
 				</>
 			) : null}
+			*/}
 		</div>
 	);
 }

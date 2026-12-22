@@ -43,7 +43,8 @@ type GuestHomeCard = {
 const GuestHomeScreen = () => {
 	const navigate = useNavigate();
 	const { guest } = useGuestAuth();
-	const name = guestDisplayName(guest);
+	const account = useGuestAccountQuery().data;
+	const name = guestDisplayName(guest) || account?.employeeName?.trim() || "";
 
 	const list = useReimbursementClaimListQuery({
 		tab: "createdByMe",
@@ -53,7 +54,6 @@ const GuestHomeScreen = () => {
 	});
 	// Warm the cache so the claim form opens instantly.
 	const claimProfile = useGuestClaimProfileQuery().data;
-	const account = useGuestAccountQuery().data;
 	const profileIncomplete =
 		Boolean(account) && account?.profileRequired !== false && !account?.isComplete;
 

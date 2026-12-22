@@ -8,16 +8,22 @@ import { EMAIL_REGEX, MOBILE_REGEX, toIndianNationalMobile } from "./reimburseme
 /*   alternate mobile  required, valid, different from the mobile            */
 /*   address           required, 10–300 characters                           */
 /*   alternate email   required, valid, different from the email              */
-/*   spouse mobile / email  required when the spouse is covered               */
+/*   date of birth     required for TM grades, not in the future              */
+/*   spouse covered    ticked by the retiree; then the spouse's name, mobile  */
+/*                     and email are required                                  */
 /* -------------------------------------------------------------------------- */
 
 const MIN_ADDRESS = 10;
 const MAX_ADDRESS = 300;
 
+/** TM, TM-1, TM-3 … (the age limit applies to these grades). */
+export const isTmGrade = (grade?: string | null): boolean =>
+	/^TM/i.test((grade ?? "").trim());
+
 export const retireeProfileSchema = (holder: {
 	mobile?: string | null;
 	email?: string | null;
-	spouseCovered: boolean;
+	grade?: string | null;
 }) =>
 	z
 		.object({
@@ -44,6 +50,9 @@ export const retireeProfileSchema = (holder: {
 				.max(254, "Email is too long.")
 				.regex(EMAIL_REGEX, "Enter a valid email address.")
 				.transform((value) => value.toLowerCase()),
+			dateOfBirth: z.string().trim(),
+			spouseCovered: z.boolean(),
+			spouseName: z.string().trim(),
 			spouseMobile: z.string().trim(),
 			spouseEmail: z.string().trim(),
 		})
@@ -62,8 +71,39 @@ export const retireeProfileSchema = (holder: {
 					message: "The alternate email must be different from your email.",
 				});
 			}
+			if (!value.dateOfBirth) {
+				if (isTmGrade(holder.grade)) {
+					ctx.addIssue({
+						code: "custom",
+						path: ["dateOfBirth"],
+						message: "Date of birth is required for TM grade retirees.",
+					});
+				}
+			} else if (
+				!/^\d{4}-\d{2}-\d{2}$/.test(value.dateOfBirth) ||
+				Number.isNaN(Date.parse(value.dateOfBirth))
+			) {
+				ctx.addIssue({
+					code: "custom",
+					path: ["dateOfBirth"],
+					message: "Enter a valid date of birth.",
+				});
+			} else if (Date.parse(value.dateOfBirth) > Date.now()) {
+				ctx.addIssue({
+					code: "custom",
+					path: ["dateOfBirth"],
+					message: "Date of birth can't be in the future.",
+				});
+			}
+			if (value.spouseCovered && !value.spouseName) {
+				ctx.addIssue({
+					code: "custom",
+					path: ["spouseName"],
+					message: "Spouse name is required (your spouse is covered).",
+				});
+			}
 			const spouseMobile = toIndianNationalMobile(value.spouseMobile);
-			if (holder.spouseCovered || value.spouseMobile) {
+			if (value.spouseCovered || value.spouseMobile) {
 				if (!value.spouseMobile) {
 					ctx.addIssue({
 						code: "custom",
@@ -78,7 +118,7 @@ export const retireeProfileSchema = (holder: {
 					});
 				}
 			}
-			if (holder.spouseCovered || value.spouseEmail) {
+			if (value.spouseCovered || value.spouseEmail) {
 				if (!value.spouseEmail) {
 					ctx.addIssue({
 						code: "custom",
@@ -97,6 +137,7 @@ export const retireeProfileSchema = (holder: {
 		.transform(
 			(value): RetireeProfileInput => ({
 				...value,
+				spouseName: value.spouseCovered ? value.spouseName : null,
 				spouseMobile: value.spouseMobile ? toIndianNationalMobile(value.spouseMobile) : "",
 				spouseEmail: value.spouseEmail.toLowerCase(),
 			}),

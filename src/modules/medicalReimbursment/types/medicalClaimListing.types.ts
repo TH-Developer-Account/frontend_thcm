@@ -96,6 +96,10 @@ export interface RetireeProfile {
 	spouseCovered: boolean;
 	spouseName: string | null;
 	financialYear: number | null;
+	/** Grade from the enrolment list (decides whether the TM age limit applies). */
+	grade: string | null;
+	/** YYYY-MM-DD, empty until the retiree adds it. */
+	dateOfBirth: string;
 	alternateMobile: string;
 	residentialAddress: string;
 	alternateEmail: string;
@@ -116,6 +120,9 @@ export type RetireeProfileInput = Pick<
 	| "alternateEmail"
 	| "spouseMobile"
 	| "spouseEmail"
+	| "dateOfBirth"
+	| "spouseCovered"
+	| "spouseName"
 >;
 
 /** One bill line as the reviewer decided it (sent once, with the claim action). */

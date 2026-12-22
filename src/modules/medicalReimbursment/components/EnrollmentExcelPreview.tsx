@@ -17,10 +17,10 @@ const EXAMPLE_ROWS: Array<Record<EnrollmentImportColumn, string>> = [
 		mobile: "9876543210",
 		grade: "EG-1A",
 		location: "Jamshedpur",
-		spouseCovered: "YES",
-		spouseName: "Meena Sharma",
+		// spouseCovered: "YES",
+		// spouseName: "Meena Sharma",
 		premiumAmount: "12000",
-		spousePremiumAmount: "9000",
+		// spousePremiumAmount: "9000",
 	},
 	{
 		ticketNumber: "RE10373",
@@ -29,10 +29,10 @@ const EXAMPLE_ROWS: Array<Record<EnrollmentImportColumn, string>> = [
 		mobile: "8765432109",
 		grade: "TM-3",
 		location: "Kharagpur",
-		spouseCovered: "NO",
-		spouseName: "",
+		// spouseCovered: "NO",
+		// spouseName: "",
 		premiumAmount: "8000",
-		spousePremiumAmount: "",
+		// spousePremiumAmount: "",
 	},
 ];
 
@@ -104,7 +104,7 @@ export default function EnrollmentExcelPreview() {
 					Required
 				</span>
 				<span>Other columns are optional · email and mobile are needed to initiate a claim</span>
-				<span>spouseCovered: YES / NO · mobile: 10 digits starting 6-9</span>
+				<span>mobile: 10 digits starting 6-9</span>
 				<span className="ml-auto">Row 1 must remain the header row</span>
 			</div>
 		</div>
