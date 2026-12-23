@@ -1,0 +1,87 @@
+/* modules/machine-telemetry/machineTelemetry.css
+   Layout/composition only, scoped under .machine-telemetry-* — same
+   convention as the other modules/**.css files (see styles/DESIGN-SYSTEM.md).
+   NOTE: needs an @import added to this app's global stylesheet — not done
+   here since the exact entry file wasn't confirmed this session. */
+
+.machine-telemetry-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.machine-telemetry-map {
+  /* Leaflet requires an explicit height on its container, or the map
+     renders at 0 height and shows nothing — not a design choice, a
+     Leaflet requirement. */
+  height: 70vh;
+  width: 100%;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.machine-telemetry-chart {
+  background-color: var(--color-bg-surface);
+  border: var(--border-width-default) solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+}
+
+/* Shared "card" look for the filter bar and the results area below it
+   (map, or chart), on both Fleet Map and Utilization, so each page reads
+   as one consistent surface stack rather than the filter bar looking
+   boxed and the content floating loose on the page background. Generic
+   .machine-telemetry-* names since both pages use these now. */
+.machine-telemetry-filter-bar,
+.machine-telemetry-results-card {
+  background-color: var(--color-bg-surface);
+  border: var(--border-width-default) solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+}
+
+.machine-telemetry-filter-bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.machine-telemetry-results-card .machine-telemetry-map {
+  /* The map's own border-radius would otherwise show through as a
+     slightly-smaller rounded rect nested inside this card's corners. */
+  border-radius: calc(var(--radius-md) - var(--space-1));
+}
+
+.machine-telemetry-filter-bar-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-3);
+  align-items: end;
+}
+
+.machine-telemetry-filter-bar-actions {
+  padding-top: var(--space-1);
+}
+
+.machine-telemetry-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  background-color: var(--color-bg-surface-subtle, var(--color-bg-surface));
+  border-radius: var(--radius-md);
+  padding: var(--space-6) var(--space-4);
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+
+.machine-telemetry-empty-state-hint {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-tertiary, var(--color-text-secondary));
+}
+
+.machine-telemetry-data-health {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}

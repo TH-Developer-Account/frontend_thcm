@@ -1,0 +1,182 @@
+// modules/machine-telemetry/types/machineTelemetry.types.ts
+//
+// Mirrors the backend's response shapes exactly (see
+// machineTelemetryDashboard.service.ts on the API side). Dates arrive as
+// ISO strings over JSON — never typed as Date here, even though the
+// backend computes them as Date objects; res.json() serializes them, and
+// parsing back into a Date is left to whichever component actually needs
+// to do date math.
+
+export type FleetLocationRow = {
+  machineSerialNumber: string;
+  modelName: string | null;
+  plant: string | null;
+  custCode: string | null;
+  siteLocation: string | null;
+  isKeyAccount: boolean;
+  latitude: number;
+  longitude: number;
+  pincode: string | null;
+  hmr: number;
+  dailyOperationHrs: number | null;
+  lastReportedAt: string | null;
+  readingGapDays: number | null;
+};
+
+// Just enough for a "compare these machines" picker — not the full
+// FleetLocationRow (lat/long, hmr, pincode, etc.), which a picker never
+// reads. See getFleetMachineList on the backend.
+export type FleetMachineListItem = {
+  machineSerialNumber: string;
+  modelName: string | null;
+};
+
+// Narrows the Utilization page's machine picker — NOT passed through to
+// getUtilizationTrends itself, since by the time that's called a single
+// machine is already chosen. See FleetMachineListFilters on the backend.
+export type FleetMachineListFilters = {
+  modelIds?: string[];
+  classifications?: FleetClassification[];
+  custCodes?: string[];
+};
+
+// One option for the Fleet Map's model dropdown.
+export type FleetModelOption = {
+  modelId: string;
+  modelName: string;
+};
+
+export type FleetClassification = "consite" | "insite" | "unclassified";
+
+export type FleetLocationFilters = {
+  plant?: string;
+  isKeyAccount?: boolean;
+  modelIds?: string[];
+  classifications?: FleetClassification[];
+  custCodes?: string[];
+  machineSerialNumber?: string;
+};
+
+// One option for the Fleet Map's customer dropdown. custCode is a raw
+// SAP/C4C code, not a resolved name — see getFleetCustomerOptions on the
+// backend for why there's no clean customer-name field to show instead.
+export type FleetCustomerOption = {
+  custCode: string;
+};
+
+export type UtilizationSeriesPoint = {
+  date: string; // "YYYY-MM-DD"
+  dailyOperationHrs: number | null;
+  hmr: number;
+};
+
+export type MachineUtilization = {
+  machineSerialNumber: string;
+  modelName: string | null;
+  series: UtilizationSeriesPoint[];
+};
+
+export type UtilizationFilters = {
+  dateFrom?: string; // "YYYY-MM-DD"
+  dateTo?: string;
+  machineSerialNumbers?: string[];
+};
+
+export type StaleMachine = {
+  machineSerialNumber: string;
+  modelName: string | null;
+  plant: string | null;
+  lastReportedAt: string;
+  readingGapDays: number | null;
+};
+
+export type NeverReportedMachine = {
+  machineSerialNumber: string;
+  modelName: string | null;
+  plant: string | null;
+};
+
+export type ClassificationCoverage = {
+  consite: number;
+  insite: number;
+  unclassified: number;
+};
+
+export type DataHealthResult = {
+  staleMachines: StaleMachine[];
+  neverReported: NeverReportedMachine[];
+  classificationCoverage: ClassificationCoverage;
+};
+
+// Kept local to this module rather than imported from a shared file —
+// matches how admin/business-partners/utils/bp.types.ts and
+// admin/users/user-management.types.ts each keep their own copy rather
+// than sharing one global ApiEnvelope.
+export type ApiEnvelope<T> = { data: T };
+
+// ── Machine directory + detail ───────────────────────────────────────────
+//
+// Replaces the old StaleMachine/NeverReportedMachine split above with one
+// derived status per machine, folded into a single filterable/paginated
+// listing instead of two disconnected tables. See MachineStatus on the
+// backend (machineTelemetryDashboard.service.ts) for how it's computed.
+
+export type MachineStatus = "healthy" | "stale" | "never_reported";
+
+export type MachineDirectoryFilters = {
+  custCodes?: string[];
+  modelIds?: string[];
+  classifications?: FleetClassification[];
+  statuses?: MachineStatus[];
+  page?: number; // 1-based, default 1
+  pageSize?: number; // default 20
+};
+
+export type MachineDirectoryRow = {
+  machineSerialNumber: string;
+  modelName: string | null;
+  custCode: string | null;
+  isConsiteMachine: boolean | null;
+  plant: string | null;
+  lastReportedAt: string | null;
+  readingGapDays: number | null;
+  status: MachineStatus;
+};
+
+export type MachineDirectoryResult = {
+  rows: MachineDirectoryRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
+export type MachineBilling = {
+  purchaseOrderNo: string | null;
+  purchaseOrderDate: string | null;
+  goodsReceiptDate: string | null;
+  goodsReceiptValue: number | null;
+  invoiceNo: string | null;
+  invoiceDate: string | null;
+  invoiceValue: number | null;
+};
+
+export type MachineLocation = {
+  siteLocation: string | null;
+  pincode: string | null;
+  latitude: number | null;
+  longitude: number | null;
+};
+
+export type MachineDetail = {
+  machineSerialNumber: string;
+  modelName: string | null;
+  custCode: string | null;
+  isConsiteMachine: boolean | null;
+  isKeyAccount: boolean;
+  plant: string | null;
+  status: MachineStatus;
+  lastReportedAt: string | null;
+  readingGapDays: number | null;
+  billing: MachineBilling;
+  location: MachineLocation;
+};

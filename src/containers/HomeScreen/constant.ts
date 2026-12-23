@@ -18,6 +18,7 @@ import {
   Settings,
   UserCheck,
   Zap,
+  Activity,
 } from "lucide-react";
 
 // Who may see a tile: an app's users, every signed-in user, or anyone with
@@ -53,6 +54,15 @@ export type HomeAction = {
 // Descriptions were corrected in Batch 13 (they had been copied between
 // modules); confirm the wording with the module owners.
 export const actions: HomeAction[] = [
+  {
+    icon: Activity,
+    decorIcon: Activity,
+    title: "Machine Telemetric Info",
+    description: "Machine Monitoring and Performance Insights.",
+    path: "/machine-telemetry/fleet-map",
+    access: { kind: "administration" },
+    isActive: false,
+  },
   {
     icon: Megaphone,
     decorIcon: CalendarDays,

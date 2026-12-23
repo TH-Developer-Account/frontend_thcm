@@ -34,3 +34,4 @@
 @import "./modules/cpp/utils/cpp.css";
 @import "./modules/audit/shared/styles/shared-audit.styles.css";
 @import "./modules/audit/dealerAudit/styles/checklist-card.css";
+@import "./modules/machine-telemetry/machineTelemetry.css";

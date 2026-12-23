@@ -1,0 +1,131 @@
+// modules/machine-telemetry/hooks/useMachineTelemetryQueries.ts
+//
+// react-query wrappers for the three dashboard endpoints — same shape as
+// admin/business-partners/hooks/useBusinessPartnerQueries.ts. All three
+// are reads with no mutations, so there's no companion *Mutations.ts file.
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+
+import {
+  machineTelemetryDashboardApi,
+  machineTelemetryKeys,
+} from "../api/machineTelemetryDashboard.api";
+import type {
+  FleetLocationFilters,
+  FleetMachineListFilters,
+  MachineDirectoryFilters,
+  UtilizationFilters,
+} from "../types/machineTelemetry.types";
+
+// Fleet locations and data health change at most once a day (the sync
+// runs once nightly) — staleTime matches that instead of react-query's
+// default of refetching on every mount/focus, which would just re-hit the
+// API for data that hasn't moved since the last sync.
+const DASHBOARD_QUERY_OPTIONS = {
+  staleTime: 5 * 60 * 1000,
+  refetchOnWindowFocus: false,
+} as const;
+
+// Shared by every hook below that a page may want to hold off firing
+// entirely (not just hide the result) until some precondition is met —
+// e.g. nothing selected yet in a picker, rather than fetching an unneeded
+// default set on mount and discarding it.
+type QueryEnabledOptions = {
+  enabled?: boolean;
+};
+
+export const useFleetLocations = (
+  filters: FleetLocationFilters = {},
+  options: QueryEnabledOptions = {},
+) => {
+  return useQuery({
+    queryKey: machineTelemetryKeys.fleetLocations(filters),
+    queryFn: () => machineTelemetryDashboardApi.getFleetLocations(filters),
+    enabled: options.enabled ?? true,
+    ...DASHBOARD_QUERY_OPTIONS,
+  });
+};
+
+// Powers the Utilization page's machine picker — a much lighter call
+// than useFleetLocations, which the picker doesn't need (it never reads
+// lat/long, hmr, pincode, etc.). `filters` narrows which machines show up
+// in the picker (Model/Classification/Customer); it's a plain argument
+// rather than going through QueryEnabledOptions, since this query doesn't
+// need an on/off switch — the empty-filters case ("no narrowing yet") is
+// still a perfectly good, lightweight list to fetch and show, unlike
+// useFleetLocations' unfiltered case.
+export const useFleetMachineList = (
+  filters: FleetMachineListFilters = {},
+) => {
+  return useQuery({
+    queryKey: machineTelemetryKeys.fleetMachineList(filters),
+    queryFn: () => machineTelemetryDashboardApi.getFleetMachineList(filters),
+    ...DASHBOARD_QUERY_OPTIONS,
+  });
+};
+
+// Powers the Fleet Map's model dropdown.
+export const useFleetModelOptions = () => {
+  return useQuery({
+    queryKey: machineTelemetryKeys.fleetModelOptions(),
+    queryFn: () => machineTelemetryDashboardApi.getFleetModelOptions(),
+    ...DASHBOARD_QUERY_OPTIONS,
+  });
+};
+
+// Powers the Fleet Map's customer dropdown.
+export const useFleetCustomerOptions = () => {
+  return useQuery({
+    queryKey: machineTelemetryKeys.fleetCustomerOptions(),
+    queryFn: () => machineTelemetryDashboardApi.getFleetCustomerOptions(),
+    ...DASHBOARD_QUERY_OPTIONS,
+  });
+};
+
+export const useUtilizationTrends = (
+  filters: UtilizationFilters = {},
+  options: QueryEnabledOptions = {},
+) => {
+  return useQuery({
+    queryKey: machineTelemetryKeys.utilization(filters),
+    queryFn: () => machineTelemetryDashboardApi.getUtilizationTrends(filters),
+    enabled: options.enabled ?? true,
+    ...DASHBOARD_QUERY_OPTIONS,
+  });
+};
+
+export const useDataHealth = (staleThresholdDays?: number) => {
+  return useQuery({
+    queryKey: machineTelemetryKeys.dataHealth(staleThresholdDays),
+    queryFn: () =>
+      machineTelemetryDashboardApi.getDataHealth(staleThresholdDays),
+    ...DASHBOARD_QUERY_OPTIONS,
+  });
+};
+
+// Powers the Data Health page's paginated/filterable machine listing.
+// placeholderData: keepPreviousData — same convention as
+// usePaginatedUsers/usePaginatedProfiles elsewhere in this app: keeps the
+// current page's rows on screen while the next page/filter is in flight,
+// instead of the total momentarily dropping to 0 and the table flashing
+// its empty state on every page click.
+export const useMachineDirectory = (
+  filters: MachineDirectoryFilters = {},
+) => {
+  return useQuery({
+    queryKey: machineTelemetryKeys.machineDirectory(filters),
+    queryFn: () => machineTelemetryDashboardApi.getMachineDirectory(filters),
+    placeholderData: keepPreviousData,
+    ...DASHBOARD_QUERY_OPTIONS,
+  });
+};
+
+// Powers the per-machine detail page (Data Health row click-through).
+export const useMachineDetail = (machineSerialNumber: string) => {
+  return useQuery({
+    queryKey: machineTelemetryKeys.machineDetail(machineSerialNumber),
+    queryFn: () =>
+      machineTelemetryDashboardApi.getMachineDetail(machineSerialNumber),
+    enabled: Boolean(machineSerialNumber),
+    ...DASHBOARD_QUERY_OPTIONS,
+  });
+};
