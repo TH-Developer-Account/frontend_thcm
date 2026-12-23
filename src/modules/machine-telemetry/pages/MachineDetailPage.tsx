@@ -34,9 +34,9 @@ function formatDateValue(value: string | null): string | null {
   return value ? new Date(value).toLocaleDateString() : null;
 }
 
-function formatCurrencyValue(value: number | null): string | null {
-  return value === null ? null : `₹ ${value.toLocaleString("en-IN")}`;
-}
+// function formatCurrencyValue(value: number | null): string | null {
+//   return value === null ? null : `₹ ${value.toLocaleString("en-IN")}`;
+// }
 
 export default function MachineDetailPage() {
   const { machineSerialNumber = "" } = useParams<{
