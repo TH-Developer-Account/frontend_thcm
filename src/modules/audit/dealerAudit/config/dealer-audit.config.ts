@@ -50,7 +50,7 @@ export const DEALER_AUDIT_RULES = {
 	autosaveDelayMs: 1500,
 
 	list: {
-		defaultPageSize: 10,
+		defaultPageSize: 5,
 		masterDataStaleTimeMs: 10 * 60 * 1000,
 	},
 } as const;

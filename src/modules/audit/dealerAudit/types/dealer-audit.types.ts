@@ -267,6 +267,11 @@ export interface DealerAuditListItemResponse {
 	/** Running reviewer total. Not sent to dealers. */
 	reviewer_score?: number | null;
 	submitted_at?: string | null;
+	/** The audit cycle this audit was launched in. Absent on older audits. */
+	cycle_id?: string | null;
+	cycle_name?: string | null;
+	cycle_due_at?: string | null;
+	cycle_launched_at?: string | null;
 }
 
 export interface DealerAuditResponse extends DealerAuditListItemResponse {
@@ -317,6 +322,7 @@ export interface DealerAuditReportResponse {
 	final_score: number | null;
 	max_score: number;
 	final_score_source: FinalScoreSource;
+	grade?: DealerAuditGrade | null;
 	sections: DealerAuditReportSectionResponse[] | null;
 	generated_at: string;
 	download_url: string | null;
@@ -406,6 +412,11 @@ export interface DealerAuditListItem {
 	reviewedItems?: number | null;
 	reviewerScore?: number | null;
 	submittedAt?: string | null;
+	/** The audit cycle this audit was launched in. Null on older audits. */
+	cycleId?: string | null;
+	cycleName?: string | null;
+	cycleDueAt?: string | null;
+	cycleLaunchedAt?: string | null;
 }
 
 export interface DealerAudit extends DealerAuditListItem {
@@ -440,6 +451,9 @@ export interface DealerAuditReportSection {
 	reviewerScore?: number | null;
 }
 
+/** Grade given to the dealer from the final score. */
+export type DealerAuditGrade = "GOOD" | "AVERAGE" | "POOR";
+
 export interface DealerAuditReport {
 	auditId: string;
 	auditNumber: string;
@@ -452,6 +466,7 @@ export interface DealerAuditReport {
 	finalScore: number | null;
 	maxScore: number;
 	finalScoreSource: FinalScoreSource;
+	grade: DealerAuditGrade | null;
 	sections: DealerAuditReportSection[];
 	generatedAt: string;
 	downloadUrl: string | null;
@@ -694,6 +709,13 @@ export interface ReassignReviewerVariables {
 	auditId: string;
 	reviewerId: string;
 	reason: string;
+}
+
+/** Admin moves the due date (reason is kept in the audit trail). */
+export interface ChangeDueDateVariables {
+	auditId: string;
+	reason: string;
+	dueDate: string;
 }
 
 export interface ReAuditVariables {

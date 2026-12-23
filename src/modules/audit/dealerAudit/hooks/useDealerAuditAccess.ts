@@ -1,6 +1,9 @@
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../../../context/Auth/useAuth";
+import { dealerAuditApi } from "../api/dealer-audit.api";
 import { resolveDealerAuditRole } from "../utils/dealer-audit.access.ts";
+import { dealerAuditKeys } from "../utils/dealer-audit.queries.ts";
 import {
 	getDealerAuditPermissions,
 	resolveAuditPermissions,
@@ -54,6 +57,18 @@ export function useDealerAuditSession(): DealerAuditSession {
 	const designation = user?.designation;
 	const userId = user?.id ?? null;
 
+	// Approvals are for people on an approval chain, so the server says who.
+	// Dealers never are, so they skip the call.
+	const isDealerUser = userRole === "DEALER";
+	const approverQuery = useQuery({
+		queryKey: dealerAuditKeys.myAccess(),
+		queryFn: ({ signal }) => dealerAuditApi.getMyAccess(signal),
+		enabled: Boolean(user) && !isDealerUser,
+		staleTime: 5 * 60_000,
+	});
+	const isApprover = approverQuery.data?.isApprover === true;
+	const approverLoading = Boolean(user) && !isDealerUser && approverQuery.isLoading;
+
 	const role = useMemo(
 		() =>
 			resolveDealerAuditRole({
@@ -64,11 +79,19 @@ export function useDealerAuditSession(): DealerAuditSession {
 				canAdminRead: can("read", APP_KEY, MODULE_ADMIN),
 				canReviewWrite: can("write", APP_KEY, MODULE_REVIEW),
 				canDealerRead: can("read", APP_KEY, MODULE_DEALER),
+				isApprover,
 			}),
-		[userRole, designation, can, canManageApp],
+		[userRole, designation, can, canManageApp, isApprover],
 	);
 
-	const permissions = useMemo(() => getDealerAuditPermissions(role), [role]);
+	// Approvals screen: approvers only, whatever else their role allows.
+	const permissions = useMemo(
+		() => ({
+			...getDealerAuditPermissions(role),
+			canViewApprovals: isApprover,
+		}),
+		[role, isApprover],
+	);
 
 	// Right after login the user is known before their grants arrive, so the
 	// role is briefly undefined. While the user has no grants at all, keep
@@ -88,7 +111,11 @@ export function useDealerAuditSession(): DealerAuditSession {
 
 	return {
 		role,
-		isLoading: isLoading || !user || (!role && grantsPending && !hasWaited),
+		isLoading:
+			isLoading ||
+			!user ||
+			approverLoading ||
+			(!role && grantsPending && !hasWaited),
 		userId,
 		dealerId: null,
 		permissions,

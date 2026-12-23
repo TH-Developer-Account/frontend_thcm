@@ -26,6 +26,8 @@ export interface RoleResolutionInput {
 	canAdminRead: boolean;
 	canReviewWrite: boolean;
 	canDealerRead: boolean;
+	/** On at least one approval chain (from the server). */
+	isApprover?: boolean;
 }
 
 export function resolveDealerAuditRole(
@@ -44,5 +46,7 @@ export function resolveDealerAuditRole(
 	if (input.isAppAdmin || input.canAdminWrite) return "ADMIN";
 	if (input.canReviewWrite) return "REVIEWER";
 	if (input.canAdminRead) return "READ_ONLY";
+	// An approver with no other grant still gets in, with approver rights only.
+	if (input.isApprover) return "APPROVER";
 	return undefined;
 }

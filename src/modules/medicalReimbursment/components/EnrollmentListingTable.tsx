@@ -90,6 +90,7 @@ const getColumns = ({
 			);
 		},
 	},
+	/* Spouse cover column paused (spouse details now come from the retiree profile).
 	{
 		id: "spouse",
 		header: "Spouse cover",
@@ -101,7 +102,7 @@ const getColumns = ({
 			) : (
 				"No"
 			),
-	},
+	}, */
 	{
 		id: "premium",
 		header: "Premium",

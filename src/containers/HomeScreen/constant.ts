@@ -1,6 +1,7 @@
 // Target: containers/HomeScreen/constant.ts
 import type { LucideIcon } from "lucide-react";
 import {
+  Activity,
   BriefcaseMedical,
   CalendarDays,
   ClipboardPlus,
@@ -18,7 +19,6 @@ import {
   Settings,
   UserCheck,
   Zap,
-  Activity,
 } from "lucide-react";
 
 // Who may see a tile: an app's users, every signed-in user, or anyone with

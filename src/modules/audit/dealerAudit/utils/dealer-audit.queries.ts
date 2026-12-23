@@ -11,6 +11,7 @@ import type { DealerChecklistTemplateListParams } from "../types/dealer-template
 
 export const dealerAuditKeys = {
 	all: ["dealer-audit"] as const,
+	myAccess: () => ["dealer-audit", "me-access"] as const,
 
 	// ── Checklist templates ──
 	templates: () => [...dealerAuditKeys.all, "templates"] as const,

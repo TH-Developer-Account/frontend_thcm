@@ -65,6 +65,7 @@ import type {
 	RaiseClarificationPayload,
 	RaiseClarificationVariables,
 	ReAuditVariables,
+	ChangeDueDateVariables,
 	ReassignReviewerVariables,
 	RejectAuditPayload,
 	RejectAuditVariables,
@@ -112,10 +113,12 @@ export const auditPaths = {
 	bulkReject: `${BASE}/bulk/reject`,
 	reassign: (auditId: string) => `${BASE}/${enc(auditId)}/reassign`,
 	reAudit: (auditId: string) => `${BASE}/${enc(auditId)}/re-audit`,
+	dueDate: (auditId: string) => `${BASE}/${enc(auditId)}/due-date`,
 	history: (auditId: string) => `${BASE}/${enc(auditId)}/history`,
 	report: (auditId: string) => `${BASE}/${enc(auditId)}/report`,
 	dealerOptions: "/dealer-audit/options/dealers",
 	zones: "/dealer-audit/zones",
+	myAccess: "/dealer-audit/me/access",
 	dealerUsers: "/dealer-audit/dealer-users",
 	reviewerOptions: "/dealer-audit/options/reviewers",
 } as const;
@@ -233,6 +236,21 @@ async function getZones(signal?: AbortSignal): Promise<string[]> {
 	return body.data ?? [];
 }
 
+/** Whether the signed-in user is on an approval chain (shows Approvals). */
+async function getMyAccess(
+	signal?: AbortSignal,
+): Promise<{ isApprover: boolean }> {
+	const body = await tracked(
+		{ operation: "getMyAccess", method: "GET", url: auditPaths.myAccess },
+		() =>
+			ServerAxios.get<ApiEnvelope<{ isApprover: boolean }>>(
+				auditPaths.myAccess,
+				{ signal },
+			).then((r) => r.data),
+	);
+	return { isApprover: body.data?.isApprover === true };
+}
+
 /** Dealer users grouped by dealership. Read-only. */
 async function getDealerUsers(signal?: AbortSignal): Promise<DealerUserGroup[]> {
 	const body = await tracked(
@@ -301,6 +319,24 @@ async function reAudit(variables: ReAuditVariables): Promise<DealerAudit> {
 	const payload = mapReAuditToPayload(variables);
 	const body = await tracked(
 		{ operation: "reAudit", method: "POST", url, payload },
+		() =>
+			ServerAxios.post<ApiEnvelope<DealerAuditResponse>>(url, payload).then(
+				(r) => r.data,
+			),
+	);
+	return mapDealerAuditResponse(body.data);
+}
+
+async function changeDueDate(
+	variables: ChangeDueDateVariables,
+): Promise<DealerAudit> {
+	const url = auditPaths.dueDate(variables.auditId);
+	const payload = {
+		reason: variables.reason.trim(),
+		due_date: variables.dueDate,
+	};
+	const body = await tracked(
+		{ operation: "changeDueDate", method: "POST", url, payload },
 		() =>
 			ServerAxios.post<ApiEnvelope<DealerAuditResponse>>(url, payload).then(
 				(r) => r.data,
@@ -596,6 +632,7 @@ export const dealerAuditApi = {
 	getDealerOptions,
 	getReviewerOptions,
 	reAudit,
+	changeDueDate,
 	reassignReviewer,
 	saveAuditItem,
 	uploadEvidence,
@@ -610,6 +647,7 @@ export const dealerAuditApi = {
 	rejectAudit,
 	decideAuditsInBulk,
 	getZones,
+	getMyAccess,
 	getDealerUsers,
 };
 

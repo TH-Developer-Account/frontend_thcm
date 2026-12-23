@@ -563,7 +563,17 @@ export function ReAuditDialog({
 	open,
 	onClose,
 	onSubmit,
-}: DialogBaseProps<ReAuditFormValues>) {
+	title,
+	description,
+	confirmText,
+	formId = "re-audit-form",
+}: DialogBaseProps<ReAuditFormValues> & {
+	/** Reuse the same reason + date form for "Change due date". */
+	title?: string;
+	description?: string;
+	confirmText?: string;
+	formId?: string;
+}) {
 	const { isSubmitting, errorMessage, run, clear } = useSubmitState(onClose);
 	const schema = useMemo(() => reAuditSchema(), []);
 	// The date picker keeps its own copy of an empty value, so it is
@@ -595,13 +605,13 @@ export function ReAuditDialog({
 	return (
 		<DialogFrame
 			open={open}
-			title={text.reAudit.title}
-			description={text.reAudit.description}
-			formId="re-audit-form"
+			title={title ?? text.reAudit.title}
+			description={description ?? text.reAudit.description}
+			formId={formId}
 			onSubmit={(event) =>
 				void handleSubmit((values) => run(() => onSubmit(values)))(event)
 			}
-			submitText={text.reAudit.confirm}
+			submitText={confirmText ?? text.reAudit.confirm}
 			isSubmitting={isSubmitting}
 			errorMessage={errorMessage}
 			onClose={onClose}

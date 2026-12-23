@@ -472,7 +472,7 @@
 
 	@media (min-width: 1024px) {
 		.audit-review-columns {
-			grid-template-columns: minmax(0, 1fr) minmax(20rem, 36rem);
+			grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
 		}
 
 		.audit-review-columns.is-aside {

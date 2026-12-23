@@ -1,4 +1,3 @@
-import "../styles/dashboard-print.css";
 // modules/audit/dealerAudit/components/RoleAuditDashboard.tsx
 //
 // Landing page for dealers, reviewers and approvers. The metric cards pick the
@@ -19,7 +18,8 @@ import {
 	Hourglass,
 	MapPin,
 	Play,
-	type LucideIcon, Printer } from "lucide-react";
+	type LucideIcon,
+} from "lucide-react";
 import { useEffect, useMemo, useState, type ComponentProps } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -205,8 +205,13 @@ export default function RoleAuditDashboard({ role }: { role: DashboardRole }) {
 		const bands = buildScoreBands(items);
 		const counts = {} as Record<RolePanel, number>;
 		for (const id of ROLE_PANELS[role]) {
-			counts[id] = getRolePanelAudits(role, items, id, now, hasDealerDrafts)
-				.length;
+			counts[id] = getRolePanelAudits(
+				role,
+				items,
+				id,
+				now,
+				hasDealerDrafts,
+			).length;
 		}
 		return {
 			now,
@@ -326,7 +331,7 @@ export default function RoleAuditDashboard({ role }: { role: DashboardRole }) {
 
 	/** Stage with who it waits on, then the status badge under it. */
 	const renderStage = (audit: DealerAuditListItem) => (
-		<div className="flex flex-col gap-1.5">
+		<div className="flex flex-col items-start gap-1.5">
 			<AuditStageCell status={audit.status} />
 			<AuditStatusCell status={audit.status} />
 		</div>
@@ -484,16 +489,6 @@ export default function RoleAuditDashboard({ role }: { role: DashboardRole }) {
 				}}
 				headerText={copy.title}
 			/>
-			<div className="no-print flex justify-end">
-				<Button
-					type="button"
-					text={load.report.saveAsPdf}
-					Icon={Printer}
-					appearance="standard"
-					variant="outline"
-					onClick={() => window.print()}
-				/>
-			</div>
 
 			<DetailPageLayout className="mt-2">
 				<DetailPageLayout.Body>
@@ -665,7 +660,7 @@ export default function RoleAuditDashboard({ role }: { role: DashboardRole }) {
 									}
 								>
 									<DonutChart
-									exportLabels={load.export}
+										exportLabels={load.export}
 										slices={scoreSlices}
 										centerValue={
 											ready ? `${derived.scoredCount} of ${items.length}` : DASH

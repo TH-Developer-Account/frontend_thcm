@@ -2,10 +2,11 @@
  * SimpleTable
  * -----------
  * A generic, dependency-light table for plain listing/viewing use cases —
- * no sorting, no pagination, just a scrollable list with a thin scrollbar.
+ * no sorting, just a scrollable list with a thin scrollbar. Rows are paginated
+ *   5 per page by default; pass `paginated={false}` to show every row.
  *
  * Use this instead of the tanstack-backed <DataTable /> whenever:
- *   - the row count is small/bounded (nothing that truly needs paging), and
+ *   - the rows are plain display data (no server-side paging or search), and
  *   - you don't need column sorting.
  *
  * Suggested location: src/components/ui/tables/SimpleTable/SimpleTable.tsx
@@ -67,6 +68,7 @@ import {
 import { Eye, FileText, type LucideIcon } from "lucide-react";
 
 import Button from "../../common/Button";
+import Pagination from "../../common/Pagination";
 import { Modal } from "../../common/Modal";
 
 // ---------------------------------------------------------------------------
@@ -145,6 +147,11 @@ export interface SimpleTableProps<T> {
 	/** Extra class names for a row, e.g. to highlight the current workflow stage. */
 	rowClassName?: (item: T, index: number) => string | undefined;
 
+	/** Paginate the rows. Defaults to true. */
+	paginated?: boolean;
+	/** Rows per page to start with (the user can change it). Defaults to 5. */
+	pageSize?: number;
+
 	loading?: boolean;
 	skeletonRows?: number;
 
@@ -222,6 +229,8 @@ export default function SimpleViewTable<T>({
 	rowClassName,
 	loading = false,
 	skeletonRows = 5,
+	paginated = true,
+	pageSize: initialPageSize = 5,
 	emptyTitle = "No records found",
 	emptyDescription = "There's nothing to show here yet.",
 	emptyContent,
@@ -235,6 +244,9 @@ export default function SimpleViewTable<T>({
 	const [previewTarget, setPreviewTarget] = useState<SimpleTableFile | null>(
 		null,
 	);
+
+	const [pageIndex, setPageIndex] = useState(0);
+	const [rowsPerPage, setRowsPerPage] = useState(initialPageSize);
 
 	// Uncontrolled selection fallback so the component works out of the box.
 	const [internalSelectedIds, setInternalSelectedIds] = useState<Set<string>>(
@@ -253,6 +265,19 @@ export default function SimpleViewTable<T>({
 		() => data.map((item, index) => getRowId(item, index)),
 		[data, getRowId],
 	);
+
+	const pageCount = Math.max(1, Math.ceil(data.length / rowsPerPage));
+	const safePageIndex = Math.min(pageIndex, pageCount - 1);
+	const pageStart = paginated ? safePageIndex * rowsPerPage : 0;
+	// Selection and footer totals use all rows; only the table body is paged.
+	const visibleRows = paginated
+		? data.slice(pageStart, pageStart + rowsPerPage)
+		: data;
+
+	const handlePageSizeChange = (size: number) => {
+		setRowsPerPage(size);
+		setPageIndex(0);
+	};
 
 	const allSelected =
 		rowIds.length > 0 && rowIds.every((id) => resolvedSelectedIds.has(id));
@@ -319,11 +344,7 @@ export default function SimpleViewTable<T>({
 		>
 			{title || headerActions ? (
 				<div className="flex items-center justify-between gap-3">
-					{title ? (
-						<div className="simple-table-title">{title}</div>
-					) : (
-						<span />
-					)}
+					{title ? <div className="simple-table-title">{title}</div> : <span />}
 					{headerActions ? (
 						<div className="flex items-center gap-2">{headerActions}</div>
 					) : null}
@@ -402,7 +423,10 @@ export default function SimpleViewTable<T>({
 							) : null}
 
 							{hasActions ? (
-								<th scope="col" className="simple-table-th simple-table-align-left">
+								<th
+									scope="col"
+									className="simple-table-th simple-table-align-left"
+								>
 									{actionsHeader}
 								</th>
 							) : null}
@@ -444,7 +468,8 @@ export default function SimpleViewTable<T>({
 								</td>
 							</tr>
 						) : (
-							data.map((item, index) => {
+							visibleRows.map((item, visibleIndex) => {
+								const index = pageStart + visibleIndex;
 								const rowId = rowIds[index];
 								const isSelected = resolvedSelectedIds.has(rowId);
 								const isInteractive = Boolean(onRowClick);
@@ -462,7 +487,9 @@ export default function SimpleViewTable<T>({
 											.filter(Boolean)
 											.join(" ")}
 										tabIndex={isInteractive ? 0 : undefined}
-										onClick={isInteractive ? () => onRowClick?.(item) : undefined}
+										onClick={
+											isInteractive ? () => onRowClick?.(item) : undefined
+										}
 										onKeyDown={
 											isInteractive
 												? (event) => {
@@ -578,6 +605,16 @@ export default function SimpleViewTable<T>({
 					) : null}
 				</table>
 			</div>
+
+			{paginated && data.length > 0 ? (
+				<Pagination
+					pageIndex={safePageIndex}
+					pageSize={rowsPerPage}
+					totalPages={pageCount}
+					onPageChange={setPageIndex}
+					onPageSizeChange={handlePageSizeChange}
+				/>
+			) : null}
 
 			<Modal
 				open={Boolean(previewTarget)}
