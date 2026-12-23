@@ -42,9 +42,7 @@ export default function MachineDetailPage() {
   const { machineSerialNumber = "" } = useParams<{
     machineSerialNumber: string;
   }>();
-  const [dateRange, setDateRange] = useState<DateRange | undefined>(
-    undefined,
-  );
+  const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
 
   const {
     data: machine,
@@ -133,11 +131,11 @@ export default function MachineDetailPage() {
             value={formatDateValue(machine.billing.goodsReceiptDate)}
             valueType="date"
           />
-          <ReadOnlyField
+          {/* <ReadOnlyField
             label="Goods receipt value"
             value={formatCurrencyValue(machine.billing.goodsReceiptValue)}
             valueType="currency"
-          />
+          /> */}
           <ReadOnlyField
             label="Invoice no."
             value={machine.billing.invoiceNo}
@@ -147,11 +145,11 @@ export default function MachineDetailPage() {
             value={formatDateValue(machine.billing.invoiceDate)}
             valueType="date"
           />
-          <ReadOnlyField
+          {/* <ReadOnlyField
             label="Invoice value"
             value={formatCurrencyValue(machine.billing.invoiceValue)}
             valueType="currency"
-          />
+          /> */}
         </ReadOnlyGrid>
       </Card>
 
