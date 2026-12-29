@@ -97,7 +97,7 @@ const COLUMNS: ColumnDef<MachineDirectoryRow>[] = [
 
 export function MachineDirectory() {
   const navigate = useNavigate();
-  const pagination = useServerPagination(20);
+  const pagination = useServerPagination(25);
   const { pageIndex, pageSize, resetPage, setPageIndex, setPageSize } =
     pagination;
 
