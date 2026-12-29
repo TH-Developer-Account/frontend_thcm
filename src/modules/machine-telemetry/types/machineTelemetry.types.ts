@@ -150,14 +150,33 @@ export type MachineDirectoryResult = {
   pageSize: number;
 };
 
-export type MachineBilling = {
-  purchaseOrderNo: string | null;
-  purchaseOrderDate: string | null;
+// Split by source -- mirrors the backend's gr_/in_/byd_ split on Machine
+// itself (see machineTelemetryDashboard.service.ts). GR and ByD are two
+// genuinely separate documents now, not one "newer wins" value, so this
+// stays three nested groups rather than one flattened-back-together object.
+export type MachineBillingGR = {
+  productionOrderNo: string | null;
+  orderDate: string | null;
   goodsReceiptDate: string | null;
   goodsReceiptValue: number | null;
+};
+
+export type MachineBillingInvoice = {
   invoiceNo: string | null;
   invoiceDate: string | null;
   invoiceValue: number | null;
+};
+
+export type MachineBillingByD = {
+  invoiceNo: string | null;
+  invoiceDate: string | null;
+  invoiceValue: number | null;
+};
+
+export type MachineBilling = {
+  gr: MachineBillingGR;
+  in: MachineBillingInvoice;
+  byd: MachineBillingByD;
 };
 
 export type MachineLocation = {

@@ -115,39 +115,67 @@ export default function MachineDetailPage() {
         )}
       </div>
 
-      <Card title="Billing">
+      {/* GR, Invoice and ByD are now three separate documents (the backend
+          no longer merges GR's production order with ByD's invoice into
+          one "purchase order" pair), so each gets its own card rather than
+          being flattened back into one ambiguous "Billing" section. */}
+      <Card title="Goods Receipt (GR)">
         <ReadOnlyGrid columns={3}>
           <ReadOnlyField
-            label="Purchase order no."
-            value={machine.billing.purchaseOrderNo}
+            label="Production order no."
+            value={machine.billing.gr.productionOrderNo}
           />
           <ReadOnlyField
-            label="Purchase order date"
-            value={formatDateValue(machine.billing.purchaseOrderDate)}
+            label="Order date"
+            value={formatDateValue(machine.billing.gr.orderDate)}
             valueType="date"
           />
           <ReadOnlyField
             label="Goods receipt date"
-            value={formatDateValue(machine.billing.goodsReceiptDate)}
+            value={formatDateValue(machine.billing.gr.goodsReceiptDate)}
             valueType="date"
           />
           {/* <ReadOnlyField
             label="Goods receipt value"
-            value={formatCurrencyValue(machine.billing.goodsReceiptValue)}
+            value={formatCurrencyValue(machine.billing.gr.goodsReceiptValue)}
             valueType="currency"
           /> */}
+        </ReadOnlyGrid>
+      </Card>
+
+      <Card title="Invoice">
+        <ReadOnlyGrid columns={3}>
           <ReadOnlyField
             label="Invoice no."
-            value={machine.billing.invoiceNo}
+            value={machine.billing.in.invoiceNo}
           />
           <ReadOnlyField
             label="Invoice date"
-            value={formatDateValue(machine.billing.invoiceDate)}
+            value={formatDateValue(machine.billing.in.invoiceDate)}
             valueType="date"
           />
           {/* <ReadOnlyField
             label="Invoice value"
-            value={formatCurrencyValue(machine.billing.invoiceValue)}
+            value={formatCurrencyValue(machine.billing.in.invoiceValue)}
+            valueType="currency"
+          /> */}
+        </ReadOnlyGrid>
+      </Card>
+
+      <Card title="ByD Billing">
+        <ReadOnlyGrid columns={3}>
+          <ReadOnlyField
+            label="Invoice no."
+            value={machine.billing.byd.invoiceNo}
+          />
+          <ReadOnlyField
+            label="Invoice date"
+            value={formatDateValue(machine.billing.byd.invoiceDate)}
+            valueType="date"
+          />
+          {/* <ReadOnlyField
+            label="Invoice value"
+            value={formatCurrencyValue(machine.billing.byd.invoiceValue)}
             valueType="currency"
           /> */}
         </ReadOnlyGrid>
