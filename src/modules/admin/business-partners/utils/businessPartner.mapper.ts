@@ -231,6 +231,9 @@ export const normalizeListingParams = (
   search: params.search?.trim() ?? "",
   status: params.status ?? [],
   zone: params.zone ?? [],
+  bpType: params.bpType ?? [],
+  officeType: params.officeType ?? [],
+  isKeyAccount: params.isKeyAccount,
   pageIndex: Math.max(params.pageIndex ?? 1, 1),
   pageSize: Math.max(params.pageSize ?? 20, 1),
 });

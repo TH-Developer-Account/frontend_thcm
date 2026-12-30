@@ -1,7 +1,7 @@
 // modules/machine-telemetry/api/machineTelemetryDashboard.api.ts
 //
-// Thin HTTP layer for the three dashboard read endpoints (see the
-// backend's machineTelemetryDashboard.routes.ts). Same shape as
+// Thin HTTP layer for the dashboard read endpoints (see the backend's
+// machineTelemetryDashboard.routes.ts). Same shape as
 // admin/business-partners/api/businessPartner.api.ts: ServerAxios +
 // unwrapData() to handle either a bare value or a {data: T} envelope.
 //
@@ -13,6 +13,8 @@ import { ServerAxios } from "../../../services/ServerAxios";
 
 import type {
   ApiEnvelope,
+  BusinessPartnerAnalytics,
+  BusinessPartnerAnalyticsFilters,
   DataHealthResult,
   FleetCustomerOption,
   FleetLocationFilters,
@@ -61,7 +63,21 @@ export const machineTelemetryKeys = {
   machineDirectory: (filters: MachineDirectoryFilters) =>
     [...machineTelemetryKeys.all, "machine-directory", filters] as const,
   machineDetail: (machineSerialNumber: string) =>
-    [...machineTelemetryKeys.all, "machine-detail", machineSerialNumber] as const,
+    [
+      ...machineTelemetryKeys.all,
+      "machine-detail",
+      machineSerialNumber,
+    ] as const,
+  businessPartnerAnalytics: (
+    businessPartnerId: string,
+    filters: BusinessPartnerAnalyticsFilters,
+  ) =>
+    [
+      ...machineTelemetryKeys.all,
+      "business-partner-analytics",
+      businessPartnerId,
+      filters,
+    ] as const,
 };
 
 export const machineTelemetryDashboardApi = {
@@ -188,6 +204,25 @@ export const machineTelemetryDashboardApi = {
     const response = await ServerAxios.get<
       MachineDetail | ApiEnvelope<MachineDetail>
     >(`${BASE_URL}/machines/${encodeURIComponent(machineSerialNumber)}`);
+
+    return unwrapData(response.data);
+  },
+
+  getBusinessPartnerAnalytics: async (
+    businessPartnerId: string,
+    filters: BusinessPartnerAnalyticsFilters = {},
+  ): Promise<BusinessPartnerAnalytics> => {
+    const response = await ServerAxios.get<
+      BusinessPartnerAnalytics | ApiEnvelope<BusinessPartnerAnalytics>
+    >(
+      `${BASE_URL}/business-partner/${encodeURIComponent(businessPartnerId)}/analytics`,
+      {
+        params: {
+          dateFrom: filters.dateFrom,
+          dateTo: filters.dateTo,
+        },
+      },
+    );
 
     return unwrapData(response.data);
   },

@@ -5,7 +5,7 @@
 // layout/MainContentWrapper.tsx the same way handoutsSidebar/cppSidebar
 // are (see that file's edit instructions).
 import type { SidebarItem } from "../../../layout/layout.types";
-import { Activity, Settings, MapPin } from "lucide-react";
+import { Activity, Settings, MapPin, Building2 } from "lucide-react";
 
 export const machineTelemetrySidebar: SidebarItem[] = [
   {
@@ -25,5 +25,11 @@ export const machineTelemetrySidebar: SidebarItem[] = [
     label: "Machine Information",
     icon: <Settings size={18} />,
     link: "/machine-telemetry/data-health",
+  },
+  {
+    id: "business-partner-analytics",
+    label: "Business Partner Info",
+    icon: <Building2 size={18} />,
+    link: "/machine-telemetry/business-partner",
   },
 ];

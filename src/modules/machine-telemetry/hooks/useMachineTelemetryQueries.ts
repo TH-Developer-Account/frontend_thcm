@@ -1,8 +1,8 @@
 // modules/machine-telemetry/hooks/useMachineTelemetryQueries.ts
 //
-// react-query wrappers for the three dashboard endpoints — same shape as
-// admin/business-partners/hooks/useBusinessPartnerQueries.ts. All three
-// are reads with no mutations, so there's no companion *Mutations.ts file.
+// react-query wrappers for the dashboard endpoints — same shape as
+// admin/business-partners/hooks/useBusinessPartnerQueries.ts. All are
+// reads with no mutations, so there's no companion *Mutations.ts file.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import {
@@ -10,6 +10,7 @@ import {
   machineTelemetryKeys,
 } from "../api/machineTelemetryDashboard.api";
 import type {
+  BusinessPartnerAnalyticsFilters,
   FleetLocationFilters,
   FleetMachineListFilters,
   MachineDirectoryFilters,
@@ -53,9 +54,7 @@ export const useFleetLocations = (
 // need an on/off switch — the empty-filters case ("no narrowing yet") is
 // still a perfectly good, lightweight list to fetch and show, unlike
 // useFleetLocations' unfiltered case.
-export const useFleetMachineList = (
-  filters: FleetMachineListFilters = {},
-) => {
+export const useFleetMachineList = (filters: FleetMachineListFilters = {}) => {
   return useQuery({
     queryKey: machineTelemetryKeys.fleetMachineList(filters),
     queryFn: () => machineTelemetryDashboardApi.getFleetMachineList(filters),
@@ -108,9 +107,7 @@ export const useDataHealth = (staleThresholdDays?: number) => {
 // current page's rows on screen while the next page/filter is in flight,
 // instead of the total momentarily dropping to 0 and the table flashing
 // its empty state on every page click.
-export const useMachineDirectory = (
-  filters: MachineDirectoryFilters = {},
-) => {
+export const useMachineDirectory = (filters: MachineDirectoryFilters = {}) => {
   return useQuery({
     queryKey: machineTelemetryKeys.machineDirectory(filters),
     queryFn: () => machineTelemetryDashboardApi.getMachineDirectory(filters),
@@ -126,6 +123,30 @@ export const useMachineDetail = (machineSerialNumber: string) => {
     queryFn: () =>
       machineTelemetryDashboardApi.getMachineDetail(machineSerialNumber),
     enabled: Boolean(machineSerialNumber),
+    ...DASHBOARD_QUERY_OPTIONS,
+  });
+};
+
+// Powers the Business Partner Analytics page. enabled defaults to "only
+// once a BP is actually selected" (via QueryEnabledOptions) rather than
+// firing on mount with no businessPartnerId — there's nothing to fetch
+// before a BP is chosen in the page's search/dropdown.
+export const useBusinessPartnerAnalytics = (
+  businessPartnerId: string,
+  filters: BusinessPartnerAnalyticsFilters = {},
+  options: QueryEnabledOptions = {},
+) => {
+  return useQuery({
+    queryKey: machineTelemetryKeys.businessPartnerAnalytics(
+      businessPartnerId,
+      filters,
+    ),
+    queryFn: () =>
+      machineTelemetryDashboardApi.getBusinessPartnerAnalytics(
+        businessPartnerId,
+        filters,
+      ),
+    enabled: (options.enabled ?? true) && Boolean(businessPartnerId),
     ...DASHBOARD_QUERY_OPTIONS,
   });
 };

@@ -11,6 +11,11 @@
 // capped at MAX_COMPARED_MACHINES so a 5th selection is dropped instead of
 // cycling colors (a cycled color would mean two different machines sharing
 // one line color, which breaks "color follows the entity").
+//
+// SERIES_COLORS is exported so other machine-telemetry charts (e.g.
+// BreakdownDonutChart) draw from the exact same fixed-order palette
+// rather than each defining their own — one categorical color set for
+// this module, not a parallel copy per chart.
 import {
   CartesianGrid,
   Legend,
@@ -29,7 +34,7 @@ export const MAX_COMPARED_MACHINES = 4;
 // Fixed order — never cycled. Each slot is an existing token from the
 // design system (styles/color.css's brand ramp, plus the two metric
 // tokens MetricCard already uses), not a new hardcoded hex.
-const SERIES_COLORS = [
+export const SERIES_COLORS = [
   "var(--color-brand-600)",
   "var(--color-metric-teal)",
   "var(--color-metric-purple)",

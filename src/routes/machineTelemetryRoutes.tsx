@@ -18,6 +18,10 @@ const DataHealthPage = lazy(
 const MachineDetailPage = lazy(
   () => import("../modules/machine-telemetry/pages/MachineDetailPage"),
 );
+const BusinessPartnerAnalyticsPage = lazy(
+  () =>
+    import("../modules/machine-telemetry/pages/BusinessPartnerAnalyticsPage"),
+);
 
 const MachineTelemetryRoutes = () => {
   return (
@@ -30,6 +34,10 @@ const MachineTelemetryRoutes = () => {
         <Route
           path="machines/:machineSerialNumber"
           element={<MachineDetailPage />}
+        />
+        <Route
+          path="business-partner"
+          element={<BusinessPartnerAnalyticsPage />}
         />
       </Routes>
     </Suspense>

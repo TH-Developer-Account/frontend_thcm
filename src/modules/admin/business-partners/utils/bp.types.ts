@@ -22,6 +22,14 @@ export const OFFICE_TYPE_OPTIONS: SelectOption<BusinessPartnerOfficeType>[] = [
   { label: "Plant", value: "PLANT" },
 ];
 
+// Status options for the BP listing filter — mirrors BUSINESS_PARTNER_TYPE_OPTIONS/
+// OFFICE_TYPE_OPTIONS above so BPFilterDropdown can render all three the same way.
+export const BUSINESS_PARTNER_STATUS_OPTIONS: SelectOption<BusinessPartnerStatus>[] =
+  [
+    { label: "Active", value: "Active" },
+    { label: "Inactive", value: "Inactive" },
+  ];
+
 export const ENTITY_TYPE_OPTIONS: SelectOption<BusinessPartnerEntityType>[] = [
   { label: "Company", value: "COMPANY" },
   { label: "Partnership", value: "PARTNERSHIP" },
@@ -305,6 +313,12 @@ export interface BusinessPartnerListingParams {
   search?: string;
   status?: string[];
   zone?: string[];
+  // BP listing filter bar — business partner type, office type (both
+  // multi-select, same shape as status/zone above) and key account (a
+  // single boolean toggle, not an array — see BPListingFilters below).
+  bpType?: string[];
+  officeType?: string[];
+  isKeyAccount?: boolean;
   isFactoryVendor?: boolean;
   pageIndex?: number;
   pageSize?: number;
@@ -314,10 +328,36 @@ export interface NormalizedBusinessPartnerListingParams {
   search: string;
   status: string[];
   zone: string[];
+  bpType: string[];
+  officeType: string[];
+  isKeyAccount?: boolean;
   isFactoryVendor?: boolean;
   pageIndex: number;
   pageSize: number;
 }
+
+// -----------------------------------------------------------------------------
+// BP listing filter bar (BPFilterDropdown) — the subset of
+// BusinessPartnerListingParams the filter UI itself owns as component state,
+// before BusinessPartners.tsx folds it into the full listing params. Kept
+// separate from NormalizedBusinessPartnerListingParams because the filter
+// bar has no search/pageIndex/pageSize concerns of its own.
+// -----------------------------------------------------------------------------
+
+export type BPListingFilters = {
+  status: string[]; // BusinessPartnerStatus values ("Active" | "Inactive")
+  bpType: string[];
+  officeType: string[];
+  isKeyAccount: boolean;
+};
+
+export const EMPTY_BP_LISTING_FILTERS: BPListingFilters = {
+  status: [],
+  bpType: [],
+  officeType: [],
+  isKeyAccount: false,
+};
+
 export interface BusinessPartnerListingResult {
   rows: BusinessPartner[];
   totalCount: number;
@@ -736,3 +776,65 @@ export type CreateBusinessPartnerPayload = {
 
 export type UpdateBusinessPartnerPayload =
   Partial<CreateBusinessPartnerPayload>;
+
+// -----------------------------------------------------------------------------
+// BP Dashboard — Machines tab
+//
+// GET /business-partner/:id/machines. machineSerialNumber is Machine's
+// primary key (Machine.customerId === BusinessPartner.id is how the
+// backend resolves "machines for this BP" — see
+// businessPartnerDashboard.service.ts).
+// -----------------------------------------------------------------------------
+
+export type BPMachine = {
+  machineSerialNumber: string;
+  modelName: string | null;
+  plant: string | null;
+  siteLocation: string | null;
+  mcStatus: string | null;
+};
+
+// -----------------------------------------------------------------------------
+// BP Dashboard — Activities tab (Mobility GetActivities)
+//
+// GET /business-partner/:id/activities?fromDate=&toDate=&pageNumber=&pageSize=.
+// `resolvable: false` means the BP has no s4Id on file, so Mobility's
+// BPCode can't be resolved — distinct from a resolved-but-empty result.
+// -----------------------------------------------------------------------------
+
+export type BPActivity = {
+  activityId: number;
+  activityTypeName: string;
+  activityStatusName: string;
+  plannedDateTime: string;
+  accountName: string;
+  contactName: string;
+  contactNo: string;
+  remarks: string;
+  createdOn: string;
+  assignedUserName: string;
+  closingDateTime: string;
+};
+
+export type BPActivitiesParams = {
+  fromDate: string; // yyyy-MM-dd
+  toDate: string; // yyyy-MM-dd
+  pageNumber: number;
+  pageSize: number;
+};
+
+export type BPActivitiesResult = {
+  resolvable: boolean;
+  rows: BPActivity[];
+  totalCount: number;
+};
+
+export type BPMachinesParams = {
+  pageNumber: number;
+  pageSize: number;
+};
+
+export type BPMachinesResult = {
+  rows: BPMachine[];
+  totalCount: number;
+};

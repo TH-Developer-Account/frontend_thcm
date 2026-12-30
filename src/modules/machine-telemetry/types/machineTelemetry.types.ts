@@ -199,3 +199,48 @@ export type MachineDetail = {
   billing: MachineBilling;
   location: MachineLocation;
 };
+
+// ── Business Partner analytics ───────────────────────────────────────────
+//
+// Mirrors BusinessPartnerAnalytics on the backend exactly (see section 5
+// of machineTelemetryDashboard.service.ts).
+
+export type BPAnalyticsKpis = {
+  totalMachines: number;
+  healthy: number;
+  stale: number;
+  neverReported: number;
+};
+
+export type BPModelBreakdownItem = {
+  modelName: string | null;
+  machineCount: number;
+};
+
+export type BPUsageTrendPoint = {
+  date: string; // "YYYY-MM-DD"
+  totalDailyOperationHrs: number;
+};
+
+export type BPActivityStatusBreakdownItem = {
+  activityStatusName: string;
+  count: number;
+};
+
+export type BusinessPartnerAnalytics = {
+  kpis: BPAnalyticsKpis;
+  modelBreakdown: BPModelBreakdownItem[];
+  usageTrend: BPUsageTrendPoint[];
+  activities: {
+    resolvable: boolean;
+    statusBreakdown: BPActivityStatusBreakdownItem[];
+  };
+};
+
+// A single optional dateFrom/dateTo pair, applied to both the usage-trend
+// and activities windows when given — see parseBusinessPartnerAnalyticsQuery
+// on the backend for why there's one shared override rather than two.
+export type BusinessPartnerAnalyticsFilters = {
+  dateFrom?: string; // "YYYY-MM-DD"
+  dateTo?: string;
+};
