@@ -9,6 +9,12 @@ import { Activity, Settings, MapPin, Building2 } from "lucide-react";
 
 export const machineTelemetrySidebar: SidebarItem[] = [
   {
+    id: "business-partner-analytics",
+    label: "Business Partner Info",
+    icon: <Building2 size={18} />,
+    link: "/machine-telemetry/business-partner",
+  },
+  {
     id: "fleet-map",
     label: "Fleet Map",
     icon: <MapPin size={18} />,
@@ -25,11 +31,5 @@ export const machineTelemetrySidebar: SidebarItem[] = [
     label: "Machine Information",
     icon: <Settings size={18} />,
     link: "/machine-telemetry/data-health",
-  },
-  {
-    id: "business-partner-analytics",
-    label: "Business Partner Info",
-    icon: <Building2 size={18} />,
-    link: "/machine-telemetry/business-partner",
   },
 ];
