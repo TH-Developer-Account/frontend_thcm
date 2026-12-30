@@ -27,7 +27,7 @@ const MachineTelemetryRoutes = () => {
   return (
     <Suspense fallback={<FullScreenLoader />}>
       <Routes>
-        <Route index element={<Navigate to="fleet-map" replace />} />
+        <Route index element={<Navigate to="business-partner" replace />} />
         <Route path="fleet-map" element={<FleetMapPage />} />
         <Route path="utilization" element={<UtilizationPage />} />
         <Route path="data-health" element={<DataHealthPage />} />

@@ -200,7 +200,7 @@
    full-width native scrollbar reads as heavier than this design system
    otherwise looks. */
 .machine-telemetry-accordion-scroll {
-  max-height: 480px;
+  max-height: 200px;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--color-border-hover, var(--color-border-default))
