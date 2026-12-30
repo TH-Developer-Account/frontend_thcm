@@ -232,7 +232,17 @@ export default function BusinessPartnerAnalyticsPage() {
                   model-breakdown donut takes the right half — one row,
                   not each stretching full width. */}
               <div className="machine-telemetry-bp-summary-row">
+                <h3>Dashboard Summary</h3>
                 <MetricGrid columns={2}>
+                  <MetricCard label="Branches" value={view.branches.length} />
+                  <MetricCard label="People" value={view.people.length} />
+                  <MetricCard
+                    label="Activities"
+                    value={activitiesCount ?? undefined}
+                    state={
+                      activitiesCount === null ? "not-provided" : undefined
+                    }
+                  />
                   <MetricCard
                     label="Total machines"
                     value={data.kpis.totalMachines}
@@ -251,15 +261,6 @@ export default function BusinessPartnerAnalyticsPage() {
                     label="Never reported"
                     value={data.kpis.neverReported}
                     tone="blocked"
-                  />
-                  <MetricCard label="Branches" value={view.branches.length} />
-                  <MetricCard label="People" value={view.people.length} />
-                  <MetricCard
-                    label="Activities"
-                    value={activitiesCount ?? undefined}
-                    state={
-                      activitiesCount === null ? "not-provided" : undefined
-                    }
                   />
                 </MetricGrid>
 

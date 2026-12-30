@@ -1,3 +1,6 @@
+export const MACHINE_STATUSES = ["healthy", "stale", "never_reported"] as const;
+export type MachineStatus = (typeof MACHINE_STATUSES)[number];
+
 export type BusinessPartnerOfficeType =
   | "HEAD_OFFICE"
   | "BRANCH_OFFICE"
@@ -313,9 +316,6 @@ export interface BusinessPartnerListingParams {
   search?: string;
   status?: string[];
   zone?: string[];
-  // BP listing filter bar — business partner type, office type (both
-  // multi-select, same shape as status/zone above) and key account (a
-  // single boolean toggle, not an array — see BPListingFilters below).
   bpType?: string[];
   officeType?: string[];
   isKeyAccount?: boolean;
@@ -335,14 +335,6 @@ export interface NormalizedBusinessPartnerListingParams {
   pageIndex: number;
   pageSize: number;
 }
-
-// -----------------------------------------------------------------------------
-// BP listing filter bar (BPFilterDropdown) — the subset of
-// BusinessPartnerListingParams the filter UI itself owns as component state,
-// before BusinessPartners.tsx folds it into the full listing params. Kept
-// separate from NormalizedBusinessPartnerListingParams because the filter
-// bar has no search/pageIndex/pageSize concerns of its own.
-// -----------------------------------------------------------------------------
 
 export type BPListingFilters = {
   status: string[]; // BusinessPartnerStatus values ("Active" | "Inactive")
@@ -792,6 +784,12 @@ export type BPMachine = {
   plant: string | null;
   siteLocation: string | null;
   mcStatus: string | null;
+  /** Derived healthy/stale/never_reported classification — same rule the
+   * Machine Telemetry module's directory/detail/BP-analytics endpoints
+   * use (see machine-telemetry/types/machineTelemetry.types.ts). Distinct
+   * from mcStatus above, which is an unrelated, free-text BP-level
+   * machine-control status already on Machine. */
+  status: MachineStatus;
 };
 
 // -----------------------------------------------------------------------------

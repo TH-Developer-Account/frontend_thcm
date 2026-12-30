@@ -5,7 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { Badge } from "../../../../components/common/Badge";
 import DataTable from "../../../../components/ui/tables/DataTable/DataTable";
 import { useBusinessPartnerMachines } from "../hooks/useBusinessPartnerQueries";
-import type { BPMachine } from "../utils/bp.types";
+import type { BPMachine, MachineStatus } from "../utils/bp.types";
 
 const PAGE_SIZE = 25;
 
@@ -13,6 +13,20 @@ const PAGE_SIZE = 25;
 // this tab only links to it, it does not duplicate any machine-detail UI.
 const getMachineDetailPath = (machineSerialNumber: string): string =>
   `/machine-telemetry/machines/${machineSerialNumber}`;
+
+// Health-status tone/label, separate from the existing mcStatus column
+// below (an unrelated, free-text BP-level machine-control status).
+// Computed locally rather than added to components/common/status.ts's
+// central STATUS_TONES map — that file owns workflow/approval statuses;
+// machine health is a different, unrelated status vocabulary.
+const MACHINE_STATUS_BADGE: Record<
+  MachineStatus,
+  { label: string; variant: "success" | "warning" | "danger" }
+> = {
+  healthy: { label: "Healthy", variant: "success" },
+  stale: { label: "Stale", variant: "warning" },
+  never_reported: { label: "Never Reported", variant: "danger" },
+};
 
 type MachinesColumnOptions = {
   onOpenMachine: (machineSerialNumber: string) => void;
@@ -52,6 +66,15 @@ const getColumns = ({
     header: "Site Location",
     accessorFn: (machine) => machine.siteLocation ?? "",
     cell: ({ row }) => <span>{row.original.siteLocation || "--"}</span>,
+  },
+  {
+    id: "health",
+    header: "Health",
+    accessorFn: (machine) => machine.status,
+    cell: ({ row }) => {
+      const badge = MACHINE_STATUS_BADGE[row.original.status];
+      return <Badge variant={badge.variant}>{badge.label}</Badge>;
+    },
   },
   {
     id: "mcStatus",
