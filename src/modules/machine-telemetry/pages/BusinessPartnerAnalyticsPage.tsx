@@ -232,37 +232,39 @@ export default function BusinessPartnerAnalyticsPage() {
                   model-breakdown donut takes the right half — one row,
                   not each stretching full width. */}
               <div className="machine-telemetry-bp-summary-row">
-                <MetricGrid columns={2}>
+                <section>
                   <h3>Dashboard Summary</h3>
-                  <MetricCard label="Branches" value={view.branches.length} />
-                  <MetricCard label="People" value={view.people.length} />
-                  <MetricCard
-                    label="Activities"
-                    value={activitiesCount ?? undefined}
-                    state={
-                      activitiesCount === null ? "not-provided" : undefined
-                    }
-                  />
-                  <MetricCard
-                    label="Total machines"
-                    value={data.kpis.totalMachines}
-                  />
-                  <MetricCard
-                    label="Healthy"
-                    value={data.kpis.healthy}
-                    tone="success"
-                  />
-                  <MetricCard
-                    label="Stale"
-                    value={data.kpis.stale}
-                    tone="warning"
-                  />
-                  <MetricCard
-                    label="Never reported"
-                    value={data.kpis.neverReported}
-                    tone="blocked"
-                  />
-                </MetricGrid>
+                  <MetricGrid columns={2}>
+                    <MetricCard label="Branches" value={view.branches.length} />
+                    <MetricCard label="People" value={view.people.length} />
+                    <MetricCard
+                      label="Activities"
+                      value={activitiesCount ?? undefined}
+                      state={
+                        activitiesCount === null ? "not-provided" : undefined
+                      }
+                    />
+                    <MetricCard
+                      label="Total machines"
+                      value={data.kpis.totalMachines}
+                    />
+                    <MetricCard
+                      label="Healthy"
+                      value={data.kpis.healthy}
+                      tone="success"
+                    />
+                    <MetricCard
+                      label="Stale"
+                      value={data.kpis.stale}
+                      tone="warning"
+                    />
+                    <MetricCard
+                      label="Never reported"
+                      value={data.kpis.neverReported}
+                      tone="blocked"
+                    />
+                  </MetricGrid>
+                </section>
 
                 <section>
                   <h3>Models in fleet</h3>
