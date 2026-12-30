@@ -85,3 +85,52 @@
   flex-direction: column;
   gap: var(--space-4);
 }
+
+/* Read-only "main contact" / "default address" blocks on
+   BusinessPartnerAnalyticsPage — same card look as .machine-telemetry-chart
+   (reusing the existing surface/border/radius tokens rather than a new
+   look), but stacked text instead of a chart. */
+.machine-telemetry-info-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  background-color: var(--color-bg-surface);
+  border: var(--border-width-default) solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+}
+
+.machine-telemetry-info-primary {
+  font-weight: 600;
+  color: var(--color-text-primary, inherit);
+}
+
+/* BusinessPartnerAnalyticsPage's KPI-tiles + "Models in fleet" donut row —
+   two equal halves side by side in one row instead of each stretching to
+   the page's full width (the KPI grid and the donut were each rendering
+   full-width, stacked, before this). The KPI side renders as a 2x2 grid
+   (MetricGrid columns={2}) so the four tiles fill its half instead of a
+   single thin row. Stacks on narrow screens rather than squeezing two
+   halves into something unreadable.
+
+   min-width: 0 on the grid items matters here: a grid item's default
+   min-width is auto, which lets its content (MetricGrid's own internal
+   grid, or the donut's ResponsiveContainer) refuse to shrink below its
+   natural width and overflow the 1fr track instead of actually sharing
+   the row 50/50. */
+.machine-telemetry-bp-summary-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.machine-telemetry-bp-summary-row > * {
+  min-width: 0;
+}
+
+@media (max-width: 768px) {
+  .machine-telemetry-bp-summary-row {
+    grid-template-columns: 1fr;
+  }
+}
