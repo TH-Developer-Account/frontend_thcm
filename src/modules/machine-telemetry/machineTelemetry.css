@@ -89,7 +89,8 @@
 /* Read-only "main contact" / "default address" blocks on
    BusinessPartnerAnalyticsPage — same card look as .machine-telemetry-chart
    (reusing the existing surface/border/radius tokens rather than a new
-   look), but stacked text instead of a chart. */
+   look), but stacked text instead of a chart. Used both standalone and
+   nested inside .machine-telemetry-bp-header-grid below. */
 .machine-telemetry-info-block {
   display: flex;
   flex-direction: column;
@@ -107,11 +108,10 @@
 
 /* BusinessPartnerAnalyticsPage's KPI-tiles + "Models in fleet" donut row —
    two equal halves side by side in one row instead of each stretching to
-   the page's full width (the KPI grid and the donut were each rendering
-   full-width, stacked, before this). The KPI side renders as a 2x2 grid
-   (MetricGrid columns={2}) so the four tiles fill its half instead of a
-   single thin row. Stacks on narrow screens rather than squeezing two
-   halves into something unreadable.
+   the page's full width. The KPI side renders as a 2-column grid
+   (MetricGrid columns={2}) so the tiles fill its half instead of a single
+   thin row. Stacks on narrow screens rather than squeezing two halves
+   into something unreadable.
 
    min-width: 0 on the grid items matters here: a grid item's default
    min-width is auto, which lets its content (MetricGrid's own internal
@@ -133,4 +133,74 @@
   .machine-telemetry-bp-summary-row {
     grid-template-columns: 1fr;
   }
+}
+
+/* BusinessPartnerAnalyticsPage's header card — name/status, a basic-info
+   strip (BP type / office type / joined date), then main contact and
+   default address side by side. Card itself is the Card component's
+   (components/common/Card) own look; these classes only lay out what's
+   inside it. */
+.machine-telemetry-bp-header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.machine-telemetry-bp-name {
+  margin: 0;
+  font-size: var(--font-size-lg, 1.125rem);
+}
+
+.machine-telemetry-bp-status {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm, var(--radius-md));
+  white-space: nowrap;
+}
+
+.machine-telemetry-bp-status--active {
+  color: var(--color-success, #1a7f37);
+  background-color: var(--color-success-subtle, rgba(26, 127, 55, 0.1));
+}
+
+.machine-telemetry-bp-status--inactive {
+  color: var(--color-text-secondary);
+  background-color: var(--color-bg-surface-subtle, var(--color-bg-surface));
+}
+
+.machine-telemetry-bp-header-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--border-width-default) solid var(--color-border-default);
+}
+
+.machine-telemetry-bp-header-meta > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.machine-telemetry-bp-header-label {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+.machine-telemetry-bp-header-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--border-width-default) solid var(--color-border-default);
+}
+
+.machine-telemetry-bp-header-grid h4 {
+  margin: 0 0 var(--space-2) 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
 }
