@@ -232,8 +232,8 @@ export default function BusinessPartnerAnalyticsPage() {
                   model-breakdown donut takes the right half — one row,
                   not each stretching full width. */}
               <div className="machine-telemetry-bp-summary-row">
-                <h3>Dashboard Summary</h3>
                 <MetricGrid columns={2}>
+                  <h3>Dashboard Summary</h3>
                   <MetricCard label="Branches" value={view.branches.length} />
                   <MetricCard label="People" value={view.people.length} />
                   <MetricCard
