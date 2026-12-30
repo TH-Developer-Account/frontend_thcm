@@ -25,8 +25,6 @@ export const OFFICE_TYPE_OPTIONS: SelectOption<BusinessPartnerOfficeType>[] = [
   { label: "Plant", value: "PLANT" },
 ];
 
-// Status options for the BP listing filter — mirrors BUSINESS_PARTNER_TYPE_OPTIONS/
-// OFFICE_TYPE_OPTIONS above so BPFilterDropdown can render all three the same way.
 export const BUSINESS_PARTNER_STATUS_OPTIONS: SelectOption<BusinessPartnerStatus>[] =
   [
     { label: "Active", value: "Active" },
@@ -790,6 +788,18 @@ export type BPMachine = {
    * from mcStatus above, which is an unrelated, free-text BP-level
    * machine-control status already on Machine. */
   status: MachineStatus;
+  /** Latest cumulative hour-meter reading (MachineTelemetry.hmr), from
+   * whichever telemetry row `status` was itself derived from. Null only
+   * when the machine has never reported (same case as status ===
+   * "never_reported"). */
+  hmr: number | null;
+  /** Machine.warrantyEnd — a plain master-data field, independent of
+   * telemetry/status. Null when no warranty end date is on file. */
+  warrantyEnd: string | null;
+  /** Same lastReportedAt (falling back to syncedAt) status is derived
+   * from — surfaced so the listing can show it next to Health without a
+   * second lookup. Null only when never_reported. */
+  lastReportedAt: string | null;
 };
 
 // -----------------------------------------------------------------------------

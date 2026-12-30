@@ -9,6 +9,8 @@ import type { BPMachine, MachineStatus } from "../utils/bp.types";
 
 const PAGE_SIZE = 25;
 
+const FALLBACK_VALUE = "--";
+
 // Machine-detail route already exists (machine-telemetry module owns it) —
 // this tab only links to it, it does not duplicate any machine-detail UI.
 const getMachineDetailPath = (machineSerialNumber: string): string =>
@@ -27,6 +29,28 @@ const MACHINE_STATUS_BADGE: Record<
   stale: { label: "Stale", variant: "warning" },
   never_reported: { label: "Never Reported", variant: "danger" },
 };
+
+// Plain date formatting, no time-of-day — matches formatJoinedOn's
+// approach on the BP Analytics page (en-IN, short month) rather than
+// inventing a second date format in this module.
+function formatDateOnly(value: string | null): string {
+  if (!value) return FALLBACK_VALUE;
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return FALLBACK_VALUE;
+  return parsed.toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+// HMR is a cumulative lifetime reading (hours), not a duration to format —
+// just a plain number with its unit, same reasoning UtilizationChart's
+// header comment gives for never plotting it alongside dailyOperationHrs.
+function formatHmr(value: number | null): string {
+  if (value === null) return FALLBACK_VALUE;
+  return `${value.toLocaleString("en-IN")} hrs`;
+}
 
 type MachinesColumnOptions = {
   onOpenMachine: (machineSerialNumber: string) => void;
@@ -53,19 +77,21 @@ const getColumns = ({
     id: "modelName",
     header: "Model",
     accessorFn: (machine) => machine.modelName ?? "",
-    cell: ({ row }) => <span>{row.original.modelName || "--"}</span>,
+    cell: ({ row }) => <span>{row.original.modelName || FALLBACK_VALUE}</span>,
   },
   {
     id: "plant",
     header: "Plant",
     accessorFn: (machine) => machine.plant ?? "",
-    cell: ({ row }) => <span>{row.original.plant || "--"}</span>,
+    cell: ({ row }) => <span>{row.original.plant || FALLBACK_VALUE}</span>,
   },
   {
     id: "siteLocation",
     header: "Site Location",
     accessorFn: (machine) => machine.siteLocation ?? "",
-    cell: ({ row }) => <span>{row.original.siteLocation || "--"}</span>,
+    cell: ({ row }) => (
+      <span>{row.original.siteLocation || FALLBACK_VALUE}</span>
+    ),
   },
   {
     id: "health",
@@ -77,6 +103,26 @@ const getColumns = ({
     },
   },
   {
+    id: "hmr",
+    header: "HMR",
+    accessorFn: (machine) => machine.hmr ?? "",
+    cell: ({ row }) => <span>{formatHmr(row.original.hmr)}</span>,
+  },
+  {
+    id: "lastReportedAt",
+    header: "Last Reported",
+    accessorFn: (machine) => machine.lastReportedAt ?? "",
+    cell: ({ row }) => (
+      <span>{formatDateOnly(row.original.lastReportedAt)}</span>
+    ),
+  },
+  {
+    id: "warrantyEnd",
+    header: "Warranty End",
+    accessorFn: (machine) => machine.warrantyEnd ?? "",
+    cell: ({ row }) => <span>{formatDateOnly(row.original.warrantyEnd)}</span>,
+  },
+  {
     id: "mcStatus",
     header: "Status",
     accessorFn: (machine) => machine.mcStatus ?? "",
@@ -84,7 +130,7 @@ const getColumns = ({
       row.original.mcStatus ? (
         <Badge variant="info">{row.original.mcStatus}</Badge>
       ) : (
-        <span>--</span>
+        <span>{FALLBACK_VALUE}</span>
       ),
   },
 ];
