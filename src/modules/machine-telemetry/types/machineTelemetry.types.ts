@@ -202,8 +202,12 @@ export type MachineDetail = {
 
 // ── Business Partner analytics ───────────────────────────────────────────
 //
-// Mirrors BusinessPartnerAnalytics on the backend exactly (see section 5
-// of machineTelemetryDashboard.service.ts).
+// Mirrors the backend's two split types exactly (see section 5 of
+// machineTelemetryDashboard.service.ts). Used to be one combined
+// BusinessPartnerAnalytics type returned by one endpoint; split in two so
+// the BP Analytics page's Machines accordion/donut and Activities
+// accordion/donut can each key their own React Query hook off the type
+// that matches what that hook actually fetches.
 
 export type BPAnalyticsKpis = {
   totalMachines: number;
@@ -227,19 +231,27 @@ export type BPActivityStatusBreakdownItem = {
   count: number;
 };
 
-export type BusinessPartnerAnalytics = {
+// Fast, DB-only half — see getBusinessPartnerMachineAnalytics on the
+// backend.
+export type BusinessPartnerMachineAnalytics = {
   kpis: BPAnalyticsKpis;
   modelBreakdown: BPModelBreakdownItem[];
   usageTrend: BPUsageTrendPoint[];
+};
+
+// Slow, Mobility-backed half — see getBusinessPartnerActivityAnalytics on
+// the backend.
+export type BusinessPartnerActivityAnalytics = {
   activities: {
     resolvable: boolean;
     statusBreakdown: BPActivityStatusBreakdownItem[];
   };
 };
 
-// A single optional dateFrom/dateTo pair, applied to both the usage-trend
-// and activities windows when given — see parseBusinessPartnerAnalyticsQuery
-// on the backend for why there's one shared override rather than two.
+// A single optional dateFrom/dateTo pair, applied to both endpoints'
+// windows when given — see parseBusinessPartnerAnalyticsQuery on the
+// backend for why there's one shared override rather than two. Shared by
+// both the machine and activity analytics calls/hooks.
 export type BusinessPartnerAnalyticsFilters = {
   dateFrom?: string; // "YYYY-MM-DD"
   dateTo?: string;

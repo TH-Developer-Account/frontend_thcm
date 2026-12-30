@@ -127,22 +127,52 @@ export const useMachineDetail = (machineSerialNumber: string) => {
   });
 };
 
-// Powers the Business Partner Analytics page. enabled defaults to "only
-// once a BP is actually selected" (via QueryEnabledOptions) rather than
-// firing on mount with no businessPartnerId — there's nothing to fetch
-// before a BP is chosen in the page's search/dropdown.
-export const useBusinessPartnerAnalytics = (
+// Two independent hooks powering the Business Partner Analytics page,
+// replacing the old single useBusinessPartnerAnalytics — matching the
+// backend's split into getBusinessPartnerMachineAnalytics (fast, DB-only)
+// and getBusinessPartnerActivityAnalytics (slow, Mobility-backed). See
+// machineTelemetryDashboard.service.ts section 5's header comment for the
+// full reasoning. Each hook has its own `enabled`/isLoading, so the page
+// can render the Machines accordion + "Models in fleet" donut as soon as
+// the fast query resolves, independent of however long the Activities
+// side takes — neither hook waits on the other.
+//
+// Both still default enabled to "only once a BP is actually selected",
+// same as the old combined hook — there's nothing to fetch before a BP is
+// chosen in the page's search/dropdown.
+
+export const useBusinessPartnerMachineAnalytics = (
   businessPartnerId: string,
   filters: BusinessPartnerAnalyticsFilters = {},
   options: QueryEnabledOptions = {},
 ) => {
   return useQuery({
-    queryKey: machineTelemetryKeys.businessPartnerAnalytics(
+    queryKey: machineTelemetryKeys.businessPartnerMachineAnalytics(
       businessPartnerId,
       filters,
     ),
     queryFn: () =>
-      machineTelemetryDashboardApi.getBusinessPartnerAnalytics(
+      machineTelemetryDashboardApi.getBusinessPartnerMachineAnalytics(
+        businessPartnerId,
+        filters,
+      ),
+    enabled: (options.enabled ?? true) && Boolean(businessPartnerId),
+    ...DASHBOARD_QUERY_OPTIONS,
+  });
+};
+
+export const useBusinessPartnerActivityAnalytics = (
+  businessPartnerId: string,
+  filters: BusinessPartnerAnalyticsFilters = {},
+  options: QueryEnabledOptions = {},
+) => {
+  return useQuery({
+    queryKey: machineTelemetryKeys.businessPartnerActivityAnalytics(
+      businessPartnerId,
+      filters,
+    ),
+    queryFn: () =>
+      machineTelemetryDashboardApi.getBusinessPartnerActivityAnalytics(
         businessPartnerId,
         filters,
       ),

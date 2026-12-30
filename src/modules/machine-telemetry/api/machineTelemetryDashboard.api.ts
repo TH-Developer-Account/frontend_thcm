@@ -13,7 +13,8 @@ import { ServerAxios } from "../../../services/ServerAxios";
 
 import type {
   ApiEnvelope,
-  BusinessPartnerAnalytics,
+  BusinessPartnerMachineAnalytics,
+  BusinessPartnerActivityAnalytics,
   BusinessPartnerAnalyticsFilters,
   DataHealthResult,
   FleetCustomerOption,
@@ -68,13 +69,29 @@ export const machineTelemetryKeys = {
       "machine-detail",
       machineSerialNumber,
     ] as const,
-  businessPartnerAnalytics: (
+  // Two independent query keys replacing the old single
+  // businessPartnerAnalytics key — matching the backend's two endpoints
+  // (see machineTelemetryDashboard.service.ts section 5's header comment).
+  // Kept as two distinct key-factory entries, not one with a sub-kind
+  // param, so each query can be invalidated/refetched independently
+  // without accidentally touching the other.
+  businessPartnerMachineAnalytics: (
     businessPartnerId: string,
     filters: BusinessPartnerAnalyticsFilters,
   ) =>
     [
       ...machineTelemetryKeys.all,
-      "business-partner-analytics",
+      "business-partner-machine-analytics",
+      businessPartnerId,
+      filters,
+    ] as const,
+  businessPartnerActivityAnalytics: (
+    businessPartnerId: string,
+    filters: BusinessPartnerAnalyticsFilters,
+  ) =>
+    [
+      ...machineTelemetryKeys.all,
+      "business-partner-activity-analytics",
       businessPartnerId,
       filters,
     ] as const,
@@ -208,14 +225,42 @@ export const machineTelemetryDashboardApi = {
     return unwrapData(response.data);
   },
 
-  getBusinessPartnerAnalytics: async (
+  // Two independent calls replacing the old single
+  // getBusinessPartnerAnalytics — matching the backend's split
+  // (machineTelemetryDashboard.service.ts section 5). The fast, DB-only
+  // call below hits /analytics/machines; the slow, Mobility-backed one
+  // hits /analytics/activities. Each is its own React Query hook (see
+  // useMachineTelemetryQueries.ts) so a slow activities fetch never
+  // blocks the machines side from rendering.
+  getBusinessPartnerMachineAnalytics: async (
     businessPartnerId: string,
     filters: BusinessPartnerAnalyticsFilters = {},
-  ): Promise<BusinessPartnerAnalytics> => {
+  ): Promise<BusinessPartnerMachineAnalytics> => {
     const response = await ServerAxios.get<
-      BusinessPartnerAnalytics | ApiEnvelope<BusinessPartnerAnalytics>
+      | BusinessPartnerMachineAnalytics
+      | ApiEnvelope<BusinessPartnerMachineAnalytics>
     >(
-      `${BASE_URL}/business-partner/${encodeURIComponent(businessPartnerId)}/analytics`,
+      `${BASE_URL}/business-partner/${encodeURIComponent(businessPartnerId)}/analytics/machines`,
+      {
+        params: {
+          dateFrom: filters.dateFrom,
+          dateTo: filters.dateTo,
+        },
+      },
+    );
+
+    return unwrapData(response.data);
+  },
+
+  getBusinessPartnerActivityAnalytics: async (
+    businessPartnerId: string,
+    filters: BusinessPartnerAnalyticsFilters = {},
+  ): Promise<BusinessPartnerActivityAnalytics> => {
+    const response = await ServerAxios.get<
+      | BusinessPartnerActivityAnalytics
+      | ApiEnvelope<BusinessPartnerActivityAnalytics>
+    >(
+      `${BASE_URL}/business-partner/${encodeURIComponent(businessPartnerId)}/analytics/activities`,
       {
         params: {
           dateFrom: filters.dateFrom,

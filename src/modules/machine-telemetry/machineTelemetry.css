@@ -204,3 +204,44 @@
   font-size: var(--font-size-sm);
   color: var(--color-text-secondary);
 }
+
+/* BusinessPartnerAnalyticsPage's Machines/Activities accordions — just
+   the gap between the KPI tiles and the listing table directly below
+   them inside the same accordion content area. Margin, not the parent's
+   gap (SectionHeader's own accordion-content padding already handles the
+   space around the whole block; this is specifically the space between
+   the two things stacked inside it). */
+.machine-telemetry-accordion-metrics {
+  margin-bottom: var(--space-4);
+}
+
+/* BusinessPartnerAnalyticsPage's "Models in fleet" / "Activities by
+   status" donuts — placeholder shown while each donut's own query
+   (useBusinessPartnerMachineAnalytics / useBusinessPartnerActivityAnalytics)
+   is still loading. Deliberately reuses the same shimmer convention as
+   MetricCard's built-in state="loading" (.readonly-empty-loading in
+   styles/input.css: the --color-skeleton-* tokens + the readonly-shimmer
+   keyframe), rather than a second animation invented just for this page —
+   same gradient/keyframe, just a block tall enough to stand in for a
+   donut instead of one line of text. Height matches
+   BreakdownDonutChart's usual rendered height so the row doesn't jump
+   once the real chart swaps in. */
+.machine-telemetry-donut-skeleton {
+  width: 100%;
+  height: 220px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(
+    90deg,
+    var(--color-skeleton-base) 0%,
+    var(--color-skeleton-highlight) 50%,
+    var(--color-skeleton-base) 100%
+  );
+  background-size: 200% 100%;
+  animation: readonly-shimmer 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .machine-telemetry-donut-skeleton {
+    animation: none;
+  }
+}
