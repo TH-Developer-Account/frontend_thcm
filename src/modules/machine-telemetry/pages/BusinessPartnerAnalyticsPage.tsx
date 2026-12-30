@@ -1,96 +1,20 @@
-// modules/machine-telemetry/pages/BusinessPartnerAnalyticsPage.tsx
-//
-// New 4th page in the Machine Telemetry sidebar: search/pick a Business
-// Partner, see a single header card (name, basic info, main contact,
-// default address), then two collapsible accordions — Machines (its KPI
-// tiles + the BPMachines listing) and Activities (its KPI tile + the
-// BPActivities listing) — and finally the two breakdown donuts
-// (model-wise fleet, activity status) side by side at the bottom.
-//
-// Branches and People are deliberately NOT on this page: both the metric
-// tiles and the branches listing were dropped per request — this page's
-// job is machines + activities for a BP, and BusinessPartnerView.tsx (the
-// admin edit page) already owns branches/people as editable data, so
-// there's no second, read-only copy of that to keep in sync here.
-//
-// No usage-trend chart here — the Utilization page already covers that
-// (and lets you compare several machines), so repeating it here would
-// just be two charts answering the same question.
-//
-// Three independent concerns, each owning its own query, same spirit as
-// DataHealthPage:
-//   - the BP profile query (name/contact/address) — useBusinessPartnerView
-//   - the machine-side analytics query (KPIs, model breakdown) — fast,
-//     DB-only — useBusinessPartnerMachineAnalytics
-//   - the activity-side analytics query (status breakdown) — slower,
-//     Mobility-backed — useBusinessPartnerActivityAnalytics
-// A slow/failed call on any one never blocks the others — and neither
-// analytics query blocks the BPMachines/BPActivities tables inside the
-// accordions, which fetch independently again.
-//
-// Machine vs. activity analytics used to be ONE combined
-// useBusinessPartnerAnalytics call (one backend endpoint, one
-// Promise.all on the server). Split into two hooks/endpoints because the
-// activity side's Mobility call can take noticeably longer than the
-// machine side's plain DB reads, and there's no reason the Machines
-// accordion + "Models in fleet" donut should sit behind a blanket
-// "Loading…" just because Activities hasn't resolved yet. Each side now
-// shows its own skeleton (MetricCard's built-in state="loading", which
-// already uses this design system's shimmer convention — see
-// ReadOnlyEmptyValue/readonly-empty-loading in components/forms/
-// ReadOnlyField.tsx / styles/input.css — plus a small donut-shaped
-// skeleton block reusing that same shimmer for the two charts at the
-// bottom) and its own error state, independent of the other.
-//
-// Header card / contact / address come from useBusinessPartnerView — the
-// same hook BusinessPartnerView.tsx (the BP admin edit page) uses —
-// rather than a new endpoint, since that view model already resolves
-// exactly what's needed:
-//   - partner: BusinessPartnerDetail        -> name + basic info
-//   - primaryContact: BPContactViewModel|null -> main contact
-//   - primaryAddress: BPAddressViewModel|null -> default address
-//
-// Main contact / default address render as plain read-only text in the
-// header card, not the full BPContactCard/BPAddressCard — those drag in
-// add/remove/set-default mutations that have no business on a read-only
-// rollup page.
-//
-// Activities count is derived here (sum of the status breakdown) rather
-// than asking the backend for a redundant total — it's already resolvable
-// from data the page has, and the backend's `resolvable: false` case
-// (no S/4 ID) is preserved as "not available" rather than a fake 0.
-//
-// Machines/Activities accordions use components/common/SectionHeader's
-// existing `variant="accordion"` rather than a new collapsible component
-// or the separate AccordionItem compound component (that one's for a
-// *group* of panels sharing one open/close state — these two are
-// independent, so SectionHeader's single-section accordion is the right
-// fit, and it's already used elsewhere in this design system). Both
-// default collapsed (defaultOpen={false}) per request, so the page opens
-// on just the BP info card and the two accordion headers.
-//
-// ASSUMPTIONS — unverified, please check before wiring this into the
-// router:
-//   1. Import paths below assume machine-telemetry, business-partners and
-//      admin are sibling module folders (this module's own file headers
-//      elsewhere say "modules/machine-telemetry/..."), and that
-//      components/ui/MetricCard, components/common/Card and
-//      components/common/SectionHeader sit three levels up from
-//      modules/machine-telemetry/pages/. Adjust if your layout differs.
-//   2. BPMachines/BPActivities are assumed to be named exports (matching
-//      DataHealthSummary/MachineDirectory's named-export convention this
-//      module already uses) — switch to default imports if they aren't.
 import { useMemo, useState } from "react";
-
 import BusinessPartnerAsyncSelect, {
   type BusinessPartnerOption,
 } from "../../admin/users/BusinessPartnerAsyncSelect";
 import BPMachines from "../../admin/business-partners/components/BPMachines";
 import BPActivities from "../../admin/business-partners/components/BPActivities";
 import { useBusinessPartnerView } from "../../admin/business-partners/hooks/useBusinessPartnerQueries";
-import Card from "../../../components/common/Card";
+import type {
+  BPAddressViewModel,
+  BPContactViewModel,
+} from "../../admin/business-partners/utils/bp.types";
 import SectionHeader from "../../../components/common/SectionHeader";
+import { Badge } from "../../../components/common/Badge";
 import { MetricCard, MetricGrid } from "../../../components/ui/MetricCard";
+import SimpleViewTable, {
+  type SimpleTableColumn,
+} from "../../../components/ui/tables/SimpleViewTable";
 import {
   useBusinessPartnerMachineAnalytics,
   useBusinessPartnerActivityAnalytics,
@@ -98,6 +22,13 @@ import {
 import { BreakdownDonutChart } from "../components/BreakdownDonutChart";
 
 const FALLBACK_VALUE = "—";
+
+// Matches the backend's DEFAULT_STALE_THRESHOLD_DAYS
+// (@shared/utils/machineStatus.ts) — kept as a plain display constant here
+// rather than importing it, since this is presentational copy, not a value
+// this page computes with. If that default ever changes, update this text
+// too.
+const STALE_THRESHOLD_DAYS = 7;
 
 function formatJoinedOn(value?: string | null): string {
   if (!value) return FALLBACK_VALUE;
@@ -109,6 +40,90 @@ function formatJoinedOn(value?: string | null): string {
     year: "numeric",
   });
 }
+
+// Role -> badge tone. Owner outranks Main Contact outranks a plain Contact,
+// matching BPContact.tsx's existing getRoleBadgeVariant for the same
+// BPContactViewModel.role field, so a contact reads the same tone here as
+// it does on the admin edit page.
+function contactRoleTone(
+  contact: BPContactViewModel,
+): "success" | "info" | "neutral" {
+  if (contact.isOwner) return "success";
+  if (contact.isMainContact) return "info";
+  return "neutral";
+}
+
+// Read-only columns for the Contacts table — a trimmed version of
+// BPContact.tsx's own column set (name/role/phone/email), minus the
+// set-main-contact/remove actions that page's columns carry: this is a
+// rollup view, not an editor.
+const CONTACT_COLUMNS: SimpleTableColumn<BPContactViewModel>[] = [
+  {
+    key: "name",
+    header: "Name",
+    widthUnits: 3,
+    render: (contact) => contact.name,
+  },
+  {
+    key: "role",
+    header: "Role",
+    widthUnits: 2,
+    render: (contact) => (
+      <Badge variant={contactRoleTone(contact)} text={contact.role} />
+    ),
+  },
+  {
+    key: "phoneNumber",
+    header: "Phone",
+    widthUnits: 2,
+    render: (contact) => contact.phoneNumber || FALLBACK_VALUE,
+  },
+  {
+    key: "email",
+    header: "Email",
+    widthUnits: 3,
+    render: (contact) => contact.email || FALLBACK_VALUE,
+  },
+];
+
+// Read-only columns for the Addresses table.
+const ADDRESS_COLUMNS: SimpleTableColumn<BPAddressViewModel>[] = [
+  {
+    key: "address",
+    header: "Address",
+    widthUnits: 3,
+    render: (address) =>
+      address.label ? `${address.label} — ${address.address}` : address.address,
+  },
+  {
+    key: "location",
+    header: "City / State / Country",
+    widthUnits: 2,
+    render: (address) =>
+      [address.city, address.state, address.country]
+        .filter(Boolean)
+        .join(", ") || FALLBACK_VALUE,
+  },
+  {
+    key: "phoneNumber",
+    header: "Phone",
+    widthUnits: 2,
+    render: (address) => address.phoneNumber || FALLBACK_VALUE,
+  },
+  {
+    key: "email",
+    header: "Email",
+    widthUnits: 2,
+    render: (address) => address.email || FALLBACK_VALUE,
+  },
+  {
+    key: "isDefault",
+    header: "Default",
+    widthUnits: 1,
+    render: (address) =>
+      address.isDefault ? <Badge variant="success" text="Default" /> : null,
+  },
+];
 
 // Donut-shaped placeholder for "Models in fleet" / "Activities by
 // status" while their query is in flight. Reuses the same shimmer
@@ -187,13 +202,27 @@ export default function BusinessPartnerAnalyticsPage() {
         <>
           {isViewLoading ? <p>Loading business partner…</p> : null}
 
-          {/* Header card: identity + basic info + main contact + default
-              address, all in one card — this is the first thing shown,
-              everything else (numbers, charts, listings) follows below it. */}
+          {/* BP info is its own accordion now too, same SectionHeader
+              pattern as Machines/Activities below — just open by default
+              (it's the primary identifying info for the selected BP,
+              worth seeing immediately), where Machines/Activities stay
+              collapsed. Main contact / default address are no longer a
+              single "primary" block each: a BP can have several of both,
+              so they're full tables (view.contacts / view.addresses, not
+              just view.primaryContact / view.primaryAddress) via
+              SimpleViewTable — a plain scrollable listing with no
+              sorting/pagination, exactly suited to a bounded, read-only
+              rollup like this. Both the accordion's own content area and
+              each table scroll independently
+              (.machine-telemetry-accordion-scroll / SimpleViewTable's own
+              maxHeight), so a BP with many contacts/addresses doesn't
+              push the rest of the page down indefinitely. */}
           {view ? (
-            <Card
-              padding="default"
-              className="machine-telemetry-bp-header-card"
+            <SectionHeader
+              title="Business Partner Details"
+              variant="accordion"
+              defaultOpen={true}
+              contentClassName="machine-telemetry-accordion-scroll"
             >
               <div className="machine-telemetry-bp-header-top">
                 <h3 className="machine-telemetry-bp-name">
@@ -234,56 +263,32 @@ export default function BusinessPartnerAnalyticsPage() {
 
               <div className="machine-telemetry-bp-header-grid">
                 <div>
-                  <h4>Main contact</h4>
-                  {view.primaryContact ? (
-                    <div className="machine-telemetry-info-block">
-                      <p className="machine-telemetry-info-primary">
-                        {view.primaryContact.name}
-                        {view.primaryContact.role
-                          ? ` — ${view.primaryContact.role}`
-                          : ""}
-                      </p>
-                      {view.primaryContact.phoneNumber ? (
-                        <p>{view.primaryContact.phoneNumber}</p>
-                      ) : null}
-                      {view.primaryContact.email ? (
-                        <p>{view.primaryContact.email}</p>
-                      ) : null}
-                    </div>
-                  ) : (
-                    <p>No contact on file for this business partner.</p>
-                  )}
+                  <h4>Contacts</h4>
+                  <SimpleViewTable
+                    data={view.contacts}
+                    getRowId={(contact) => contact.id}
+                    columns={CONTACT_COLUMNS}
+                    maxHeight="240px"
+                    emptyTitle="No contacts on file"
+                    emptyDescription="This business partner has no contacts on record."
+                    ariaLabel="Contacts"
+                  />
                 </div>
 
                 <div>
-                  <h4>Default address</h4>
-                  {view.primaryAddress ? (
-                    <div className="machine-telemetry-info-block">
-                      <p className="machine-telemetry-info-primary">
-                        {view.primaryAddress.address}
-                      </p>
-                      <p>
-                        {[
-                          view.primaryAddress.city,
-                          view.primaryAddress.state,
-                          view.primaryAddress.country,
-                        ]
-                          .filter(Boolean)
-                          .join(", ") || FALLBACK_VALUE}
-                      </p>
-                      {view.primaryAddress.phoneNumber ? (
-                        <p>{view.primaryAddress.phoneNumber}</p>
-                      ) : null}
-                      {view.primaryAddress.email ? (
-                        <p>{view.primaryAddress.email}</p>
-                      ) : null}
-                    </div>
-                  ) : (
-                    <p>No address on file for this business partner.</p>
-                  )}
+                  <h4>Addresses</h4>
+                  <SimpleViewTable
+                    data={view.addresses}
+                    getRowId={(address) => address.id}
+                    columns={ADDRESS_COLUMNS}
+                    maxHeight="240px"
+                    emptyTitle="No addresses on file"
+                    emptyDescription="This business partner has no addresses on record."
+                    ariaLabel="Addresses"
+                  />
                 </div>
               </div>
-            </Card>
+            </SectionHeader>
           ) : null}
 
           {view ? (
@@ -312,6 +317,7 @@ export default function BusinessPartnerAnalyticsPage() {
                 title="Machines"
                 variant="accordion"
                 defaultOpen={false}
+                contentClassName="machine-telemetry-accordion-scroll"
               >
                 <div className="machine-telemetry-accordion-metrics">
                   {machineError ? (
@@ -327,18 +333,21 @@ export default function BusinessPartnerAnalyticsPage() {
                         label="Healthy"
                         value={machineData?.kpis.healthy}
                         tone="success"
+                        description={`Reported within the last ${STALE_THRESHOLD_DAYS} days.`}
                         state={isMachineLoading ? "loading" : undefined}
                       />
                       <MetricCard
                         label="Stale"
                         value={machineData?.kpis.stale}
                         tone="warning"
+                        description={`Last reported more than ${STALE_THRESHOLD_DAYS} days ago.`}
                         state={isMachineLoading ? "loading" : undefined}
                       />
                       <MetricCard
                         label="Never reported"
                         value={machineData?.kpis.neverReported}
                         tone="blocked"
+                        description="No telemetry received for this machine yet."
                         state={isMachineLoading ? "loading" : undefined}
                       />
                     </MetricGrid>
@@ -352,6 +361,7 @@ export default function BusinessPartnerAnalyticsPage() {
                 title="Activities"
                 variant="accordion"
                 defaultOpen={false}
+                contentClassName="machine-telemetry-accordion-scroll"
               >
                 <div className="machine-telemetry-accordion-metrics">
                   {activityError ? (

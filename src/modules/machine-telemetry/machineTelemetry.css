@@ -86,26 +86,6 @@
   gap: var(--space-4);
 }
 
-/* Read-only "main contact" / "default address" blocks on
-   BusinessPartnerAnalyticsPage — same card look as .machine-telemetry-chart
-   (reusing the existing surface/border/radius tokens rather than a new
-   look), but stacked text instead of a chart. Used both standalone and
-   nested inside .machine-telemetry-bp-header-grid below. */
-.machine-telemetry-info-block {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  background-color: var(--color-bg-surface);
-  border: var(--border-width-default) solid var(--color-border-default);
-  border-radius: var(--radius-md);
-  padding: var(--space-4);
-}
-
-.machine-telemetry-info-primary {
-  font-weight: 600;
-  color: var(--color-text-primary, inherit);
-}
-
 /* BusinessPartnerAnalyticsPage's KPI-tiles + "Models in fleet" donut row —
    two equal halves side by side in one row instead of each stretching to
    the page's full width. The KPI side renders as a 2-column grid
@@ -135,10 +115,11 @@
   }
 }
 
-/* BusinessPartnerAnalyticsPage's header card — name/status, a basic-info
-   strip (BP type / office type / joined date), then main contact and
-   default address side by side. Card itself is the Card component's
-   (components/common/Card) own look; these classes only lay out what's
+/* BusinessPartnerAnalyticsPage's "Business Partner Details" accordion
+   content — name/status, a basic-info strip (BP type / office type /
+   joined date), then the Contacts and Addresses tables side by side.
+   SectionHeader (components/common/SectionHeader) provides the
+   accordion's own bordered-panel look; these classes only lay out what's
    inside it. */
 .machine-telemetry-bp-header-top {
   display: flex;
@@ -203,6 +184,27 @@
   margin: 0 0 var(--space-2) 0;
   font-size: var(--font-size-sm);
   color: var(--color-text-secondary);
+}
+
+/* Shared by all three of BusinessPartnerAnalyticsPage's accordions
+   (Business Partner Details, Machines, Activities): caps each panel's own
+   content area so a BP with a long contacts/addresses list, or a long
+   machine/activity listing, scrolls within its own accordion instead of
+   pushing the rest of the page down indefinitely. This is the OUTER
+   scroll boundary for the whole panel; SimpleViewTable's own `maxHeight`
+   prop (used for the Contacts/Addresses tables) is a second, independent
+   scroll boundary nested inside it, so a tall accordion with two tables
+   still shows a bit of each table before either one needs its own
+   scrolling. scrollbar-width/-color match .form-readonly-value-multiline's
+   thin-scrollbar treatment in styles/input.css, for the same reason: a
+   full-width native scrollbar reads as heavier than this design system
+   otherwise looks. */
+.machine-telemetry-accordion-scroll {
+  max-height: 480px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-hover, var(--color-border-default))
+    transparent;
 }
 
 /* BusinessPartnerAnalyticsPage's Machines/Activities accordions — just
