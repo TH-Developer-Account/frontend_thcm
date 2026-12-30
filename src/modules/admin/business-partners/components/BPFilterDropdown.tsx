@@ -1,9 +1,6 @@
 import React from "react";
 import { Filter, ChevronDown, Check, X } from "lucide-react";
-import type {
-  BPListingFilters,
-  BusinessPartnerOfficeType,
-} from "../utils/bp.types";
+import type { BPListingFilters } from "../utils/bp.types";
 
 // Shared label/value shape the three option lists (status, bpType, officeType)
 // all use — matches SelectOption<T> already defined in bp.types.ts.
