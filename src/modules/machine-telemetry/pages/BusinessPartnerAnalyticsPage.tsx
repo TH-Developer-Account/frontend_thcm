@@ -293,26 +293,34 @@ export default function BusinessPartnerAnalyticsPage() {
 
           {view ? (
             <>
-              {/* Machines and Activities each get one accordion: their
-                  own KPI tiles sit directly above their own listing, so
-                  the numbers and the rows they summarize collapse and
-                  expand together as one unit. Branches/People are gone
-                  from this page entirely (dropped per request, not just
-                  hidden) — the BP header card above is already where
-                  identity/contact/address live, and the branches listing
-                  added nothing beyond what BusinessPartnerView.tsx (the
-                  admin edit page) already covers for that data.
-                  Both default collapsed so this page opens on just the
-                  BP info card and the two accordion headers — nothing
-                  heavy fetches/renders until a user actually opens one
-                  (BPMachines/BPActivities only mount their DataTable once
-                  SectionHeader's content isn't `hidden`).
+              <SectionHeader
+                title="Activities"
+                variant="accordion"
+                defaultOpen={false}
+                contentClassName="machine-telemetry-accordion-scroll"
+              >
+                <div className="machine-telemetry-accordion-metrics">
+                  {activityError ? (
+                    <p role="alert">Couldn't load activity metrics.</p>
+                  ) : (
+                    <MetricGrid columns={2}>
+                      <MetricCard
+                        label="Activities"
+                        value={activitiesCount ?? undefined}
+                        state={
+                          isActivityLoading
+                            ? "loading"
+                            : activitiesCount === null
+                              ? "not-provided"
+                              : undefined
+                        }
+                      />
+                    </MetricGrid>
+                  )}
+                </div>
 
-                  The KPI tiles below render from their own
-                  machine/activity query independent of one another —
-                  each tile shows MetricCard's built-in loading shimmer
-                  until its own query resolves, rather than the whole
-                  page waiting on both. */}
+                <BPActivities businessPartnerId={businessPartnerId} />
+              </SectionHeader>
               <SectionHeader
                 title="Machines"
                 variant="accordion"
@@ -355,35 +363,6 @@ export default function BusinessPartnerAnalyticsPage() {
                 </div>
 
                 <BPMachines businessPartnerId={businessPartnerId} />
-              </SectionHeader>
-
-              <SectionHeader
-                title="Activities"
-                variant="accordion"
-                defaultOpen={false}
-                contentClassName="machine-telemetry-accordion-scroll"
-              >
-                <div className="machine-telemetry-accordion-metrics">
-                  {activityError ? (
-                    <p role="alert">Couldn't load activity metrics.</p>
-                  ) : (
-                    <MetricGrid columns={2}>
-                      <MetricCard
-                        label="Activities"
-                        value={activitiesCount ?? undefined}
-                        state={
-                          isActivityLoading
-                            ? "loading"
-                            : activitiesCount === null
-                              ? "not-provided"
-                              : undefined
-                        }
-                      />
-                    </MetricGrid>
-                  )}
-                </div>
-
-                <BPActivities businessPartnerId={businessPartnerId} />
               </SectionHeader>
 
               {/* Pie charts stay at the bottom, 50/50, unchanged from
