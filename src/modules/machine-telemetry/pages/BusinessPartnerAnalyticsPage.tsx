@@ -227,45 +227,41 @@ export default function BusinessPartnerAnalyticsPage() {
 
           {data && view ? (
             <>
-              {/* Combined numbers (machines + branches + people +
-                  activities) take the left half as a 2-column grid, the
-                  model-breakdown donut takes the right half — one row,
-                  not each stretching full width. */}
-              <div className="machine-telemetry-bp-summary-row">
-                <section>
-                  <h3>Dashboard Summary</h3>
-                  <MetricGrid columns={2}>
-                    <MetricCard label="Branches" value={view.branches.length} />
-                    <MetricCard label="People" value={view.people.length} />
-                    <MetricCard
-                      label="Activities"
-                      value={activitiesCount ?? undefined}
-                      state={
-                        activitiesCount === null ? "not-provided" : undefined
-                      }
-                    />
-                    <MetricCard
-                      label="Total machines"
-                      value={data.kpis.totalMachines}
-                    />
-                    <MetricCard
-                      label="Healthy"
-                      value={data.kpis.healthy}
-                      tone="success"
-                    />
-                    <MetricCard
-                      label="Stale"
-                      value={data.kpis.stale}
-                      tone="warning"
-                    />
-                    <MetricCard
-                      label="Never reported"
-                      value={data.kpis.neverReported}
-                      tone="blocked"
-                    />
-                  </MetricGrid>
-                </section>
+              <section>
+                <h3>Dashboard Summary</h3>
+                <MetricGrid columns={4}>
+                  <MetricCard label="Branches" value={view.branches.length} />
+                  <MetricCard label="People" value={view.people.length} />
+                  <MetricCard
+                    label="Activities"
+                    value={activitiesCount ?? undefined}
+                    state={
+                      activitiesCount === null ? "not-provided" : undefined
+                    }
+                  />
+                  <MetricCard
+                    label="Total machines"
+                    value={data.kpis.totalMachines}
+                  />
+                  <MetricCard
+                    label="Healthy"
+                    value={data.kpis.healthy}
+                    tone="success"
+                  />
+                  <MetricCard
+                    label="Stale"
+                    value={data.kpis.stale}
+                    tone="warning"
+                  />
+                  <MetricCard
+                    label="Never reported"
+                    value={data.kpis.neverReported}
+                    tone="blocked"
+                  />
+                </MetricGrid>
+              </section>
 
+              <div className="machine-telemetry-bp-summary-row">
                 <section>
                   <h3>Models in fleet</h3>
                   <BreakdownDonutChart
@@ -276,25 +272,25 @@ export default function BusinessPartnerAnalyticsPage() {
                     emptyMessage="No machines on file for this business partner."
                   />
                 </section>
-              </div>
 
-              <section>
-                <h3>Activities by status</h3>
-                {data.activities.resolvable ? (
-                  <BreakdownDonutChart
-                    data={data.activities.statusBreakdown.map((item) => ({
-                      label: item.activityStatusName,
-                      count: item.count,
-                    }))}
-                    emptyMessage="No activities in this period."
-                  />
-                ) : (
-                  <p>
-                    Activities can't be resolved for this business partner (no
-                    S/4 ID on file).
-                  </p>
-                )}
-              </section>
+                <section>
+                  <h3>Activities by status</h3>
+                  {data.activities.resolvable ? (
+                    <BreakdownDonutChart
+                      data={data.activities.statusBreakdown.map((item) => ({
+                        label: item.activityStatusName,
+                        count: item.count,
+                      }))}
+                      emptyMessage="No activities in this period."
+                    />
+                  ) : (
+                    <p>
+                      Activities can't be resolved for this business partner (no
+                      S/4 ID on file).
+                    </p>
+                  )}
+                </section>
+              </div>
 
               <section>
                 <h3>Branches</h3>
