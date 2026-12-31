@@ -18,7 +18,6 @@ import {
   ReceiptIndianRupee,
   Settings,
   UserCheck,
-  Zap,
 } from "lucide-react";
 
 // Who may see a tile: an app's users, every signed-in user, or anyone with
@@ -89,7 +88,6 @@ export const actions: HomeAction[] = [
     path: "/vendor-onboarding/listing",
     access: { kind: "app", appKey: "VENDOR_ONBOARDING" },
     isActive: false,
-    badge: { label: "Quick access", icon: Zap },
   },
   {
     icon: BriefcaseMedical,
