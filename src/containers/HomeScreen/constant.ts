@@ -59,7 +59,7 @@ export const actions: HomeAction[] = [
     decorIcon: Activity,
     title: "Machine Telemetric Info",
     description: "Machine Monitoring and Performance Insights.",
-    path: "/machine-telemetry/fleet-map",
+    path: "/machine-telemetry/business-partner",
     access: { kind: "administration" },
     isActive: false,
   },
