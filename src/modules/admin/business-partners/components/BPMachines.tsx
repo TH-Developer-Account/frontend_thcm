@@ -16,11 +16,12 @@ const FALLBACK_VALUE = "--";
 const getMachineDetailPath = (machineSerialNumber: string): string =>
   `/machine-telemetry/machines/${machineSerialNumber}`;
 
-// Health-status tone/label, separate from the existing mcStatus column
-// below (an unrelated, free-text BP-level machine-control status).
-// Computed locally rather than added to components/common/status.ts's
-// central STATUS_TONES map — that file owns workflow/approval statuses;
-// machine health is a different, unrelated status vocabulary.
+// Health-status tone/label, separate from the (now-removed) mcStatus
+// column this table used to also show — an unrelated, free-text BP-level
+// machine-control status. Computed locally rather than added to
+// components/common/status.ts's central STATUS_TONES map — that file
+// owns workflow/approval statuses; machine health is a different,
+// unrelated status vocabulary.
 const MACHINE_STATUS_BADGE: Record<
   MachineStatus,
   { label: string; variant: "success" | "warning" | "danger" }
@@ -56,6 +57,11 @@ type MachinesColumnOptions = {
   onOpenMachine: (machineSerialNumber: string) => void;
 };
 
+// Column set/order per request: Serial Number, Model, HMR, Pincode,
+// Service Dealer Description, Warranty Start, Warranty Description, Last
+// Reported, Health. Plant, Location, Warranty End and the free-text
+// Status (mcStatus) columns that used to sit among these are dropped
+// entirely, not just reordered.
 const getColumns = ({
   onOpenMachine,
 }: MachinesColumnOptions): ColumnDef<BPMachine>[] => [
@@ -80,33 +86,40 @@ const getColumns = ({
     cell: ({ row }) => <span>{row.original.modelName || FALLBACK_VALUE}</span>,
   },
   {
-    id: "plant",
-    header: "Plant",
-    accessorFn: (machine) => machine.plant ?? "",
-    cell: ({ row }) => <span>{row.original.plant || FALLBACK_VALUE}</span>,
-  },
-  {
-    id: "siteLocation",
-    header: "Site Location",
-    accessorFn: (machine) => machine.siteLocation ?? "",
-    cell: ({ row }) => (
-      <span>{row.original.siteLocation || FALLBACK_VALUE}</span>
-    ),
-  },
-  {
-    id: "health",
-    header: "Health",
-    accessorFn: (machine) => machine.status,
-    cell: ({ row }) => {
-      const badge = MACHINE_STATUS_BADGE[row.original.status];
-      return <Badge variant={badge.variant}>{badge.label}</Badge>;
-    },
-  },
-  {
     id: "hmr",
     header: "HMR",
     accessorFn: (machine) => machine.hmr ?? "",
     cell: ({ row }) => <span>{formatHmr(row.original.hmr)}</span>,
+  },
+  {
+    id: "pincode",
+    header: "Pincode",
+    accessorFn: (machine) => machine.pincode ?? "",
+    cell: ({ row }) => <span>{row.original.pincode || FALLBACK_VALUE}</span>,
+  },
+  {
+    id: "serviceDealerDesc",
+    header: "Service Dealer Description",
+    accessorFn: (machine) => machine.serviceDealerDesc ?? "",
+    cell: ({ row }) => (
+      <span>{row.original.serviceDealerDesc || FALLBACK_VALUE}</span>
+    ),
+  },
+  {
+    id: "warrantyStart",
+    header: "Warranty Start",
+    accessorFn: (machine) => machine.warrantyStart ?? "",
+    cell: ({ row }) => (
+      <span>{formatDateOnly(row.original.warrantyStart)}</span>
+    ),
+  },
+  {
+    id: "warrantyText",
+    header: "Warranty Description",
+    accessorFn: (machine) => machine.warrantyText ?? "",
+    cell: ({ row }) => (
+      <span>{row.original.warrantyText || FALLBACK_VALUE}</span>
+    ),
   },
   {
     id: "lastReportedAt",
@@ -117,21 +130,13 @@ const getColumns = ({
     ),
   },
   {
-    id: "warrantyEnd",
-    header: "Warranty End",
-    accessorFn: (machine) => machine.warrantyEnd ?? "",
-    cell: ({ row }) => <span>{formatDateOnly(row.original.warrantyEnd)}</span>,
-  },
-  {
-    id: "mcStatus",
-    header: "Status",
-    accessorFn: (machine) => machine.mcStatus ?? "",
-    cell: ({ row }) =>
-      row.original.mcStatus ? (
-        <Badge variant="info">{row.original.mcStatus}</Badge>
-      ) : (
-        <span>{FALLBACK_VALUE}</span>
-      ),
+    id: "health",
+    header: "Health",
+    accessorFn: (machine) => machine.status,
+    cell: ({ row }) => {
+      const badge = MACHINE_STATUS_BADGE[row.original.status];
+      return <Badge variant={badge.variant}>{badge.label}</Badge>;
+    },
   },
 ];
 

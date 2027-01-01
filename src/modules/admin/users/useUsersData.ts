@@ -110,6 +110,7 @@ export const BASIC_INFO_FIELDS: Array<keyof UserFormValues> = [
   "grade",
   "joinedOn",
   "isActive",
+  "keyInformation",
 ];
 
 const DUPLICATE_FIELD_HINTS: Array<{

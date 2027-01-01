@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
 import BusinessPartnerAsyncSelect, {
   type BusinessPartnerOption,
 } from "../../admin/users/BusinessPartnerAsyncSelect";
@@ -15,6 +16,7 @@ import { MetricCard, MetricGrid } from "../../../components/ui/MetricCard";
 import SimpleViewTable, {
   type SimpleTableColumn,
 } from "../../../components/ui/tables/SimpleViewTable";
+import TruncatedCell from "../../../components/ui/tables/TruncatedCell";
 import {
   useBusinessPartnerMachineAnalytics,
   useBusinessPartnerActivityAnalytics,
@@ -30,15 +32,13 @@ const FALLBACK_VALUE = "—";
 // too.
 const STALE_THRESHOLD_DAYS = 7;
 
-function formatJoinedOn(value?: string | null): string {
-  if (!value) return FALLBACK_VALUE;
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return FALLBACK_VALUE;
-  return parsed.toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
+// Plain ₹ formatting, en-IN grouping (lakh/crore separators) — matches
+// MetricCard's own doc comment example ("₹ 48,00,000"), and MetricCard
+// never computes business figures itself, so this lives here rather than
+// in that component.
+function formatCurrency(value: number | undefined): string {
+  if (value === undefined) return FALLBACK_VALUE;
+  return `₹${value.toLocaleString("en-IN")}`;
 }
 
 // Role -> badge tone. Owner outranks Main Contact outranks a plain Contact,
@@ -83,6 +83,17 @@ const CONTACT_COLUMNS: SimpleTableColumn<BPContactViewModel>[] = [
     header: "Email",
     widthUnits: 3,
     render: (contact) => contact.email || FALLBACK_VALUE,
+  },
+  {
+    key: "keyInformation",
+    header: "Key Information",
+    widthUnits: 3,
+    render: (contact) => (
+      <TruncatedCell
+        text={contact.keyInformation}
+        emptyValue={FALLBACK_VALUE}
+      />
+    ),
   },
 ];
 
@@ -142,10 +153,28 @@ function DonutSkeleton() {
 }
 
 export default function BusinessPartnerAnalyticsPage() {
-  const [selectedPartner, setSelectedPartner] =
-    useState<BusinessPartnerOption | null>(null);
+  // The selected BP lives in the URL (?businessPartnerId=...), not in
+  // useState. Clicking a machine row below navigates to
+  // /machine-telemetry/machines/:serialNumber — a real route change that
+  // unmounts this page — so a plain useState here would reset to null the
+  // moment the user hits the browser's back button, forcing them to
+  // re-search the same BP every time. The URL survives that unmount/
+  // remount (and a refresh, and a shared link) for free, which is why
+  // it's the source of truth instead of a second place (sessionStorage,
+  // a context) this page would have to keep in sync by hand.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const businessPartnerId = searchParams.get("businessPartnerId") ?? "";
 
-  const businessPartnerId = selectedPartner?.value ?? "";
+  const handlePartnerChange = (partner: BusinessPartnerOption | null) => {
+    // `replace: true` — picking a different BP refines this same page
+    // rather than visiting a new one, so it shouldn't add a back-button
+    // stop of its own. The forward navigation that back-button *should*
+    // return through is the one below (navigate() into a machine's
+    // detail page), which stays a normal push.
+    setSearchParams(partner ? { businessPartnerId: partner.value } : {}, {
+      replace: true,
+    });
+  };
 
   // Fast, DB-only: KPIs + model breakdown. Independent of the activity
   // query below — this one renders as soon as it resolves, regardless of
@@ -174,6 +203,25 @@ export default function BusinessPartnerAnalyticsPage() {
   const { data: view, isLoading: isViewLoading } =
     useBusinessPartnerView(businessPartnerId);
 
+  // BusinessPartnerAsyncSelect only needs {value, label} to render its
+  // selected option — reconstructed from `view` rather than kept as its
+  // own piece of state, since the URL's businessPartnerId is already the
+  // single source of truth above and this would otherwise be a second
+  // copy of the same selection to keep in sync. Falls back to the raw id
+  // as the label for the brief window before `view` resolves, so the
+  // select box isn't empty while "Loading business partner…" is showing.
+  const selectedPartnerOption: BusinessPartnerOption | null = useMemo(() => {
+    if (!businessPartnerId) return null;
+    return {
+      value: businessPartnerId,
+      label:
+        view?.partner.bpName ?? view?.partner.bpShortName ?? businessPartnerId,
+      bpType: view?.partner.bpType ?? undefined,
+      officeType: view?.partner.officeType ?? undefined,
+      bpCode: view?.partner.s4Id ?? undefined,
+    };
+  }, [businessPartnerId, view]);
+
   // Sum of the status breakdown rather than a separate backend field —
   // the breakdown already carries this, and `resolvable: false` (no S/4
   // ID) stays distinguishable from a genuine zero.
@@ -192,8 +240,8 @@ export default function BusinessPartnerAnalyticsPage() {
       <BusinessPartnerAsyncSelect
         label="Business partner"
         placeholder="Search business partners..."
-        value={selectedPartner}
-        onChange={setSelectedPartner}
+        value={selectedPartnerOption}
+        onChange={handlePartnerChange}
       />
 
       {!businessPartnerId ? (
@@ -202,14 +250,15 @@ export default function BusinessPartnerAnalyticsPage() {
         <>
           {isViewLoading ? <p>Loading business partner…</p> : null}
 
-          {/* BP info is its own accordion now too, same SectionHeader
-              pattern as Machines/Activities below — just open by default
-              (it's the primary identifying info for the selected BP,
-              worth seeing immediately), where Machines/Activities stay
-              collapsed. Main contact / default address are no longer a
-              single "primary" block each: a BP can have several of both,
-              so they're full tables (view.contacts / view.addresses, not
-              just view.primaryContact / view.primaryAddress) via
+          {/* The BP Info accordion used to also show a status badge and a
+              BP Type / Office Type / Joined On meta strip — dropped per
+              request, keeping only the name (with its code alongside) as
+              a lightweight heading above the Contacts/Addresses tables,
+              which are the reason this accordion exists. Main contact /
+              default address are not a single "primary" block each: a BP
+              can have several of both, so they're full tables
+              (view.contacts / view.addresses, not just
+              view.primaryContact / view.primaryAddress) via
               SimpleViewTable — a plain scrollable listing with no
               sorting/pagination, exactly suited to a bounded, read-only
               rollup like this. Both the accordion's own content area and
@@ -227,38 +276,13 @@ export default function BusinessPartnerAnalyticsPage() {
               <div className="machine-telemetry-bp-header-top">
                 <h3 className="machine-telemetry-bp-name">
                   {view.partner.bpName ?? view.partner.bpShortName}
+                  {view.partner.s4Id ? (
+                    <span className="machine-telemetry-bp-code">
+                      {" "}
+                      ({view.partner.s4Id})
+                    </span>
+                  ) : null}
                 </h3>
-                <span
-                  className={`machine-telemetry-bp-status machine-telemetry-bp-status--${
-                    view.partner.isActive ? "active" : "inactive"
-                  }`}
-                >
-                  {view.partner.isActive ? "Active" : "Inactive"}
-                </span>
-              </div>
-
-              <div className="machine-telemetry-bp-header-meta">
-                <div>
-                  <span className="machine-telemetry-bp-header-label">
-                    BP Type
-                  </span>
-                  <span>{view.partner.bpType ?? FALLBACK_VALUE}</span>
-                </div>
-                <div>
-                  <span className="machine-telemetry-bp-header-label">
-                    Office Type
-                  </span>
-                  <span>
-                    {view.partner.officeType?.replaceAll("_", " ") ??
-                      FALLBACK_VALUE}
-                  </span>
-                </div>
-                <div>
-                  <span className="machine-telemetry-bp-header-label">
-                    Joined On
-                  </span>
-                  <span>{formatJoinedOn(view.partner.joinedOn)}</span>
-                </div>
               </div>
 
               <div className="machine-telemetry-bp-header-grid">
@@ -356,6 +380,17 @@ export default function BusinessPartnerAnalyticsPage() {
                         value={machineData?.kpis.neverReported}
                         tone="blocked"
                         description="No telemetry received for this machine yet."
+                        state={isMachineLoading ? "loading" : undefined}
+                      />
+                      <MetricCard
+                        label="Total Revenue"
+                        value={
+                          machineData
+                            ? formatCurrency(machineData.kpis.totalRevenue)
+                            : undefined
+                        }
+                        tone="brand"
+                        description="Sum of invoice value across every machine for this business partner."
                         state={isMachineLoading ? "loading" : undefined}
                       />
                     </MetricGrid>

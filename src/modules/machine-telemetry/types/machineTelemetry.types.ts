@@ -214,6 +214,11 @@ export type BPAnalyticsKpis = {
   healthy: number;
   stale: number;
   neverReported: number;
+  /** Sum of Machine.in_invoiceValue across every machine belonging to
+   * this business partner (not just the current page of the Machines
+   * listing). Plain integer total — format it for display, don't show it
+   * raw. */
+  totalRevenue: number;
 };
 
 export type BPModelBreakdownItem = {

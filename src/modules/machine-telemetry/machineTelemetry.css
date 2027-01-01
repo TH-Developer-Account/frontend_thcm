@@ -116,15 +116,17 @@
 }
 
 /* BusinessPartnerAnalyticsPage's "Business Partner Details" accordion
-   content — name/status, a basic-info strip (BP type / office type /
-   joined date), then the Contacts and Addresses tables side by side.
-   SectionHeader (components/common/SectionHeader) provides the
-   accordion's own bordered-panel look; these classes only lay out what's
-   inside it. */
+   content — just the BP name (with its code alongside) above the
+   Contacts and Addresses tables. SectionHeader
+   (components/common/SectionHeader) provides the accordion's own
+   bordered-panel look; these classes only lay out what's inside it. The
+   status badge and BP type / office type / joined date strip this
+   accordion used to also show were dropped (request: "remove the BP
+   info, keep the contacts and addresses") — removed here along with
+   their now-unused rules rather than left dead in the stylesheet. */
 .machine-telemetry-bp-header-top {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-3);
 }
 
@@ -133,41 +135,8 @@
   font-size: var(--font-size-lg, 1.125rem);
 }
 
-.machine-telemetry-bp-status {
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm, var(--radius-md));
-  white-space: nowrap;
-}
-
-.machine-telemetry-bp-status--active {
-  color: var(--color-success, #1a7f37);
-  background-color: var(--color-success-subtle, rgba(26, 127, 55, 0.1));
-}
-
-.machine-telemetry-bp-status--inactive {
-  color: var(--color-text-secondary);
-  background-color: var(--color-bg-surface-subtle, var(--color-bg-surface));
-}
-
-.machine-telemetry-bp-header-meta {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: var(--space-3);
-  margin-top: var(--space-3);
-  padding-top: var(--space-3);
-  border-top: var(--border-width-default) solid var(--color-border-default);
-}
-
-.machine-telemetry-bp-header-meta > div {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.machine-telemetry-bp-header-label {
-  font-size: var(--font-size-sm);
+.machine-telemetry-bp-code {
+  font-weight: 400;
   color: var(--color-text-secondary);
 }
 
@@ -200,7 +169,7 @@
    full-width native scrollbar reads as heavier than this design system
    otherwise looks. */
 .machine-telemetry-accordion-scroll {
-  max-height: 200px;
+  max-height: 480px;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--color-border-hover, var(--color-border-default))

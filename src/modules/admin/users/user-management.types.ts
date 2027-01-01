@@ -88,6 +88,8 @@ export type User = {
     bpName: string;
     officeType: string;
   } | null;
+  /** Free-text admin note, 500 chars max — see schema.prisma's User.keyInformation. */
+  keyInformation?: string;
   appAccess: AppAccess[];
   createdAt?: string;
   updatedAt?: string;
@@ -140,6 +142,7 @@ export type UserResponse = {
     bpName: string;
     officeType: string;
   } | null;
+  keyInformation?: string | null;
   workspaceUsers?: Array<{
     workspaceId: string;
     isSuperAdmin: boolean;
@@ -182,6 +185,7 @@ export type CreateUserPayload = {
   is_active?: boolean;
   joinedOn?: string;
   businessPartnerId?: string;
+  keyInformation?: string;
 };
 
 export type UpdateUserPayload = Partial<Omit<CreateUserPayload, "workspaceId">>;
@@ -220,6 +224,7 @@ export type CreateUserInput = {
   isActive?: boolean;
   joinedOn?: string;
   businessPartnerId?: string;
+  keyInformation?: string;
 };
 
 export type UpdateUserInput = Partial<CreateUserInput>;

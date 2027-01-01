@@ -333,7 +333,6 @@ export interface NormalizedBusinessPartnerListingParams {
   pageIndex: number;
   pageSize: number;
 }
-
 export type BPListingFilters = {
   status: string[]; // BusinessPartnerStatus values ("Active" | "Inactive")
   bpType: string[];
@@ -619,6 +618,11 @@ export type BusinessPartnerContact = {
   isMainContact: boolean;
   isDefault: boolean;
 
+  /** Free-text note about this contact — see schema.prisma's
+   * BusinessPartnerContact.keyInformation. Shown truncated (with the
+   * full text on hover) in the Contacts table. */
+  keyInformation: string | null;
+
   createdAt: string;
   updatedAt: string;
 };
@@ -632,6 +636,7 @@ export type BPContactViewModel = {
   email: string;
   phoneNumber: string;
   panNumber: string;
+  keyInformation?: string;
 
   role: "Owner" | "Main Contact" | "Contact";
 
@@ -648,6 +653,7 @@ export type BPContactFormState = {
   panNumber: string;
   isMainContact: boolean;
   isDefault?: boolean;
+  keyInformation?: string;
 };
 export type BPContactPayload = {
   name: string;
@@ -657,6 +663,7 @@ export type BPContactPayload = {
   panNumber: string | null;
   isMainContact: boolean;
   isDefault?: boolean;
+  keyInformation?: string | null;
 };
 
 export type UpdateBPContactPayload = Partial<BPContactPayload>;
@@ -800,6 +807,30 @@ export type BPMachine = {
    * from — surfaced so the listing can show it next to Health without a
    * second lookup. Null only when never_reported. */
   lastReportedAt: string | null;
+
+  /** MachineTelemetry.pincode (resolved from the same latest telemetry
+   * row hmr/status/lastReportedAt already come from — see
+   * modules/machine-telemetry/utils/pincodeResolver.ts on the backend).
+   * Null whenever that row's lat/long fell outside every pincode
+   * boundary, or the machine has never reported.
+   *
+   * ASSUMPTION — UNVERIFIED: the backend handler behind this endpoint
+   * is not present in this project's synced files, so this field is
+   * typed here on request but not yet confirmed to actually be selected
+   * and returned by that handler. Confirm/wire it there before relying
+   * on this column showing real data. */
+  pincode: string | null;
+  /** Machine.serviceDealerDesc — plain master-data field from the
+   * Equipment OData sync (see modules/machine-equipment/
+   * machineEquipment.types.ts), independent of telemetry.
+   * Same backend-wiring caveat as pincode above. */
+  serviceDealerDesc: string | null;
+  /** Machine.warrantyStart — plain master-data field, independent of
+   * telemetry/status. Same backend-wiring caveat as pincode above. */
+  warrantyStart: string | null;
+  /** Machine.warrantyText — free-text warranty description from the
+   * Equipment OData sync. Same backend-wiring caveat as pincode above. */
+  warrantyText: string | null;
 };
 
 // -----------------------------------------------------------------------------

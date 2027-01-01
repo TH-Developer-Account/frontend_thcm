@@ -8,6 +8,7 @@ import Checkbox from "../../../components/forms/Checkbox";
 import FormInput from "../../../components/forms/FormInput";
 import SelectInput from "../../../components/forms/SelectInput";
 import MultiSelectInput from "../../../components/forms/MultiSelectInput";
+import TextareaInput from "../../../components/forms/TextareaInput";
 import DatePickerInput from "../../../components/common/DatePickerInput";
 import { useAuth } from "../../../context/Auth/AuthContext";
 import { useMasterData } from "../../../hooks/useMasterData";
@@ -431,6 +432,32 @@ export function CreateUserForm({ controller }: UserFormProps) {
             onChange={(checked) => setFieldValue("isActive", Boolean(checked))}
           />
         </div>
+      ),
+    },
+
+    // Free-text admin note, capturable from creation onward (see
+    // schema.prisma's User.keyInformation). maxLength 500 is enforced both
+    // here (native attribute, matches TextareaInput's own default) and in
+    // user.schema.ts's Zod rule, so a paste over the limit is rejected on
+    // submit even if it somehow bypassed the native truncation.
+    {
+      id: "keyInformation",
+      name: "keyInformation",
+      label: "Key Information",
+      displayValue: displayValues.keyInformation || "--",
+      render: ({ draft, disabled, setFieldValue }) => (
+        <TextareaInput
+          name="keyInformation"
+          label="Key Information"
+          placeholder="Notes about this user (access quirks, escalation contacts, etc.)"
+          value={draft.keyInformation}
+          disabled={disabled}
+          maxLength={500}
+          error={fieldErrors.keyInformation}
+          onChange={(event) =>
+            setFieldValue("keyInformation", event.target.value as never)
+          }
+        />
       ),
     },
   ];

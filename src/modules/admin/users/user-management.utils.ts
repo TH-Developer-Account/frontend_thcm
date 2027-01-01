@@ -123,6 +123,7 @@ export const mapUserToForm = (user: User): UserFormValues => ({
   isActive: user.status === "Active",
   joinedOn: user.joinedOn ? user.joinedOn.slice(0, 10) : "",
   businessPartnerId: user.businessPartnerId,
+  keyInformation: user.keyInformation ?? "",
 });
 
 export const EMPTY_USER_FORM: UserFormValues = {
@@ -158,6 +159,7 @@ export const EMPTY_USER_FORM: UserFormValues = {
   isActive: true,
   joinedOn: "",
   businessPartnerId: "",
+  keyInformation: "",
 };
 
 const getUserStatus = (user: UserResponse): UserStatus => {
@@ -210,6 +212,7 @@ export const mapUser = (user: UserResponse): User => ({
   joinedOn: user.joinedOn ?? "",
   businessPartnerId: user.businessPartnerId ?? undefined,
   businessPartner: user.businessPartner ?? null,
+  keyInformation: user.keyInformation ?? undefined,
   // Mutation responses (create/update) don't include appAccess.
   appAccess: user.appAccess ?? [],
   createdAt: user.created_at,
@@ -264,6 +267,7 @@ export const mapUserFormToCreatePayload = (
   assignText("managerCode2", form.managerCode2);
   assignText("joinedOn", form.joinedOn);
   assignText("businessPartnerId", form.businessPartnerId);
+  assignText("keyInformation", form.keyInformation);
 
   // zoneIds is an array, not text — assignText's trim()-based logic
   // doesn't apply, so it's assigned directly when non-empty.
@@ -320,6 +324,7 @@ const USER_UPDATE_FIELD_MAP = {
   isActive: "is_active",
   joinedOn: "joinedOn",
   businessPartnerId: "businessPartnerId",
+  keyInformation: "keyInformation",
 } as const;
 
 export const mapUserFormToUpdatePayload = (
