@@ -104,6 +104,7 @@ export const mapContact = (
   email: text(contact.email),
   phoneNumber: text(contact.phoneNumber),
   panNumber: text(contact.panNumber),
+  keyInformation: text(contact.keyInformation),
 
   role: contact.isOwner
     ? "Owner"
